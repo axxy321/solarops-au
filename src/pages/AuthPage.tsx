@@ -196,6 +196,14 @@ export const AuthPage: React.FC = () => {
 
   const formViewKey = `${mode}-${mode === 'otp' ? otpStep : mode === 'reset' ? resetStep : 'base'}`;
 
+  // Email-dependent flows (password reset + email OTP) cannot work while
+  // email delivery is unconfigured — the server 503s and the request
+  // silently goes nowhere. Disable those buttons up front with the reason
+  // visible, instead of letting the user tap a dead button (round 2,
+  // bug 9). When config has not loaded yet, leave the buttons enabled and
+  // let the server answer.
+  const emailUnavailable = Boolean(config && !config.resendConfigured && (mode === 'reset' || mode === 'otp'));
+
   return (
     <div className="min-h-screen grid lg:grid-cols-12 bg-slate-50">
       {/* Left Architectural Column with Measured Scrim */}
@@ -377,6 +385,15 @@ export const AuthPage: React.FC = () => {
                     className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
                   >
                     {error || authError}
+                    {!error && authError && !config && (
+                      <button
+                        type="button"
+                        onClick={() => window.location.reload()}
+                        className="ml-2 font-semibold text-red-900 underline underline-offset-2"
+                      >
+                        Try again
+                      </button>
+                    )}
                   </motion.div>
                 )}
 
@@ -465,7 +482,7 @@ export const AuthPage: React.FC = () => {
                         </label>
                         <button
                           type="button"
-                          disabled={busy}
+                          disabled={busy || emailUnavailable}
                           onClick={handleResendCode}
                           className="text-xs font-semibold text-amber-700 hover:text-amber-800 disabled:opacity-50"
                         >
@@ -510,9 +527,17 @@ export const AuthPage: React.FC = () => {
                     </div>
                   )}
 
+                  {emailUnavailable && (
+                    <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      {mode === 'reset'
+                        ? 'Password reset emails are not available until email delivery is configured. Ask your workspace admin to connect an email provider (Resend) in Settings.'
+                        : 'Email sign-in codes are not available until email delivery is configured. Ask your workspace admin to connect an email provider (Resend) in Settings.'}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    disabled={busy}
+                    disabled={busy || emailUnavailable}
                     className="w-full rounded-md bg-[#0B1F3A] py-2.5 text-sm font-semibold text-white hover:bg-[#132C4E] active:scale-[0.99] disabled:opacity-50 transition-all duration-150"
                   >
                     {busy

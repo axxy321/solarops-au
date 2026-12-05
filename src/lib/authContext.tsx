@@ -108,7 +108,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unsub = () => listener.subscription.unsubscribe();
       } catch (err) {
         if (mounted) {
-          setAuthError(err instanceof Error ? err.message : 'Unable to reach SolarOps AU server.');
+          // Never surface a raw parse/network error on the login screen
+          // (round 2, bug 11): show a friendly message; the login page
+          // offers a retry.
+          const message =
+            err instanceof Error && err.message && !err.message.includes('Unexpected token')
+              ? err.message
+              : 'The server could not be reached. Please check your connection and try again.';
+          setAuthError(message);
         }
       } finally {
         if (mounted) setLoading(false);
@@ -139,14 +146,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [session, activeCompanyId, loadMe]);
 
   const signOut = useCallback(async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+    // Sign out must feel instant: clear local state first so the app
+    // navigates to /login immediately, then end the server session in the
+    // background. Waiting for supabase.auth.signOut() before clearing
+    // state is what made sign-out take several silent seconds (round 2,
+    // bug 4).
     setAuthContext(null, null);
     setSession(null);
     setMemberships([]);
     setPendingInvites([]);
     setActiveCompanyId(null);
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => {
+        // Local session is already cleared; a failed server sign-out is
+        // not something the user can act on.
+      });
+    }
   }, [supabase]);
 
   const activeMembership =

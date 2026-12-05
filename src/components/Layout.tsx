@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../lib/authContext.tsx';
+import { InstallerBottomNav } from './InstallerBottomNav.tsx';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAInstall.tsx';
 
 interface NavGroup {
@@ -83,6 +84,15 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
+
+  // Sign-out clears the session immediately (see authContext) and the app
+  // routes to /login; this flag covers the brief moment before the layout
+  // unmounts so the click is never silent (round 2, bug 4).
+  const handleSignOut = () => {
+    setSigningOut(true);
+    void signOut();
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -311,10 +321,11 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               </div>
               <button
                 type="button"
-                onClick={signOut}
-                title="Sign out"
+                onClick={handleSignOut}
+                disabled={signingOut}
+                title={signingOut ? 'Signing out…' : 'Sign out'}
                 aria-label="Sign out"
-                className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.96] transition-all duration-150"
+                className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.96] transition-all duration-150 disabled:opacity-50"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -332,8 +343,13 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             {children}
           </motion.div>
         </main>
+
+        {/* Mobile spacer so page content is never hidden behind the fixed
+            installer bottom nav (round 2, bug 10). */}
+        <div className="h-16 md:hidden shrink-0" aria-hidden="true" />
       </div>
 
+      <InstallerBottomNav />
       <OfflineSyncBanner />
     </div>
   );
