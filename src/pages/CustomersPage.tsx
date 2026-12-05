@@ -17,6 +17,7 @@ export const CustomersPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState('ALL');
   const [createOpen, setCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<Customer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
@@ -62,6 +63,71 @@ export const CustomersPage: React.FC = () => {
     });
   }, [customers, search, stateFilter]);
 
+  const resetForm = () => {
+    setForm({
+      first_name: '',
+      last_name: '',
+      email: '',
+      phone: '',
+      address: '',
+      suburb: '',
+      state: 'NSW',
+      postcode: '',
+      property_type: 'RESIDENTIAL',
+      notes: '',
+    });
+  };
+
+  const closeForm = () => {
+    setCreateOpen(false);
+    setEditTarget(null);
+    setFormErr(null);
+    resetForm();
+  };
+
+  // Customer detail / edit (round 3, bug 9): clicking a name used to do
+  // nothing — there was no detail view at all, only Archive. The name now
+  // opens this edit form prefilled with the stored record, so details
+  // (including addresses mangled by the old input bug) can be corrected.
+  const openEdit = (c: Customer) => {
+    setForm({
+      first_name: c.first_name,
+      last_name: c.last_name,
+      email: c.email,
+      phone: c.phone,
+      address: c.address,
+      suburb: c.suburb,
+      state: c.state as (typeof AU_STATES)[number],
+      postcode: c.postcode,
+      property_type: c.property_type as 'RESIDENTIAL' | 'COMMERCIAL' | 'STRATA' | 'RURAL',
+      notes: c.notes || '',
+    });
+    setFormErr(null);
+    setEditTarget(c);
+  };
+
+  const handleUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    setFormErr(null);
+    const parsed = customerSchema.safeParse(form);
+    if (!parsed.success) {
+      setFormErr(parsed.error.issues[0]?.message || 'Check required fields.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiFetch(`/customers/${editTarget.id}`, { method: 'PUT', body: JSON.stringify(parsed.data) });
+      invalidateListCache('customers');
+      closeForm();
+      await load();
+    } catch (err) {
+      setFormErr(err instanceof Error ? err.message : 'Failed to update customer.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormErr(null);
@@ -74,19 +140,7 @@ export const CustomersPage: React.FC = () => {
     try {
       await apiFetch('/customers', { method: 'POST', body: JSON.stringify(parsed.data) });
       invalidateListCache('customers');
-      setCreateOpen(false);
-      setForm({
-        first_name: '',
-        last_name: '',
-        email: '',
-        phone: '',
-        address: '',
-        suburb: '',
-        state: 'NSW',
-        postcode: '',
-        property_type: 'RESIDENTIAL',
-        notes: '',
-      });
+      closeForm();
       await load();
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Failed to create customer.');
@@ -199,8 +253,8 @@ export const CustomersPage: React.FC = () => {
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-3 px-4">Name</th>
                 <th className="py-3 px-4">Contact</th>
-                <th className="py-3 px-4">Address</th>
-                <th className="py-3 px-4">Property Type</th>
+                <th className="py-3 px-4 hidden md:table-cell">Address</th>
+                <th className="py-3 px-4 hidden lg:table-cell">Property Type</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -208,13 +262,30 @@ export const CustomersPage: React.FC = () => {
               {filtered.map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50">
                   <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
-                    {c.first_name} {c.last_name}
+                    <button
+                      type="button"
+                      onClick={() => openEdit(c)}
+                      title="View / edit customer"
+                      className="text-left hover:text-[#0B1F3A] hover:underline"
+                    >
+                      {c.first_name} {c.last_name}
+                    </button>
+                    {/* Mobile: address under the name so the table fits
+                        375px without horizontal scrolling (round 3, bug 4). */}
+                    <span className="block md:hidden mt-0.5 text-xs font-normal text-slate-500 whitespace-normal">
+                      {formatAddressLine({
+                        address: c.address,
+                        suburb: c.suburb,
+                        state: c.state,
+                        postcode: c.postcode,
+                      })}
+                    </span>
                   </td>
                   <td className="py-3 px-4 text-slate-600">
                     <div>{c.email}</div>
                     <div className="text-xs text-slate-500 font-mono tabular-nums">{c.phone}</div>
                   </td>
-                  <td className="py-3 px-4 text-slate-600">
+                  <td className="py-3 px-4 text-slate-600 hidden md:table-cell">
                     {formatAddressLine({
                       address: c.address,
                       suburb: c.suburb,
@@ -222,7 +293,7 @@ export const CustomersPage: React.FC = () => {
                       postcode: c.postcode,
                     })}
                   </td>
-                  <td className="py-3 px-4 text-xs text-slate-600">{c.property_type}</td>
+                  <td className="py-3 px-4 text-xs text-slate-600 hidden lg:table-cell">{c.property_type}</td>
                   <td className="py-3 px-4 text-right">
                     <button
                       type="button"
@@ -240,14 +311,19 @@ export const CustomersPage: React.FC = () => {
         </div>
       )}
 
-      <Modal open={createOpen} title="Add Customer" onClose={() => setCreateOpen(false)}>
+      <Modal
+        open={createOpen || editTarget !== null}
+        title={editTarget ? 'Edit Customer' : 'Add Customer'}
+        onClose={closeForm}
+      >
         {formErr && (
           <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{formErr}</div>
         )}
-        <form onSubmit={handleCreate} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <form onSubmit={editTarget ? handleUpdate : handleCreate} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">First Name *</label>
+            <label htmlFor="cust-first-name" className="block text-xs font-semibold text-slate-700 mb-1">First Name *</label>
             <input
+              id="cust-first-name"
               required
               value={form.first_name}
               onChange={(e) => setForm({ ...form, first_name: e.target.value })}
@@ -255,8 +331,9 @@ export const CustomersPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Last Name *</label>
+            <label htmlFor="cust-last-name" className="block text-xs font-semibold text-slate-700 mb-1">Last Name *</label>
             <input
+              id="cust-last-name"
               required
               value={form.last_name}
               onChange={(e) => setForm({ ...form, last_name: e.target.value })}
@@ -264,8 +341,9 @@ export const CustomersPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Email *</label>
+            <label htmlFor="cust-email" className="block text-xs font-semibold text-slate-700 mb-1">Email *</label>
             <input
+              id="cust-email"
               required
               type="email"
               value={form.email}
@@ -274,8 +352,9 @@ export const CustomersPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Phone *</label>
+            <label htmlFor="cust-phone" className="block text-xs font-semibold text-slate-700 mb-1">Phone *</label>
             <input
+              id="cust-phone"
               required
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -283,8 +362,9 @@ export const CustomersPage: React.FC = () => {
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Street Address *</label>
+            <label htmlFor="cust-address" className="block text-xs font-semibold text-slate-700 mb-1">Street Address *</label>
             <input
+              id="cust-address"
               required
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -292,8 +372,9 @@ export const CustomersPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Suburb *</label>
+            <label htmlFor="cust-suburb" className="block text-xs font-semibold text-slate-700 mb-1">Suburb *</label>
             <input
+              id="cust-suburb"
               required
               value={form.suburb}
               onChange={(e) => setForm({ ...form, suburb: e.target.value })}
@@ -302,8 +383,9 @@ export const CustomersPage: React.FC = () => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">State *</label>
+              <label htmlFor="cust-state" className="block text-xs font-semibold text-slate-700 mb-1">State *</label>
               <select
+              id="cust-state"
                 value={form.state}
                 onChange={(e) => setForm({ ...form, state: e.target.value as (typeof AU_STATES)[number] })}
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -316,8 +398,9 @@ export const CustomersPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Postcode *</label>
+              <label htmlFor="cust-postcode" className="block text-xs font-semibold text-slate-700 mb-1">Postcode *</label>
               <input
+              id="cust-postcode"
                 required
                 maxLength={4}
                 value={form.postcode}
@@ -327,8 +410,9 @@ export const CustomersPage: React.FC = () => {
             </div>
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Property Type</label>
+            <label htmlFor="cust-property-type" className="block text-xs font-semibold text-slate-700 mb-1">Property Type</label>
             <select
+              id="cust-property-type"
               value={form.property_type}
               onChange={(e) =>
                 setForm({
@@ -345,8 +429,9 @@ export const CustomersPage: React.FC = () => {
             </select>
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+            <label htmlFor="cust-notes" className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
             <textarea
+              id="cust-notes"
               rows={2}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -356,7 +441,7 @@ export const CustomersPage: React.FC = () => {
           <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setCreateOpen(false)}
+              onClick={closeForm}
               className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700"
             >
               Cancel
@@ -366,7 +451,7 @@ export const CustomersPage: React.FC = () => {
               disabled={busy}
               className="rounded-md bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50"
             >
-              {busy ? 'Saving...' : 'Save Customer'}
+              {busy ? 'Saving...' : editTarget ? 'Save Changes' : 'Save Customer'}
             </button>
           </div>
         </form>

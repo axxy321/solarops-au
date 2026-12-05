@@ -72,6 +72,28 @@ export const customerSchema = z.object({
   notes: z.string().optional().default(''),
 });
 
+/**
+ * Customer edits reuse the create schema's field rules, but every field
+ * is optional and NOTHING has a default (round 3, bug 9). A naive
+ * `customerSchema.partial()` would still apply the create defaults —
+ * `property_type: 'RESIDENTIAL'`, `notes: ''` — so editing just an
+ * address would silently reset the property type and wipe the notes.
+ * Written out explicitly so a partial update only ever writes the
+ * fields the client actually sent.
+ */
+export const updateCustomerSchema = z.object({
+  first_name: z.string().trim().min(1, 'First name is required').optional(),
+  last_name: z.string().trim().min(1, 'Last name is required').optional(),
+  email: z.string().trim().email('Valid customer email is required').optional(),
+  phone: z.string().trim().min(8, 'Valid phone number is required').optional(),
+  address: z.string().trim().min(3, 'Address is required').optional(),
+  suburb: z.string().trim().min(2, 'Suburb is required').optional(),
+  state: auStateEnum.optional(),
+  postcode: postcodeSchema.optional(),
+  property_type: z.enum(['RESIDENTIAL', 'COMMERCIAL', 'STRATA', 'RURAL']).optional(),
+  notes: z.string().optional(),
+});
+
 export const createJobSchema = z.object({
   customer_id: z.string().uuid('Customer selection is required'),
   source: z.string().trim().optional().default('Direct'),

@@ -53,6 +53,7 @@ import {
   stateSchemeUpsertSchema,
   stcUpdateSchema,
   updateCompanySchema,
+  updateCustomerSchema,
   updateDepositSchema,
 } from '../src/shared/validators.ts';
 import {
@@ -1258,6 +1259,33 @@ export function createApiRouter(): Router {
       newValue: { id: data.id, suburb: data.suburb, state: data.state },
     });
     return res.status(201).json({ customer: data });
+  });
+
+  // Customer detail / edit (round 3, bug 9): there was no update endpoint,
+  // so clicking a customer name could not open anything. Company-scoped,
+  // validated with the create schema (all fields optional), audit-logged.
+  router.put('/customers/:id', requireAuth, requireCompany, requirePerm('jobs:create'), async (req: AuthedRequest, res) => {
+    const parsed = updateCustomerSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    const admin = getAdminClient();
+    const { data, error } = await admin
+      .from('customers')
+      .update(parsed.data)
+      .eq('company_id', req.companyId!)
+      .eq('id', req.params.id)
+      .is('deleted_at', null)
+      .select('*')
+      .single();
+    if (error) return res.status(500).json({ error: error.message });
+    if (!data) return res.status(404).json({ error: 'Customer not found.' });
+    await writeAuditLog({
+      companyId: req.companyId!,
+      userId: req.companyUser!.id,
+      userName: req.companyUser!.full_name,
+      action: 'CUSTOMER_UPDATED',
+      newValue: { id: data.id, suburb: data.suburb, state: data.state },
+    });
+    return res.json({ customer: data });
   });
 
   router.delete('/customers/:id', requireAuth, requireCompany, requirePerm('jobs:delete'), async (req: AuthedRequest, res) => {
