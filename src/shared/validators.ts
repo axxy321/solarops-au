@@ -1,0 +1,277 @@
+import { z } from 'zod';
+
+const auStateEnum = z.enum(['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT']);
+const postcodeSchema = z.string().regex(/^\d{4}$/, 'Australian postcode must be 4 digits');
+const abnSchema = z
+  .string()
+  .transform((v) => v.replace(/\s+/g, ''))
+  .refine((v) => /^\d{11}$/.test(v), 'Australian ABN must be 11 digits');
+
+export const createCompanySchema = z.object({
+  full_name: z.string().trim().min(2, 'Your full name is required'),
+  name: z.string().trim().min(2, 'Business name is required'),
+  abn: abnSchema,
+  phone: z.string().trim().min(8, 'Valid Australian phone number is required'),
+  email: z.string().trim().email('Valid business email is required'),
+  address: z.string().trim().min(3, 'Street address is required'),
+  suburb: z.string().trim().min(2, 'Suburb is required'),
+  state: auStateEnum,
+  postcode: postcodeSchema,
+  saa_cec_details: z.string().trim().optional().default(''),
+  netcc_number: z.string().trim().optional().default(''),
+  netcc_status: z.enum(['NOT_REGISTERED', 'PENDING', 'APPROVED']).optional().default('NOT_REGISTERED'),
+});
+
+export const updateCompanySchema = createCompanySchema.omit({ full_name: true }).partial().extend({
+  stc_price_aud: z.number().min(0).max(100).nullable().optional(),
+});
+
+export const inviteMemberSchema = z.object({
+  email: z.string().trim().email('Valid email is required'),
+  role: z.enum(['ADMIN', 'SALES', 'DESIGNER', 'INSTALLER', 'OFFICE', 'VIEWER']),
+});
+
+export const accreditationSchema = z.object({
+  full_name: z.string().trim().min(2, 'Full name is required'),
+  saa_accreditation_no: z.string().trim().min(3, 'SAA accreditation number is required'),
+  accreditation_type: z.enum(['DESIGN', 'INSTALL', 'BATTERY', 'DESIGN_INSTALL']),
+  expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expiry date must be YYYY-MM-DD'),
+  licence_number: z.string().trim().min(2, 'Electrical/contractor licence number is required'),
+  user_id: z.string().uuid().nullable().optional(),
+});
+
+export const equipmentLibrarySchema = z.object({
+  type: z.enum(['PANEL', 'INVERTER', 'BATTERY', 'OTHER']),
+  brand: z.string().trim().min(1, 'Brand is required'),
+  model: z.string().trim().min(1, 'Model is required'),
+  capacity_value: z.number().min(0),
+  cec_approved: z.boolean().default(true),
+  cec_listing_ref: z.string().trim().optional().default(''),
+  unit_cost_aud: z.number().min(0),
+  warranty_years: z.number().int().min(1).max(30).default(10),
+});
+
+export const priceBookSchema = z.object({
+  category: z.enum(['LABOUR', 'TRAVEL', 'ADDER', 'OTHER']),
+  name: z.string().trim().min(2, 'Item name is required'),
+  unit: z.string().trim().min(1, 'Unit is required'),
+  unit_price_aud: z.number().min(0),
+  gst_applicable: z.boolean().default(true),
+});
+
+export const customerSchema = z.object({
+  first_name: z.string().trim().min(1, 'First name is required'),
+  last_name: z.string().trim().min(1, 'Last name is required'),
+  email: z.string().trim().email('Valid customer email is required'),
+  phone: z.string().trim().min(8, 'Valid phone number is required'),
+  address: z.string().trim().min(3, 'Address is required'),
+  suburb: z.string().trim().min(2, 'Suburb is required'),
+  state: auStateEnum,
+  postcode: postcodeSchema,
+  property_type: z.enum(['RESIDENTIAL', 'COMMERCIAL', 'STRATA', 'RURAL']).default('RESIDENTIAL'),
+  notes: z.string().optional().default(''),
+});
+
+export const createJobSchema = z.object({
+  customer_id: z.string().uuid('Customer selection is required'),
+  source: z.string().trim().optional().default('Direct'),
+  site_address: z.string().trim().min(3, 'Site address is required'),
+  suburb: z.string().trim().min(2, 'Suburb is required'),
+  state: auStateEnum,
+  postcode: postcodeSchema,
+  dnsps_name: z.string().trim().optional().default(''),
+  phase_type: z.enum(['SINGLE', 'THREE']).default('SINGLE'),
+  existing_system_kw: z.number().min(0).default(0),
+  notes: z.string().optional().default(''),
+});
+
+export const siteSurveySchema = z.object({
+  roof_type: z.string().trim().min(2, 'Roof type is required'),
+  roof_pitch: z.number().min(0).max(85),
+  roof_azimuth: z.string().trim().min(1, 'Roof azimuth is required'),
+  shading_notes: z.string().optional().default(''),
+  switchboard_photo_url: z.string().optional().default(''),
+  meter_number: z.string().trim().min(3, 'Meter / NMI number is required'),
+  phase_type: z.enum(['SINGLE', 'THREE']),
+  survey_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  is_complete: z.boolean().default(true),
+});
+
+export const designSchema = z.object({
+  panel_model: z.string().trim().min(2, 'Panel model is required'),
+  panel_qty: z.number().int().min(1, 'At least 1 panel required'),
+  panel_kw_each: z.number().min(0.1).max(2),
+  inverter_model: z.string().trim().min(2, 'Inverter model is required'),
+  inverter_kw: z.number().min(0.5).max(200),
+  inverter_qty: z.number().int().min(1).default(1),
+  battery_model: z.string().trim().optional().default(''),
+  battery_kwh: z.number().min(0).default(0),
+  battery_qty: z.number().int().min(0).default(0),
+  string_config: z.string().trim().optional().default(''),
+  export_limit_kw: z.number().min(0).default(5),
+  single_line_diagram_url: z.string().optional().default(''),
+  designer_id: z.string().uuid().nullable().optional(),
+  designer_accreditation_no: z.string().trim().min(2, 'Designer SAA accreditation number is required'),
+  design_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const createQuoteSchema = z.object({
+  panel_cost: z.number().min(0),
+  inverter_cost: z.number().min(0),
+  battery_cost: z.number().min(0).default(0),
+  labour_cost: z.number().min(0),
+  other_cost: z.number().min(0).default(0),
+  state_scheme_value: z.number().min(0).default(0),
+  install_year: z.number().int().min(2026).max(2035).default(new Date().getFullYear()),
+  valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const signContractSchema = z.object({
+  quote_id: z.string().uuid(),
+  signer_name: z.string().trim().min(2, 'Customer full legal name is required'),
+  signer_email: z.string().trim().email('Valid signer email is required'),
+  consent_checked: z.literal(true, { message: 'Customer consent checkbox must be ticked' }),
+  deposit_amount: z.number().min(0),
+  terms_version: z.string().trim().default('v1.0-AU-NETCC'),
+});
+
+export const updateDepositSchema = z.object({
+  deposit_paid: z.boolean(),
+  deposit_paid_at: z.string().nullable().optional(),
+  deposit_waived: z.boolean().default(false),
+  deposit_waived_reason: z.string().trim().optional().default(''),
+});
+
+export const dnspSchema = z.object({
+  dnsps_name: z.string().trim().min(2, 'DNSP name is required'),
+  application_ref: z.string().trim().optional().default(''),
+  status: z.enum(['NOT_STARTED', 'SUBMITTED', 'WAITING_INFO', 'APPROVED', 'REJECTED', 'NOT_REQUIRED']),
+  not_required_reason: z.string().trim().optional().default(''),
+  export_limit_requested_kw: z.number().min(0),
+  export_limit_approved_kw: z.number().min(0).nullable().optional(),
+  required_docs_checked_json: z.record(z.string(), z.boolean()).default({}),
+  notes: z.string().optional().default(''),
+});
+
+export const scheduleInstallSchema = z.object({
+  assigned_installer_id: z.string().uuid('Accredited installer is required'),
+  scheduled_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Scheduled date required'),
+});
+
+export const installUpdateSchema = z.object({
+  commissioning_notes: z.string().optional().default(''),
+  commissioning_checklist_json: z.object({
+    isolators: z.boolean(),
+    labels: z.boolean(),
+    earthing: z.boolean(),
+    testing: z.boolean(),
+    monitoring: z.boolean(),
+  }),
+  installer_signature_name: z.string().trim().optional().default(''),
+  installer_signature_data: z.string().optional().default(''),
+});
+
+export const serialItemSchema = z.object({
+  type: z.enum(['PANEL', 'INVERTER', 'BATTERY', 'OTHER']),
+  brand: z.string().trim().min(1, 'Brand is required'),
+  model: z.string().trim().min(1, 'Model is required'),
+  serial_number: z.string().trim().min(3, 'Serial number is required'),
+  quantity: z.number().int().min(1).default(1),
+});
+
+export const stcUpdateSchema = z.object({
+  claim_type: z.enum(['SOLAR', 'BATTERY', 'BOTH']).default('SOLAR'),
+  rec_registry_ref: z.string().trim().optional().default(''),
+  claim_status: z.enum(['NOT_READY', 'READY', 'SUBMITTED', 'APPROVED', 'FAILED']),
+  failure_reason: z.string().trim().optional().default(''),
+});
+
+export const stateSchemeUpsertSchema = z.object({
+  scheme_name: z.string().trim().min(2),
+  eligible: z.boolean(),
+  ineligible_reason: z.string().trim().optional().default(''),
+  amount: z.number().min(0).default(0),
+  status: z.enum(['NOT_STARTED', 'APPLIED', 'APPROVED', 'REJECTED', 'NOT_APPLICABLE']).default('NOT_STARTED'),
+  application_ref: z.string().trim().optional().default(''),
+  scheme_details_json: z.record(z.string(), z.unknown()).default({}),
+  notes: z.string().optional().default(''),
+});
+
+export const handoverSchema = z.object({
+  warranty_years: z.number().int().min(1).max(30).default(10),
+  monitoring_login_details: z.string().trim().optional().default(''),
+  service_contact: z.string().trim().min(3, 'Service contact is required'),
+  next_service_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  manuals_list_json: z.array(z.string()).default([]),
+});
+
+export const invoiceCreateSchema = z.object({
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+});
+
+export const invoicePaySchema = z.object({
+  payment_method: z.string().trim().min(2, 'Payment method is required'),
+  paid_at: z.string().min(10),
+});
+
+export const serviceCreateSchema = z.object({
+  job_id: z.string().uuid(),
+  service_type: z.enum(['WARRANTY_CHECK', 'BATTERY_HEALTH', 'INVERTER_REPLACEMENT']),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  notes: z.string().optional().default(''),
+});
+
+export const complaintCreateSchema = z.object({
+  job_id: z.string().uuid().nullable().optional(),
+  category: z.string().trim().min(2, 'Complaint category is required'),
+  description: z.string().trim().min(5, 'Complaint description is required'),
+  coordinator_name: z.string().trim().min(2, 'Assigned coordinator name is required'),
+});
+
+export const referenceZoneSchema = z.object({
+  postcode_prefix_or_state: z.string().trim().min(1),
+  zone: z.number().int().min(1).max(4),
+  rating: z.number().min(0.5).max(3),
+  effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+export const referenceDeemingSchema = z.object({
+  install_year: z.number().int().min(2020).max(2040),
+  deeming_years: z.number().int().min(0).max(15),
+  effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+export const referenceBatterySchema = z.object({
+  effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  stc_per_kwh: z.number().min(0).max(50),
+  max_kwh_tier_rules_json: z
+    .array(z.object({ upToKwh: z.number().positive(), multiplier: z.number().min(0).max(2) }))
+    .default([]),
+  notes: z.string().optional().default(''),
+});
+
+export const referenceDnspSchema = z.object({
+  dnsps_name: z.string().trim().min(2),
+  state: auStateEnum,
+  standard_export_limit_single_kw: z.number().min(0),
+  standard_export_limit_three_kw: z.number().min(0),
+  portal_url: z.string().trim().optional().default(''),
+  required_docs_json: z.array(z.string()).default([]),
+  typical_days_min: z.number().int().min(1).max(120),
+  typical_days_max: z.number().int().min(1).max(180),
+  effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+
+export const referenceStateSchemeSchema = z.object({
+  scheme_name: z.string().trim().min(2),
+  state: auStateEnum,
+  description: z.string().trim().min(4),
+  eligibility_rules_json: z.record(z.string(), z.unknown()).default({}),
+  effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  effective_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  is_active: z.boolean(),
+});

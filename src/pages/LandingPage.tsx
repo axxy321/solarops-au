@@ -1,0 +1,678 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, Check, Sun } from 'lucide-react';
+
+const HERO_IMAGE = '/src/assets/images/hero_australian_solar_home_1796453033091.jpg';
+const BATTERY_IMAGE = '/src/assets/images/field_battery_install_1796453034024.jpg';
+const ROOF_IMAGE = '/src/assets/images/site_inspection_roof_1796453034636.jpg';
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+const WORKFLOW_CHAPTERS = [
+  {
+    id: 'survey',
+    shortLabel: '01. Survey & Quote',
+    index: '01.',
+    title: 'Site Survey & CER Quoting',
+    description:
+      'Capture roof geometry, switchboard phase, NMI, and shading notes before generating versioned quotes with live CER postcode zone ratings, deeming periods, and battery STC calculations.',
+    image: ROOF_IMAGE,
+    imageAlt: 'Flush-mounted solar array panels on an Australian standing-seam steel roof',
+    details: [
+      'Automatic postcode-to-CER zone and DNSP lookup',
+      'Solar and battery STC breakdown shown transparently on PDF quotes',
+      'Email Quote PDFs directly to homeowners and track acceptance',
+    ],
+  },
+  {
+    id: 'dnsp',
+    shortLabel: '02. Contract & DNSP',
+    index: '02.',
+    title: 'Contract, Deposit & DNSP',
+    description:
+      'Record digital customer acceptance, deposit receipts, and network connection approvals with built-in export limit checks before a job can be scheduled.',
+    image: HERO_IMAGE,
+    imageAlt: 'Contemporary Australian home with rooftop solar installation',
+    details: [
+      'Signed contract PDF and logged deposit or waiver tracking',
+      'Inverter export limit checked against network single and three-phase rules',
+      'Blocks installation scheduling when DNSP approval or SAA accreditation is invalid',
+    ],
+  },
+  {
+    id: 'field',
+    shortLabel: '03. Field Evidence',
+    index: '03.',
+    title: 'On-Site Field Evidence & Serials',
+    description:
+      'Installers capture the six mandatory GPS-stamped photo categories, scan panel, inverter, and battery serials with duplicate detection, and complete commissioning sign-off.',
+    image: BATTERY_IMAGE,
+    imageAlt: 'Wall-mounted residential hybrid solar inverter and battery storage system in Australia',
+    details: [
+      'Works on site without mobile reception and syncs automatically when back online',
+      'Detects duplicate serial numbers across panels, inverters, and batteries',
+      'Logs inverter, roof array, switchboard, isolator, compliance label, and installer proof photos',
+    ],
+  },
+  {
+    id: 'stc',
+    shortLabel: '04. STC & Invoice',
+    index: '04.',
+    title: 'STC Pack, Handover & Tax Invoicing',
+    description:
+      'Run the 8-point STC readiness check, export a complete STC compliance pack PDF, deliver the customer handover pack, and generate a 10% GST Australian tax invoice.',
+    image: ROOF_IMAGE,
+    imageAlt: 'Completed solar installation ready for compliance handover and invoicing',
+    details: [
+      'State scheme eligibility evaluation for NSW PDRS and VIC Solar Homes',
+      'Customer Handover Pack PDF emailed directly with warranties and monitoring details',
+      'Automatic 10% GST tax invoice generated from the accepted quote with payment tracking',
+    ],
+  },
+];
+
+const COMPLIANCE_SPECS = [
+  {
+    area: 'CER STC Engine',
+    scope: 'Editable postcode zone ratings, annual deeming periods (2026–2030), and battery usable capacity factors with effective dates.',
+  },
+  {
+    area: 'Australian DNSP Rules',
+    scope: 'Reference export limits and network rules across NSW, QLD, VIC, SA, WA, TAS, ACT, and NT distributors.',
+  },
+  {
+    area: 'SAA Accreditation Guardrails',
+    scope: 'Tracks installer and designer SAA numbers and expiry dates, warning 30 days ahead and blocking expired assignments.',
+  },
+  {
+    area: 'STC 8-Point Readiness Check',
+    scope: 'Verifies survey completion, DNSP approval, active installer accreditation, 6 required photo categories, and full serial counts.',
+  },
+  {
+    area: 'NETCC Consumer Protection',
+    scope: 'Logs customer complaints with automatic 15-business-day response due dates, resolution records, and audit history.',
+  },
+  {
+    area: 'Role-Based Access & Audit Trail',
+    scope: 'Dedicated permissions for Owner, Admin, Sales, Installer, and Finance roles with timestamped audit logs on every stage change.',
+  },
+];
+
+const PRICING_PLANS = [
+  {
+    name: 'Solo',
+    audience: 'For owner-operator accredited installers',
+    price: '$129',
+    unit: 'AUD / month',
+    seats: 'Up to 2 seats',
+    jobs: '25 jobs per month',
+    featured: false,
+  },
+  {
+    name: 'Team',
+    audience: 'For growing 2–8 person solar crews',
+    price: '$299',
+    unit: 'AUD / month',
+    seats: 'Up to 8 seats',
+    jobs: '100 jobs per month',
+    featured: true,
+  },
+  {
+    name: 'Business',
+    audience: 'For multi-crew residential & battery teams',
+    price: '$599',
+    unit: 'AUD / month',
+    seats: 'Up to 20 seats',
+    jobs: 'Unlimited jobs',
+    featured: false,
+  },
+  {
+    name: 'Pay Per Job',
+    audience: 'For seasonal or low-volume compliance packs',
+    price: '$19',
+    unit: 'AUD / job',
+    seats: 'Unlimited seats',
+    jobs: 'Billed per active job',
+    featured: false,
+  },
+];
+
+const MediaFrame: React.FC<{
+  src: string;
+  alt: string;
+  className?: string;
+  aspectClass?: string;
+}> = ({ src, alt, className = '', aspectClass = '' }) => {
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return (
+      <div
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#0B1F3A] to-[#1E3F6B] text-white/80 p-8 ${aspectClass} ${className}`}
+      >
+        <Sun className="h-8 w-8 text-amber-400 mb-3" />
+        <p className="text-sm font-medium text-center max-w-xs">{alt}</p>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={src}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={`w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${className}`}
+    />
+  );
+};
+
+export const LandingPage: React.FC = () => {
+  const [activeStageIdx, setActiveStageIdx] = useState(0);
+  const activeStage = WORKFLOW_CHAPTERS[activeStageIdx];
+
+  return (
+    <div className="min-h-screen bg-white text-slate-900">
+      {/* Top Bar — Strict 3-Zone Contract */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-8">
+          <Link
+            to="/"
+            className="text-lg font-bold tracking-tight text-[#0B1F3A] whitespace-nowrap shrink-0"
+          >
+            SolarOps AU
+          </Link>
+
+          <nav
+            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+            aria-label="Main navigation"
+          >
+            <a
+              href="#workflow"
+              className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Workflow
+            </a>
+            <a
+              href="#compliance"
+              className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Compliance
+            </a>
+            <a
+              href="#field-app"
+              className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Field App
+            </a>
+            <a
+              href="#pricing"
+              className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Pricing
+            </a>
+          </nav>
+
+          <div className="flex items-center shrink-0">
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center rounded-md bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+            >
+              Sign In
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        {/* Hero Section — Balanced Asymmetric Split */}
+        <section className="border-b border-slate-200 bg-slate-50/70">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-14 lg:py-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-6 flex flex-col justify-center"
+              >
+                <p className="text-xs font-semibold text-slate-500">
+                  Australian Solar &amp; Battery Operations
+                  <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
+                  NSW · QLD · VIC · SA · WA · TAS · ACT · NT
+                </p>
+
+                <h1
+                  className="mt-4 font-bold tracking-tight text-[#0B1F3A] leading-[1.08]"
+                  style={{ fontSize: 'clamp(2.35rem, 4.1vw, 3.75rem)' }}
+                >
+                  One job record from lead to handover.
+                </h1>
+
+                <p className="mt-5 text-base lg:text-lg text-slate-600 leading-relaxed max-w-xl">
+                  Built for Australian residential solar and battery installers. Keep site surveys,
+                  CER STC quotes, DNSP approvals, on-site install photos, equipment serials,
+                  customer handovers, and 10% GST tax invoices in one compliance-checked record.
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-5">
+                  <Link
+                    to="/login?mode=signup"
+                    className="group inline-flex items-center gap-2 rounded-md bg-amber-600 px-6 py-3 text-sm font-semibold text-white hover:bg-amber-700 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                  >
+                    Create Company Account
+                    <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  </Link>
+                  <Link
+                    to="/login"
+                    className="text-sm font-semibold text-[#0B1F3A] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                  >
+                    Sign in to workspace
+                  </Link>
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.4, delay: 0.06, ease: EASE_OUT_EXPO }}
+                className="lg:col-span-6"
+              >
+                <div className="group h-full min-h-[300px] lg:min-h-[420px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                  <MediaFrame
+                    src={HERO_IMAGE}
+                    alt="Modern Australian residential home fitted with rooftop solar array on a Colorbond steel roof"
+                  />
+                </div>
+              </motion.div>
+            </div>
+
+            {/* Full-Width Structural Scope Strip */}
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.34, delay: 0.14, ease: EASE_OUT_EXPO }}
+              className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+            >
+              <div>
+                <p className="text-sm font-bold text-[#0B1F3A]">CER STC Calculations</p>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Solar and battery STCs calculated from reference postcode zones and deeming years.
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-bold text-[#0B1F3A]">DNSP &amp; SAA Gatekeeping</p>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Verifies network approval and active installer accreditation before scheduling.
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-bold text-[#0B1F3A]">Offline Field Capture</p>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Six required GPS photo steps and serial scanning saved on site without reception.
+                </p>
+              </div>
+              <div>
+                <p className="text-sm font-bold text-[#0B1F3A]">Audit-Ready PDF Packs</p>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Generates real Quote, Contract, STC Evidence, Handover, and 10% GST Invoice PDFs.
+                </p>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Interactive Workflow Section */}
+        <section id="workflow" className="py-20 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+              className="max-w-2xl"
+            >
+              <p className="text-xs font-semibold text-amber-700">End-to-End Job Lifecycle</p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
+                Every stage checked before a job moves forward.
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
+                Installers lose margin when DNSP approvals, site photos, serial numbers, or handover
+                documents slip between spreadsheets. Explore each stage of the job record below.
+              </p>
+            </motion.div>
+
+            {/* Interactive Segmented Stage Selector */}
+            <div
+              role="tablist"
+              aria-label="Job lifecycle stages"
+              className="mt-9 inline-flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200"
+            >
+              {WORKFLOW_CHAPTERS.map((stage, idx) => {
+                const isActive = idx === activeStageIdx;
+                return (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveStageIdx(idx)}
+                    className={`relative rounded-md px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      isActive ? 'text-[#0B1F3A]' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="landing-workflow-tab"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-md bg-white shadow-sm"
+                      />
+                    )}
+                    <span className="relative z-10">{stage.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Active Stage Interactive Showcase */}
+            <div className="mt-6">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeStage.id}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
+                >
+                  <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-7 sm:p-9 flex flex-col justify-between">
+                    <div>
+                      <p className="font-mono text-xs font-semibold text-amber-700">
+                        {activeStage.index}
+                      </p>
+                      <h3 className="mt-2 text-xl sm:text-2xl font-bold text-[#0B1F3A]">
+                        {activeStage.title}
+                      </h3>
+                      <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
+                        {activeStage.description}
+                      </p>
+                      <ul className="mt-6 space-y-3 text-sm text-slate-700">
+                        {activeStage.details.map((item) => (
+                          <li key={item} className="flex items-start gap-2.5">
+                            <Check className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="mt-8 pt-5 border-t border-slate-100 flex items-center justify-between text-xs">
+                      <span className="font-mono text-slate-500 tabular-nums">
+                        Stage {activeStageIdx + 1} of {WORKFLOW_CHAPTERS.length}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveStageIdx((prev) => (prev + 1) % WORKFLOW_CHAPTERS.length)
+                        }
+                        className="inline-flex items-center gap-1.5 font-semibold text-[#0B1F3A] hover:text-amber-700 transition-colors"
+                      >
+                        Next stage
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="group lg:col-span-5 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 min-h-[280px]">
+                    <MediaFrame src={activeStage.image} alt={activeStage.imageAlt} />
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+        </section>
+
+        {/* Field App Spotlight */}
+        <section id="field-app" className="py-20 lg:py-24 bg-slate-50/70 border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.18 }}
+              transition={{ duration: 0.34, ease: EASE_OUT_EXPO }}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch"
+            >
+              <div className="lg:col-span-5">
+                <div className="group h-full min-h-[280px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
+                  <MediaFrame
+                    src={BATTERY_IMAGE}
+                    alt="Wall-mounted residential hybrid solar inverter and battery storage installation in Australia"
+                  />
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 flex flex-col justify-center">
+                <p className="text-xs font-semibold text-amber-700">Installer Field App</p>
+                <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
+                  Designed for crews on the roof and at the switchboard.
+                </h2>
+                <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                  Installers see only the jobs assigned to them with large touch targets for
+                  checklist sign-off, required site photos, and equipment serials. When mobile
+                  reception drops out, captures save safely on the device and sync when connectivity
+                  returns.
+                </p>
+
+                <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5 border-t border-slate-200 pt-7">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">6 Mandatory Photo Categories</h3>
+                    <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                      Roof array, inverter serial plate, switchboard, AC/DC isolators, compliance
+                      labels, and installer on-site verification with GPS coordinates.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">Duplicate Serial Prevention</h3>
+                    <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                      Scan or type panel, inverter, and battery serials with instant duplicate
+                      alerts and count verification against the approved design.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">Commissioning Checklist</h3>
+                    <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                      Record isolation tests, polarity verification, export limit settings,
+                      installer legal sign-off, and customer handover walkthrough.
+                    </p>
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">Installable Mobile Web App</h3>
+                    <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                      Add directly to iPhone or Android home screens with no app store delays or
+                      separate login required.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Compliance Reference Specification */}
+        <section id="compliance" className="py-20 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+              className="max-w-2xl"
+            >
+              <p className="text-xs font-semibold text-amber-700">Australian Regulatory Coverage</p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
+                Compliance rules maintained in reference tables, never buried in spreadsheets.
+              </h2>
+            </motion.div>
+
+            <div className="mt-10 border-t border-slate-200 divide-y divide-slate-200">
+              {COMPLIANCE_SPECS.map((spec, idx) => (
+                <motion.div
+                  key={spec.area}
+                  initial={{ opacity: 0, y: 8 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.24, delay: idx * 0.03, ease: EASE_OUT_EXPO }}
+                  className="py-5 grid grid-cols-1 md:grid-cols-12 gap-2 md:gap-8 items-baseline hover:bg-slate-50/70 transition-colors px-2 -mx-2 rounded-md"
+                >
+                  <div className="md:col-span-4 text-sm font-bold text-[#0B1F3A]">{spec.area}</div>
+                  <div className="md:col-span-8 text-sm text-slate-600 leading-relaxed">
+                    {spec.scope}
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Pricing Section — Real Plans */}
+        <section id="pricing" className="py-20 lg:py-24 bg-slate-50/70 border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+              className="max-w-2xl"
+            >
+              <p className="text-xs font-semibold text-amber-700">Simple AUD Pricing</p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
+                Plans sized for Australian installation teams.
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-slate-600">
+                Create your company workspace and configure your team, equipment library, and
+                compliance packs before selecting a subscription plan.
+              </p>
+            </motion.div>
+
+            <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {PRICING_PLANS.map((plan, idx) => (
+                <motion.div
+                  key={plan.name}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ duration: 0.28, delay: idx * 0.04, ease: EASE_OUT_EXPO }}
+                  className={`rounded-xl border p-6 flex flex-col justify-between bg-white hover:-translate-y-1 transition-transform duration-200 ${
+                    plan.featured ? 'border-[#0B1F3A] ring-1 ring-[#0B1F3A]' : 'border-slate-200'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-base font-bold text-[#0B1F3A]">{plan.name}</h3>
+                      {plan.featured && (
+                        <span className="text-xs font-semibold text-amber-700">Most common</span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-500 min-h-[2rem]">{plan.audience}</p>
+
+                    <div className="mt-5 pt-5 border-t border-slate-100">
+                      <span className="text-3xl font-bold font-mono tabular-nums text-[#0B1F3A]">
+                        {plan.price}
+                      </span>
+                      <span className="ml-1.5 text-xs text-slate-500">{plan.unit}</span>
+                    </div>
+
+                    <div className="mt-5 space-y-2 text-xs text-slate-700">
+                      <div className="flex items-center gap-2">
+                        <Check className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        <span>{plan.seats}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Check className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        <span>{plan.jobs}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Check className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        <span>Full PDF &amp; compliance workflow</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    to="/login?mode=signup"
+                    className={`mt-7 inline-flex items-center justify-center rounded-md px-4 py-2.5 text-xs font-semibold active:scale-[0.98] transition-all duration-150 whitespace-nowrap ${
+                      plan.featured
+                        ? 'bg-[#0B1F3A] text-white hover:bg-[#132C4E]'
+                        : 'border border-slate-300 bg-white text-[#0B1F3A] hover:bg-slate-50'
+                    }`}
+                  >
+                    Create Workspace
+                  </Link>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Conversion Band */}
+        <section className="bg-[#0B1F3A] text-white py-16 lg:py-20">
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
+            className="max-w-[1280px] mx-auto px-6 lg:px-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-8"
+          >
+            <div className="max-w-2xl">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+                Ready to manage your solar and battery jobs in one record?
+              </h2>
+              <p className="mt-2.5 text-sm sm:text-base text-slate-300">
+                Set up your Australian company profile with ABN, SAA accreditations, and STC pricing
+                in minutes.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 shrink-0">
+              <Link
+                to="/login?mode=signup"
+                className="group inline-flex items-center gap-2 rounded-md bg-amber-500 px-6 py-3 text-sm font-semibold text-[#0B1F3A] hover:bg-amber-400 active:scale-[0.98] transition-all duration-150 whitespace-nowrap"
+              >
+                Create Company Account
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+          </motion.div>
+        </section>
+      </main>
+
+      {/* Quiet Footer */}
+      <footer className="bg-white border-t border-slate-200 py-10">
+        <div className="max-w-[1280px] mx-auto px-6 lg:px-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
+          <div>
+            <span className="text-sm font-bold tracking-tight text-[#0B1F3A]">SolarOps AU</span>
+            <p className="mt-1 text-xs text-slate-500">
+              Australian Solar &amp; Battery Compliance Operations
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">
+            <a href="#workflow" className="hover:text-[#0B1F3A] whitespace-nowrap">
+              Workflow
+            </a>
+            <a href="#compliance" className="hover:text-[#0B1F3A] whitespace-nowrap">
+              Compliance
+            </a>
+            <a href="#field-app" className="hover:text-[#0B1F3A] whitespace-nowrap">
+              Field App
+            </a>
+            <a href="#pricing" className="hover:text-[#0B1F3A] whitespace-nowrap">
+              Pricing
+            </a>
+            <Link to="/login" className="hover:text-[#0B1F3A] font-semibold whitespace-nowrap">
+              Sign In
+            </Link>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};

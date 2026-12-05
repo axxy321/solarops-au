@@ -1,0 +1,340 @@
+import React, { useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  AlertCircle,
+  Briefcase,
+  Building2,
+  Database,
+  FileCheck2,
+  FileSpreadsheet,
+  HardHat,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Receipt,
+  Search,
+  Settings,
+  ShieldCheck,
+  Sun,
+  Users,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useAuth } from '../lib/authContext.tsx';
+import { OfflineSyncBanner, PWAInstallButton } from './PWAInstall.tsx';
+
+interface NavGroup {
+  label: string;
+  items: Array<{ to: string; label: string; icon: React.ComponentType<{ className?: string }> }>;
+}
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Operations',
+    items: [
+      { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { to: '/jobs', label: 'Jobs', icon: Briefcase },
+      { to: '/customers', label: 'Customers', icon: Users },
+      { to: '/quotes', label: 'Quotes', icon: FileSpreadsheet },
+      { to: '/dnsps', label: 'DNSP', icon: Zap },
+    ],
+  },
+  {
+    label: 'Field & Claims',
+    items: [
+      { to: '/installs', label: 'Field Installs', icon: HardHat },
+      { to: '/stc', label: 'STC Claims', icon: ShieldCheck },
+      { to: '/handovers', label: 'Handovers', icon: FileCheck2 },
+      { to: '/invoices', label: 'Invoices', icon: Receipt },
+    ],
+  },
+  {
+    label: 'Care & Workspace',
+    items: [
+      { to: '/service', label: 'Service', icon: Wrench },
+      { to: '/complaints', label: 'Complaints', icon: AlertCircle },
+      { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/admin/reference', label: 'Reference Data', icon: Database },
+    ],
+  },
+];
+
+const ROUTE_TITLES: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/jobs': 'Jobs',
+  '/customers': 'Customers',
+  '/quotes': 'Quotes',
+  '/dnsps': 'DNSP Approvals',
+  '/installs': 'Field Installs',
+  '/stc': 'STC Claims',
+  '/handovers': 'Handovers',
+  '/invoices': 'Invoices',
+  '/service': 'Service',
+  '/complaints': 'Complaints',
+  '/settings': 'Settings',
+  '/admin/reference': 'Reference Data',
+};
+
+export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { activeMembership, activeCompany, memberships, switchCompany, signOut } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = globalSearch.trim();
+    navigate(q ? `/jobs?q=${encodeURIComponent(q)}` : '/jobs');
+  };
+
+  const visibleGroups: NavGroup[] =
+    activeMembership?.role === 'INSTALLER'
+      ? [
+          {
+            label: 'Field Crew',
+            items: [
+              { to: '/installs', label: 'Field Installs', icon: HardHat },
+              { to: '/jobs', label: 'Assigned Jobs', icon: Briefcase },
+            ],
+          },
+        ]
+      : NAV_GROUPS;
+
+  const currentSection =
+    location.pathname.startsWith('/jobs/')
+      ? 'Job Record'
+      : ROUTE_TITLES[location.pathname] || 'Workspace';
+
+  return (
+    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-[#0B1F3A] text-slate-200 shrink-0 border-r border-[#132C4E]">
+        <div className="h-16 px-5 flex items-center gap-2.5 border-b border-white/10">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-[#0B1F3A] shrink-0">
+            <Sun className="h-4 w-4" />
+          </div>
+          <Link to="/dashboard" className="text-base font-bold tracking-tight text-white whitespace-nowrap">
+            SolarOps AU
+          </Link>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-6" aria-label="Primary Navigation">
+          {visibleGroups.map((group) => (
+            <div key={group.label}>
+              <p className="px-3 mb-2 text-[11px] font-semibold text-slate-400">
+                {group.label}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) =>
+                        `relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
+                          isActive
+                            ? 'text-white'
+                            : 'text-slate-300 hover:bg-white/6 hover:text-white'
+                        }`
+                      }
+                    >
+                      {({ isActive }) => (
+                        <>
+                          {isActive && (
+                            <motion.span
+                              layoutId="sidebar-active-bg"
+                              transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                              className="absolute inset-0 rounded-lg bg-white/12 pointer-events-none"
+                            />
+                          )}
+                          <Icon
+                            className={`relative z-10 h-4 w-4 shrink-0 transition-colors ${
+                              isActive ? 'text-amber-400' : 'text-slate-400'
+                            }`}
+                          />
+                          <span className="relative z-10 truncate">{item.label}</span>
+                        </>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="border-t border-white/10 p-4 text-xs text-slate-300 bg-[#071426]/40">
+          <p className="font-semibold text-white truncate">{activeCompany?.name}</p>
+          <p className="mt-0.5 text-slate-400 font-mono tabular-nums">
+            ABN {activeCompany?.abn} · {activeCompany?.state}
+          </p>
+        </div>
+      </aside>
+
+      {/* Animated Mobile Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px]"
+              onClick={() => setMobileMenuOpen(false)}
+            />
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className="relative flex w-72 max-w-[85vw] flex-col bg-[#0B1F3A] text-slate-200 z-10 shadow-2xl"
+            >
+              <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
+                <span className="text-base font-bold text-white">SolarOps AU</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-2 text-slate-300 hover:text-white"
+                  aria-label="Close navigation menu"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-5">
+                {visibleGroups.map((group) => (
+                  <div key={group.label}>
+                    <p className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400">
+                      {group.label}
+                    </p>
+                    <div className="space-y-0.5">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            onClick={() => setMobileMenuOpen(false)}
+                            className={({ isActive }) =>
+                              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                                isActive ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                              }`
+                            }
+                          >
+                            <Icon className="h-4 w-4 text-amber-400 shrink-0" />
+                            <span>{item.label}</span>
+                          </NavLink>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </nav>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Main Column */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between gap-6">
+          <div className="flex items-center gap-4 flex-1 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden rounded-md p-2 text-slate-600 hover:bg-slate-100 shrink-0"
+              aria-label="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+
+            <div className="hidden md:flex items-center gap-2 text-xs text-slate-500 whitespace-nowrap shrink-0">
+              <span className="font-medium text-slate-400 truncate max-w-[160px]">
+                {activeCompany?.name}
+              </span>
+              <span aria-hidden="true">/</span>
+              <span className="font-semibold text-[#0B1F3A]">{currentSection}</span>
+            </div>
+
+            <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
+              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder="Search job #, customer, or address..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:bg-white focus:outline-none transition-colors"
+              />
+            </form>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <PWAInstallButton />
+
+            {memberships.length > 1 && (
+              <div className="hidden sm:flex items-center gap-1.5">
+                <Building2 className="h-4 w-4 text-slate-400" />
+                <select
+                  aria-label="Switch company"
+                  value={activeCompany?.id || ''}
+                  onChange={(e) => switchCompany(e.target.value)}
+                  className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
+                >
+                  {memberships.map((m) => (
+                    <option key={m.company_id} value={m.company_id}>
+                      {m.company.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+              <div className="hidden sm:block text-right">
+                <p className="text-xs font-semibold text-slate-900 leading-tight">
+                  {activeMembership?.full_name}
+                </p>
+                <p className="text-[11px] text-slate-500 leading-tight">{activeMembership?.role}</p>
+              </div>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B1F3A] text-xs font-bold text-amber-400 shrink-0">
+                {(activeMembership?.full_name || 'U')
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                title="Sign out"
+                aria-label="Sign out"
+                className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.96] transition-all duration-150"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {children}
+          </motion.div>
+        </main>
+      </div>
+
+      <OfflineSyncBanner />
+    </div>
+  );
+};

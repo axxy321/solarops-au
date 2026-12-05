@@ -1,0 +1,137 @@
+import type { NextFunction, Request, Response } from 'express';
+import { getAdminClient, verifySupabaseToken, formatDbError } from './supabase.ts';
+import { hasPermission, PermissionAction } from '../src/shared/compliance.ts';
+import type { Company, CompanyUser } from '../src/shared/types.ts';
+
+export interface AuthedRequest extends Request {
+  authUser?: { authId: string; email: string };
+  companyUser?: CompanyUser;
+  company?: Company;
+  companyId?: string;
+}
+
+// Simple sliding-window in-memory rate limiter for sensitive endpoints
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function rateLimit(maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const ip = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+    const key = `${ip}:${req.path}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    if (bucket.count >= maxRequests) {
+      return res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' });
+    }
+    bucket.count += 1;
+    return next();
+  };
+}
+
+export async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    return res.status(401).json({ code: 'UNAUTHORIZED', error: 'Sign in required.' });
+  }
+  const verified = await verifySupabaseToken(token);
+  if (!verified) {
+    return res.status(401).json({ code: 'INVALID_TOKEN', error: 'Session expired or invalid. Please sign in again.' });
+  }
+  req.authUser = verified;
+  return next();
+}
+
+export async function requireCompany(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!req.authUser) {
+    return res.status(401).json({ code: 'UNAUTHORIZED', error: 'Sign in required.' });
+  }
+  try {
+    const admin = getAdminClient();
+    const requestedCompanyId = (req.headers['x-company-id'] as string | undefined)?.trim();
+
+    let query = admin
+      .from('users')
+      .select('*')
+      .eq('auth_id', req.authUser.authId)
+      .eq('is_active', true);
+
+    if (requestedCompanyId) {
+      query = query.eq('company_id', requestedCompanyId);
+    }
+
+    const { data: memberships, error } = await query.order('created_at', { ascending: true });
+    if (error) {
+      const mapped = formatDbError(error);
+      return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
+    }
+
+    const member = (memberships as CompanyUser[] | null)?.[0];
+    if (!member) {
+      return res.status(403).json({
+        code: 'NO_COMPANY',
+        error: 'No active company membership found. Complete company onboarding first.',
+      });
+    }
+
+    const { data: company, error: compErr } = await admin
+      .from('companies')
+      .select('*')
+      .eq('id', member.company_id)
+      .single();
+
+    if (compErr || !company) {
+      return res.status(403).json({ code: 'NO_COMPANY', error: 'Company record not found.' });
+    }
+
+    req.companyUser = member;
+    req.company = company as Company;
+    req.companyId = member.company_id;
+    return next();
+  } catch (err) {
+    const mapped = formatDbError(err);
+    return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
+  }
+}
+
+export function requirePerm(action: PermissionAction) {
+  return (req: AuthedRequest, res: Response, next: NextFunction) => {
+    if (!req.companyUser) {
+      return res.status(403).json({ error: 'Company context missing.' });
+    }
+    if (!hasPermission(req.companyUser.role, action)) {
+      return res.status(403).json({
+        error: `Your role (${req.companyUser.role}) does not have permission for this action.`,
+      });
+    }
+    return next();
+  };
+}
+
+export async function writeAuditLog(params: {
+  companyId: string;
+  jobId?: string | null;
+  userId?: string | null;
+  userName: string;
+  action: string;
+  oldValue?: unknown;
+  newValue?: unknown;
+}) {
+  try {
+    const admin = getAdminClient();
+    await admin.from('audit_logs').insert({
+      company_id: params.companyId,
+      job_id: params.jobId ?? null,
+      user_id: params.userId ?? null,
+      user_name: params.userName,
+      action: params.action,
+      old_value_json: params.oldValue ?? null,
+      new_value_json: params.newValue ?? null,
+    });
+  } catch {
+    // Audit insert error should not leak internals
+  }
+}

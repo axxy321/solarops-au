@@ -1,0 +1,689 @@
+import React, { useMemo, useState } from 'react';
+import { Check, Download, FilePlus2, Mail, Send, X } from 'lucide-react';
+import { apiFetch, downloadProtectedPdf, formatAud } from '../../lib/api.ts';
+import { useAuth } from '../../lib/authContext.tsx';
+import { calculateQuote, round2 } from '../../shared/compliance.ts';
+import type {
+  Accreditation,
+  EquipmentLibraryItem,
+  JobBundle,
+  ReferenceBatteryFactor,
+  ReferenceDeeming,
+  ReferenceZoneRating,
+} from '../../shared/types.ts';
+import { createQuoteSchema, designSchema } from '../../shared/validators.ts';
+import { StatusText } from '../UI.tsx';
+
+interface ReferenceBundle {
+  zoneRatings: ReferenceZoneRating[];
+  deeming: ReferenceDeeming[];
+  batteryFactors: ReferenceBatteryFactor[];
+}
+
+export const JobDesignQuoteTab: React.FC<{
+  bundle: JobBundle;
+  reference: ReferenceBundle;
+  accreditations: Accreditation[];
+  equipmentLibrary: EquipmentLibraryItem[];
+  onSaved: () => Promise<void>;
+}> = ({ bundle, reference, accreditations, equipmentLibrary, onSaved }) => {
+  const { activeCompany } = useAuth();
+  const d = bundle.design;
+
+  const [designForm, setDesignForm] = useState({
+    panel_model: d?.panel_model || '',
+    panel_qty: d?.panel_qty || 15,
+    panel_kw_each: d?.panel_kw_each || 0.44,
+    inverter_model: d?.inverter_model || '',
+    inverter_kw: d?.inverter_kw || 5,
+    inverter_qty: d?.inverter_qty || 1,
+    battery_model: d?.battery_model || '',
+    battery_kwh: d?.battery_kwh || 0,
+    battery_qty: d?.battery_qty || 0,
+    string_config: d?.string_config || '',
+    export_limit_kw: d?.export_limit_kw ?? 5,
+    single_line_diagram_url: d?.single_line_diagram_url || '',
+    designer_id: d?.designer_id || '',
+    designer_accreditation_no: d?.designer_accreditation_no || '',
+    design_date: d?.design_date || new Date().toISOString().slice(0, 10),
+  });
+
+  const [quoteForm, setQuoteForm] = useState({
+    panel_cost: 0,
+    inverter_cost: 0,
+    battery_cost: 0,
+    labour_cost: 0,
+    other_cost: 0,
+    state_scheme_value: bundle.stateSchemes.reduce((s, sc) => s + (sc.eligible ? Number(sc.amount) : 0), 0),
+    install_year: new Date().getFullYear() < 2026 ? 2026 : new Date().getFullYear(),
+    valid_until: new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10),
+  });
+
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const computedSystemKw = round2(Number(designForm.panel_qty || 0) * Number(designForm.panel_kw_each || 0));
+
+  const liveCalc = useMemo(() => {
+    return calculateQuote({
+      systemKw: computedSystemKw,
+      batteryKwh: Number(designForm.battery_kwh || 0),
+      panelCost: Number(quoteForm.panel_cost || 0),
+      inverterCost: Number(quoteForm.inverter_cost || 0),
+      batteryCost: Number(quoteForm.battery_cost || 0),
+      labourCost: Number(quoteForm.labour_cost || 0),
+      otherCost: Number(quoteForm.other_cost || 0),
+      stateSchemeValue: Number(quoteForm.state_scheme_value || 0),
+      stcPriceAud: activeCompany?.stc_price_aud !== null && activeCompany?.stc_price_aud !== undefined ? Number(activeCompany.stc_price_aud) : null,
+      postcode: bundle.job.postcode,
+      state: bundle.job.state,
+      installYear: Number(quoteForm.install_year),
+      zoneRows: reference.zoneRatings,
+      deemingRows: reference.deeming,
+      batteryFactorRows: reference.batteryFactors,
+    });
+  }, [computedSystemKw, designForm.battery_kwh, quoteForm, activeCompany, bundle.job, reference]);
+
+  const designers = accreditations.filter((a) => ['DESIGN', 'DESIGN_INSTALL'].includes(a.accreditation_type));
+  const libraryPanels = equipmentLibrary.filter((e) => e.type === 'PANEL');
+  const libraryInverters = equipmentLibrary.filter((e) => e.type === 'INVERTER');
+  const libraryBatteries = equipmentLibrary.filter((e) => e.type === 'BATTERY');
+
+  const saveDesign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    const parsed = designSchema.safeParse({
+      ...designForm,
+      panel_qty: Number(designForm.panel_qty),
+      panel_kw_each: Number(designForm.panel_kw_each),
+      inverter_kw: Number(designForm.inverter_kw),
+      inverter_qty: Number(designForm.inverter_qty),
+      battery_kwh: Number(designForm.battery_kwh),
+      battery_qty: Number(designForm.battery_qty),
+      export_limit_kw: Number(designForm.export_limit_kw),
+      designer_id: designForm.designer_id || null,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Check system design fields.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiFetch(`/jobs/${bundle.job.id}/design`, { method: 'PUT', body: JSON.stringify(parsed.data) });
+      setNotice(`System design saved (${computedSystemKw} kW).`);
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save design.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createQuote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    const parsed = createQuoteSchema.safeParse({
+      panel_cost: Number(quoteForm.panel_cost),
+      inverter_cost: Number(quoteForm.inverter_cost),
+      battery_cost: Number(quoteForm.battery_cost),
+      labour_cost: Number(quoteForm.labour_cost),
+      other_cost: Number(quoteForm.other_cost),
+      state_scheme_value: Number(quoteForm.state_scheme_value),
+      install_year: Number(quoteForm.install_year),
+      valid_until: quoteForm.valid_until,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message || 'Check quote pricing inputs.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await apiFetch(`/jobs/${bundle.job.id}/quotes`, { method: 'POST', body: JSON.stringify(parsed.data) });
+      setNotice('New quote version saved.');
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to generate quote.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateQuoteStatus = async (quoteId: string, status: 'SENT' | 'ACCEPTED' | 'DECLINED') => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await apiFetch(`/quotes/${quoteId}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update quote status.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const emailQuote = async (quoteId: string) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiFetch<{ emailResult: { sent: boolean; reason?: string } }>(
+        `/quotes/${quoteId}/send`,
+        { method: 'POST' }
+      );
+      if (res.emailResult.sent) {
+        setNotice('Quote PDF emailed to customer.');
+        await onSaved();
+      } else {
+        setError(res.emailResult.reason || 'Could not email quote.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to email quote.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {error && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">{error}</div>
+      )}
+      {notice && (
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          {notice}
+        </div>
+      )}
+
+      {/* System Design Section */}
+      <div className="rounded-lg border border-slate-200 bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4 mb-5">
+          <div>
+            <h3 className="text-base font-bold text-[#0B1F3A]">System Design Specification</h3>
+            <p className="text-xs text-slate-500">
+              Auto-calculates system kW from panel quantity x wattage. Pick from Equipment Library or enter CEC model.
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-slate-500">Calculated System Size</p>
+            <p className="text-xl font-bold font-mono text-[#0B1F3A] tabular-nums">{computedSystemKw} kW</p>
+          </div>
+        </div>
+
+        <form onSubmit={saveDesign} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {libraryPanels.length > 0 && (
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-semibold text-slate-600 mb-1">Quick-fill Panel from Equipment Library</label>
+              <select
+                onChange={(e) => {
+                  const item = libraryPanels.find((p) => p.id === e.target.value);
+                  if (item) {
+                    setDesignForm((prev) => ({
+                      ...prev,
+                      panel_model: `${item.brand} ${item.model}`,
+                      panel_kw_each: Number(item.capacity_value),
+                    }));
+                    setQuoteForm((prev) => ({
+                      ...prev,
+                      panel_cost: round2(Number(item.unit_cost_aud) * Number(designForm.panel_qty || 1)),
+                    }));
+                  }
+                }}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
+              >
+                <option value="">Choose from library (optional)...</option>
+                {libraryPanels.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.brand} {p.model} ({p.capacity_value} kW) — {formatAud(p.unit_cost_aud)}/ea
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Panel Brand &amp; Model *</label>
+            <input
+              required
+              value={designForm.panel_model}
+              onChange={(e) => setDesignForm({ ...designForm, panel_model: e.target.value })}
+              placeholder="Panel model"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Panel Quantity *</label>
+            <input
+              type="number"
+              min={1}
+              required
+              value={designForm.panel_qty}
+              onChange={(e) => setDesignForm({ ...designForm, panel_qty: Number(e.target.value) })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Panel kW Each *</label>
+            <input
+              type="number"
+              step="0.005"
+              min={0.1}
+              required
+              value={designForm.panel_kw_each}
+              onChange={(e) => setDesignForm({ ...designForm, panel_kw_each: Number(e.target.value) })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Model *</label>
+            <input
+              required
+              list="inv-models"
+              value={designForm.inverter_model}
+              onChange={(e) => setDesignForm({ ...designForm, inverter_model: e.target.value })}
+              placeholder="Inverter model"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+            <datalist id="inv-models">
+              {libraryInverters.map((i) => (
+                <option key={i.id} value={`${i.brand} ${i.model}`} />
+              ))}
+            </datalist>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Rating (kW) *</label>
+            <input
+              type="number"
+              step="0.1"
+              min={0.5}
+              required
+              value={designForm.inverter_kw}
+              onChange={(e) => setDesignForm({ ...designForm, inverter_kw: Number(e.target.value) })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Qty *</label>
+            <input
+              type="number"
+              min={1}
+              required
+              value={designForm.inverter_qty}
+              onChange={(e) => setDesignForm({ ...designForm, inverter_qty: Number(e.target.value) })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Model (optional)</label>
+            <input
+              list="bat-models"
+              value={designForm.battery_model}
+              onChange={(e) => setDesignForm({ ...designForm, battery_model: e.target.value })}
+              placeholder="Battery model (optional)"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+            <datalist id="bat-models">
+              {libraryBatteries.map((b) => (
+                <option key={b.id} value={`${b.brand} ${b.model}`} />
+              ))}
+            </datalist>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Usable Capacity (kWh)</label>
+            <input
+              type="number"
+              step="0.1"
+              min={0}
+              value={designForm.battery_kwh}
+              onChange={(e) => setDesignForm({ ...designForm, battery_kwh: Number(e.target.value) })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Qty</label>
+            <input
+              type="number"
+              min={0}
+              value={designForm.battery_qty}
+              onChange={(e) => setDesignForm({ ...designForm, battery_qty: Number(e.target.value) })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">String Configuration</label>
+            <input
+              value={designForm.string_config}
+              onChange={(e) => setDesignForm({ ...designForm, string_config: e.target.value })}
+              placeholder="String and MPPT layout"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Export Limit (kW)</label>
+            <input
+              type="number"
+              step="0.5"
+              min={0}
+              value={designForm.export_limit_kw}
+              onChange={(e) => setDesignForm({ ...designForm, export_limit_kw: Number(e.target.value) })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Design Date *</label>
+            <input
+              type="date"
+              required
+              value={designForm.design_date}
+              onChange={(e) => setDesignForm({ ...designForm, design_date: e.target.value })}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">SAA Accredited Designer</label>
+            <select
+              value={designForm.designer_id}
+              onChange={(e) => {
+                const acc = designers.find((a) => a.id === e.target.value);
+                setDesignForm({
+                  ...designForm,
+                  designer_id: e.target.value,
+                  designer_accreditation_no: acc ? acc.saa_accreditation_no : designForm.designer_accreditation_no,
+                });
+              }}
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="">Select from Settings...</option>
+              {designers.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.full_name} ({a.saa_accreditation_no})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Designer SAA Acc. No. *</label>
+            <input
+              required
+              value={designForm.designer_accreditation_no}
+              onChange={(e) => setDesignForm({ ...designForm, designer_accreditation_no: e.target.value })}
+              placeholder="SAA accreditation number"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">SLD Reference / URL</label>
+            <input
+              value={designForm.single_line_diagram_url}
+              onChange={(e) => setDesignForm({ ...designForm, single_line_diagram_url: e.target.value })}
+              placeholder="SLD document reference"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-3 flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-md bg-[#0B1F3A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50"
+            >
+              {busy ? 'Saving...' : 'Save System Design'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Quote Engine Section */}
+      <div className="rounded-lg border border-slate-200 bg-white p-6">
+        <div className="border-b border-slate-200 pb-4 mb-5">
+          <h3 className="text-base font-bold text-[#0B1F3A]">Quote &amp; CER STC Calculation</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Zone rating and deeming period are looked up live from Reference Data for postcode {bundle.job.postcode} ({bundle.job.state}).
+          </p>
+        </div>
+
+        <form onSubmit={createQuote} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Panels Cost (AUD)</label>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                value={quoteForm.panel_cost}
+                onChange={(e) => setQuoteForm({ ...quoteForm, panel_cost: Number(e.target.value) })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Cost (AUD)</label>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                value={quoteForm.inverter_cost}
+                onChange={(e) => setQuoteForm({ ...quoteForm, inverter_cost: Number(e.target.value) })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Cost (AUD)</label>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                value={quoteForm.battery_cost}
+                onChange={(e) => setQuoteForm({ ...quoteForm, battery_cost: Number(e.target.value) })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Labour &amp; Compliance (AUD)</label>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                value={quoteForm.labour_cost}
+                onChange={(e) => setQuoteForm({ ...quoteForm, labour_cost: Number(e.target.value) })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Other / Site Adders (AUD)</label>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                value={quoteForm.other_cost}
+                onChange={(e) => setQuoteForm({ ...quoteForm, other_cost: Number(e.target.value) })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">State Scheme Incentive (AUD)</label>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                value={quoteForm.state_scheme_value}
+                onChange={(e) => setQuoteForm({ ...quoteForm, state_scheme_value: Number(e.target.value) })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Install Year (CER Deeming)</label>
+              <input
+                type="number"
+                min={2026}
+                max={2030}
+                value={quoteForm.install_year}
+                onChange={(e) => setQuoteForm({ ...quoteForm, install_year: Number(e.target.value) })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Quote Valid Until *</label>
+              <input
+                type="date"
+                required
+                value={quoteForm.valid_until}
+                onChange={(e) => setQuoteForm({ ...quoteForm, valid_until: e.target.value })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+              />
+            </div>
+          </div>
+
+          {/* Live Transparent Formula Breakdown */}
+          <div className="lg:col-span-5 rounded-md border border-slate-200 bg-slate-50 p-5 flex flex-col justify-between">
+            <div className="space-y-3 text-sm">
+              <p className="text-xs font-bold text-[#0B1F3A]">Live STC &amp; Pricing Breakdown</p>
+              <div className="rounded border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 space-y-1">
+                <div>Solar: {liveCalc.solarFormula}</div>
+                {Number(designForm.battery_kwh) > 0 && <div>Battery: {liveCalc.batteryFormula}</div>}
+                <div className="text-slate-500">
+                  CER Zone {liveCalc.zone ?? '—'} (Rating {liveCalc.zoneRating ?? '—'}) · Deeming {liveCalc.deemingYears ?? '—'} yrs
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs tabular-nums">
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Gross Subtotal</span>
+                  <span className="font-mono font-semibold">{formatAud(liveCalc.subtotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Solar STCs ({liveCalc.stcCount})</span>
+                  <span className="font-mono text-emerald-700">
+                    {liveCalc.stcPricePending ? 'STC value to be confirmed' : `-${formatAud(liveCalc.stcValue)}`}
+                  </span>
+                </div>
+                {liveCalc.batteryStcCount > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Battery STCs ({liveCalc.batteryStcCount})</span>
+                    <span className="font-mono text-emerald-700">
+                      {liveCalc.stcPricePending ? 'STC value to be confirmed' : `-${formatAud(liveCalc.batteryStcValue)}`}
+                    </span>
+                  </div>
+                )}
+                {liveCalc.stateSchemeValue > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">State Scheme</span>
+                    <span className="font-mono text-emerald-700">-{formatAud(liveCalc.stateSchemeValue)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-slate-200 pt-2 text-sm font-bold text-[#0B1F3A]">
+                  <span>Total Payable</span>
+                  <span className="font-mono">{formatAud(liveCalc.totalPayable)}</span>
+                </div>
+              </div>
+
+              {liveCalc.stcPricePending && (
+                <p className="text-[11px] text-amber-800">
+                  Admin STC trader price is not set yet in Settings. STCs are counted, and dollar discount shows “STC value to be confirmed”.
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy || !bundle.design}
+              className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-md bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              Create Quote Version v{(bundle.quotes[0]?.version ?? 0) + 1}
+            </button>
+          </div>
+        </form>
+
+        {/* Version History */}
+        <div className="mt-8 border-t border-slate-200 pt-5">
+          <h4 className="text-sm font-bold text-[#0B1F3A] mb-3">Quote Versions ({bundle.quotes.length})</h4>
+          {bundle.quotes.length === 0 ? (
+            <p className="text-xs text-slate-500">No quote versions created for this job yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {bundle.quotes.map((q) => (
+                <div
+                  key={q.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-md border border-slate-200 p-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-2.5 text-sm">
+                      <span className="font-mono font-bold text-[#0B1F3A]">Version v{q.version}</span>
+                      <span className="text-slate-300">·</span>
+                      <StatusText status={q.status} />
+                      <span className="text-slate-300">·</span>
+                      <span className="font-mono font-semibold tabular-nums">{formatAud(q.total_payable)}</span>
+                    </div>
+                    <p className="mt-1 text-xs font-mono text-slate-500">
+                      {q.calculation_breakdown_json?.solarFormula} · Valid until {q.valid_until || '—'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => downloadProtectedPdf(`/quotes/${q.id}/pdf`, `Quote-${bundle.job.job_number}-v${q.version}.pdf`)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Quote PDF
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => emailQuote(q.id)}
+                      className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Email Quote
+                    </button>
+                    {q.status === 'DRAFT' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => updateQuoteStatus(q.id, 'SENT')}
+                        className="inline-flex items-center gap-1 rounded-md bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#132C4E]"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Mark Sent
+                      </button>
+                    )}
+                    {q.status !== 'ACCEPTED' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => updateQuoteStatus(q.id, 'ACCEPTED')}
+                        className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Accept Quote
+                      </button>
+                    )}
+                    {q.status === 'SENT' && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => updateQuoteStatus(q.id, 'DECLINED')}
+                        className="inline-flex items-center gap-1 rounded-md border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Decline
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

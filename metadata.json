@@ -1,0 +1,6 @@
+{
+  "name": "SolarOps AU",
+  "description": "Compliance-first solar and battery operating system for Australian installers. One job record from lead to handover with STC, DNSP, NETCC, and state scheme compliance built in.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
