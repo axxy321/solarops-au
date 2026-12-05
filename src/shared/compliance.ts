@@ -267,6 +267,64 @@ export function isDuplicateSerial(existingSerials: string[], candidateSerial: st
 }
 
 /**
+ * Suggests the DNSP for an Australian postcode from the networks' published
+ * service areas. This is a DEFAULT for the job form only — the installer can
+ * always pick a different DNSP, and export limits are still evaluated
+ * strictly against the reference_dnsps table (see evaluateDnspExportLimit).
+ *
+ * Ranges are the well-established postcode footprints, not a full
+ * network-boundary table: Sydney metro/Central Coast/Hunter = Ausgrid;
+ * Greater Western Sydney/Illawarra/South Coast/Blue Mountains = Endeavour
+ * Energy; regional NSW = Essential Energy; South East Queensland = Energex;
+ * rest of QLD = Ergon Energy; SA = SA Power Networks; Melbourne CBD/inner
+ * = CitiPower; Geelong/Ballarat = Powercor; south-east Melbourne = United
+ * Energy; outer east VIC = AusNet Services; ACT = Evoenergy; TAS =
+ * TasNetworks; WA = Western Power. Postcodes outside the listed ranges
+ * (including all of VIC outside the anchors and the NT, which has no DNSP
+ * in the reference directory) return null so the caller falls back to the
+ * first DNSP for the state instead of guessing.
+ */
+export function suggestDnspForPostcode(
+  postcode: string,
+  dnsps: Array<{ dnsps_name: string; state: string }>
+): string | null {
+  const pc = Number.parseInt((postcode || '').trim(), 10);
+  if (!Number.isFinite(pc)) return null;
+  const wanted = suggestDnspNameForPostcode(pc);
+  if (!wanted) return null;
+  return dnsps.some((d) => d.dnsps_name === wanted) ? wanted : null;
+}
+
+function suggestDnspNameForPostcode(pc: number): string | null {
+  const inRange = (ranges: Array<[number, number]>) =>
+    ranges.some(([lo, hi]) => pc >= lo && pc <= hi);
+  // NSW — Ausgrid: Sydney metro east/north, Sutherland Shire, Central Coast, Hunter.
+  if (inRange([[2000, 2082], [2084, 2114], [2232, 2234], [2250, 2263], [2280, 2338]])) return 'Ausgrid';
+  // NSW — Endeavour Energy: Greater Western Sydney, Illawarra, South Coast, Blue Mountains.
+  if (inRange([[2115, 2231], [2500, 2530], [2540, 2570], [2745, 2786]])) return 'Endeavour Energy';
+  // ACT — Evoenergy. Checked BEFORE the NSW fallback below: ACT postcodes
+  // (2600–2620, 2900–2914) sit numerically inside the NSW 2000–2999 range.
+  if (inRange([[2600, 2620], [2900, 2914]])) return 'Evoenergy';
+  // NSW — everything else in the state is regional Essential Energy.
+  if (pc >= 2000 && pc <= 2999) return 'Essential Energy';
+  // QLD — Energex: Brisbane / Gold Coast / Sunshine Coast / Ipswich.
+  if (inRange([[4000, 4207], [4210, 4228], [4300, 4306], [4500, 4551]])) return 'Energex';
+  if (pc >= 4000 && pc <= 4999) return 'Ergon Energy';
+  // SA, TAS, WA — single network per state.
+  if (pc >= 5000 && pc <= 5999) return 'SA Power Networks';
+  if (pc >= 7000 && pc <= 7999) return 'TasNetworks';
+  if (pc >= 6000 && pc <= 6999) return 'Western Power';
+  // VIC — only the well-established anchors; the five VIC networks
+  // interleave too finely for a range table (a finer postcode table
+  // belongs in reference data, not code).
+  if (pc >= 3000 && pc <= 3121) return 'CitiPower';
+  if (pc >= 3145 && pc <= 3207) return 'United Energy';
+  if (pc >= 3214 && pc <= 3355) return 'Powercor';
+  if (pc >= 3800 && pc <= 3999) return 'AusNet Services';
+  return null;
+}
+
+/**
  * NETCC complaint business-day deadline calculator (skips weekends).
  */
 export function addBusinessDays(startDate: Date, businessDays: number): Date {
