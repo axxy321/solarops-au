@@ -88,9 +88,20 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   // Sign-out clears the session immediately (see authContext) and the app
   // routes to /login; this flag covers the brief moment before the layout
-  // unmounts so the click is never silent (round 2, bug 4).
+  // unmounts so the click is never silent (round 2, bug 4). The signed-out
+  // confirmation (round 3, bug 6) is signalled two ways: a sessionStorage
+  // flag (survives the signed-in → logged-out route switch, which drops
+  // the URL param because /login is not a signed-in route) and the
+  // ?signedOut=1 URL param (works for a direct /login?signedOut=1 load).
+  // AuthPage reads both and clears them on mount.
   const handleSignOut = () => {
     setSigningOut(true);
+    try {
+      sessionStorage.setItem('solarops:signed-out', '1');
+    } catch {
+      // Storage unavailable — the URL param is the fallback.
+    }
+    navigate('/login?signedOut=1', { replace: true });
     void signOut();
   };
 
@@ -345,8 +356,10 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
         </main>
 
         {/* Mobile spacer so page content is never hidden behind the fixed
-            installer bottom nav (round 2, bug 10). */}
-        <div className="h-16 md:hidden shrink-0" aria-hidden="true" />
+            installer bottom nav (round 2, bug 10; round 3, bug 3: the
+            spacer must match the nav's full height including the iPhone
+            safe area, so it shares the .bottom-nav-height class). */}
+        <div className="bottom-nav-height md:hidden shrink-0" aria-hidden="true" />
       </div>
 
       <InstallerBottomNav />

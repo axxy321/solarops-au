@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Database, KeyRound, Mail, ShieldCheck, Sun } from 'lucide-react';
 import { useAuth } from '../lib/authContext.tsx';
+import { readLoginCredentials } from '../lib/authForm.ts';
 
 type AuthMode = 'login' | 'signup' | 'otp' | 'reset';
 
@@ -16,7 +17,7 @@ function parseModeParam(value: string | null): AuthMode {
 
 export const AuthPage: React.FC = () => {
   const { config, supabase, authError } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [mode, setMode] = useState<AuthMode>(() => parseModeParam(searchParams.get('mode')));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -27,6 +28,33 @@ export const AuthPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // "Signed out" confirmation (round 3, bug 6): Layout signals sign-out
+  // via ?signedOut=1 and a sessionStorage flag (the URL param alone is
+  // not enough — /login is not a signed-in route, so the param is lost in
+  // the route switch). Show once, then clear both signals.
+  const [signedOut, setSignedOut] = useState(() => {
+    if (searchParams.get('signedOut') === '1') return true;
+    try {
+      return sessionStorage.getItem('solarops:signed-out') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('solarops:signed-out');
+    } catch {
+      // Storage unavailable — nothing to clear.
+    }
+    if (searchParams.get('signedOut') === '1') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('signedOut');
+      setSearchParams(next, { replace: true });
+    }
+    // Once on mount: the signals are one-shot, not live state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const requested = searchParams.get('mode');
@@ -37,6 +65,7 @@ export const AuthPage: React.FC = () => {
 
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
+    setSignedOut(false);
     setError(null);
     setMessage(null);
     setOtpCode('');
@@ -50,25 +79,32 @@ export const AuthPage: React.FC = () => {
     if (!supabase) return;
     setError(null);
     setMessage(null);
+    setSignedOut(false);
     setBusy(true);
 
-    const normalizedEmail = email.trim().toLowerCase();
+    // Read the form's real values first: autofill can leave React state
+    // behind (round 3, bug 7). Falls back to state when the form has
+    // nothing (e.g. a programmatic submit).
+    const { email: normalizedEmail, password: formPassword } = readLoginCredentials(
+      e.currentTarget instanceof HTMLFormElement ? new FormData(e.currentTarget) : null,
+      { email, password },
+    );
 
     try {
       if (mode === 'login') {
         const { error: err } = await supabase.auth.signInWithPassword({
           email: normalizedEmail,
-          password,
+          password: formPassword,
         });
         if (err) throw err;
       } else if (mode === 'signup') {
-        if (password.length < 8) {
+        if (formPassword.length < 8) {
           throw new Error('Password must be at least 8 characters.');
         }
         const regRes = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: normalizedEmail, password }),
+          body: JSON.stringify({ email: normalizedEmail, password: formPassword }),
         });
         const regJson = (await regRes.json().catch(() => ({}))) as { error?: string };
         if (!regRes.ok) {
@@ -76,7 +112,7 @@ export const AuthPage: React.FC = () => {
         }
         const { error: signInErr } = await supabase.auth.signInWithPassword({
           email: normalizedEmail,
-          password,
+          password: formPassword,
         });
         if (signInErr) throw signInErr;
       } else if (mode === 'otp') {
@@ -409,6 +445,19 @@ export const AuthPage: React.FC = () => {
                     {message}
                   </motion.div>
                 )}
+
+                {signedOut && (
+                  <motion.div
+                    key="auth-signed-out"
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                    className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900"
+                  >
+                    You have signed out.
+                  </motion.div>
+                )}
               </AnimatePresence>
 
               <AnimatePresence mode="wait">
@@ -429,6 +478,7 @@ export const AuthPage: React.FC = () => {
                       <Mail className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
                         id="auth-email"
+                        name="email"
                         type="email"
                         required
                         autoComplete="email"
@@ -461,6 +511,7 @@ export const AuthPage: React.FC = () => {
                         <KeyRound className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           id="auth-password"
+                          name="password"
                           type="password"
                           required
                           minLength={8}
