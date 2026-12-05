@@ -29,26 +29,96 @@ export function setAuthContext(token: string | null, companyId: string | null) {
 // Pages seed their state from this short-lived (60 s) cache and refresh in
 // the background, so revisits render instantly and only the very first
 // visit ever shows a skeleton. Mutations invalidate their own key.
+//
+// Round 3, bug 5: the in-memory cache died on every full page load, so a
+// direct navigation still showed the full-page splash and then a white
+// content box / skeleton bars while the first fetch ran. The cache is now
+// also persisted to localStorage: a persisted copy up to 10 minutes old is
+// used as a seed (always revalidated in the background by the page's load),
+// so direct loads and revisits render the last-known list instantly.
 const LIST_CACHE_TTL_MS = 60_000;
+const PERSISTED_CACHE_TTL_MS = 10 * 60_000;
+const PERSISTED_CACHE_PREFIX = 'solarops:list-cache:';
 const listCache = new Map<string, { data: unknown; at: number }>();
+
+function readPersistedCache<T>(key: string): T | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(`${PERSISTED_CACHE_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { data: unknown; at: number };
+    if (!parsed || typeof parsed.at !== 'number' || Date.now() - parsed.at > PERSISTED_CACHE_TTL_MS) {
+      localStorage.removeItem(`${PERSISTED_CACHE_PREFIX}${key}`);
+      return null;
+    }
+    return parsed.data as T;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedCache(key: string, data: unknown): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(`${PERSISTED_CACHE_PREFIX}${key}`, JSON.stringify({ data, at: Date.now() }));
+  } catch {
+    // Storage full or unavailable (private mode): the in-memory cache
+    // still works; the persisted seed is a best-effort optimisation.
+  }
+}
+
+function removePersistedCache(key: string): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(`${PERSISTED_CACHE_PREFIX}${key}`);
+  } catch {
+    // Ignore — the in-memory entry is already gone.
+  }
+}
 
 export function getListCache<T>(key: string): T | null {
   const entry = listCache.get(key);
-  if (!entry) return null;
-  if (Date.now() - entry.at > LIST_CACHE_TTL_MS) {
-    listCache.delete(key);
-    return null;
+  if (entry) {
+    if (Date.now() - entry.at > LIST_CACHE_TTL_MS) {
+      listCache.delete(key);
+    } else {
+      return entry.data as T;
+    }
   }
-  return entry.data as T;
+  // No fresh in-memory entry (cold load or >60 s since the last fetch):
+  // fall back to the persisted seed so the page renders instantly.
+  const persisted = readPersistedCache<T>(key);
+  if (persisted !== null) listCache.set(key, { data: persisted, at: Date.now() });
+  return persisted;
 }
 
 export function setListCache(key: string, data: unknown): void {
   listCache.set(key, { data, at: Date.now() });
+  writePersistedCache(key, data);
 }
 
 export function invalidateListCache(keyPrefix: string): void {
   for (const key of [...listCache.keys()]) {
-    if (key === keyPrefix || key.startsWith(`${keyPrefix}:`)) listCache.delete(key);
+    if (key === keyPrefix || key.startsWith(`${keyPrefix}:`)) {
+      listCache.delete(key);
+      removePersistedCache(key);
+    }
+  }
+  // Also drop persisted entries whose in-memory twin was already gone
+  // (e.g. a cold load followed by a mutation).
+  try {
+    if (typeof localStorage !== 'undefined') {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const storageKey = localStorage.key(i);
+        if (!storageKey || !storageKey.startsWith(PERSISTED_CACHE_PREFIX)) continue;
+        const cacheKey = storageKey.slice(PERSISTED_CACHE_PREFIX.length);
+        if (cacheKey === keyPrefix || cacheKey.startsWith(`${keyPrefix}:`)) {
+          localStorage.removeItem(storageKey);
+        }
+      }
+    }
+  } catch {
+    // Ignore — the in-memory invalidation already happened.
   }
 }
 
