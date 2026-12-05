@@ -1,11 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import type { Company, CompanyUser, PublicAppConfig, TeamInvite } from '../shared/types.ts';
+import type { Company, PublicAppConfig, TeamInvite } from '../shared/types.ts';
 import { ApiError, apiFetch, fetchPublicConfig, getBrowserSupabase, setAuthContext } from './api.ts';
+import {
+  clearAuthSnapshot,
+  readOptimisticAuth,
+  writeAuthSnapshot,
+  type MembershipWithCompany,
+} from './authSnapshot.ts';
 
-export interface MembershipWithCompany extends CompanyUser {
-  company: Company;
-}
+export type { MembershipWithCompany };
 
 export interface InviteWithCompany extends TeamInvite {
   company?: { id: string; name: string; state: string };
@@ -30,13 +34,19 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [loading, setLoading] = useState(true);
+  // Optimistic first render (round 4, bug 1): when this device already
+  // holds a valid session + a fresh membership snapshot, start from them
+  // instead of the full-page splash — verification still runs in the
+  // background and reconciles (or clears) this state. First visit, an
+  // expired session, or a stale snapshot falls back to the splash path.
+  const [optimistic] = useState(() => readOptimisticAuth());
+  const [loading, setLoading] = useState(!optimistic);
   const [config, setConfig] = useState<PublicAppConfig | null>(null);
   const [supabase, setSupabase] = useState<SupabaseClient | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
-  const [memberships, setMemberships] = useState<MembershipWithCompany[]>([]);
+  const [session, setSession] = useState<Session | null>(optimistic?.session ?? null);
+  const [memberships, setMemberships] = useState<MembershipWithCompany[]>(optimistic?.memberships ?? []);
   const [pendingInvites, setPendingInvites] = useState<InviteWithCompany[]>([]);
-  const [activeCompanyId, setActiveCompanyId] = useState<string | null>(null);
+  const [activeCompanyId, setActiveCompanyId] = useState<string | null>(optimistic?.activeCompanyId ?? null);
   const [schemaNotInitialized, setSchemaNotInitialized] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -59,9 +69,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       setActiveCompanyId(nextCompanyId);
       setAuthContext(accessToken, nextCompanyId);
+      writeAuthSnapshot(data.memberships, nextCompanyId);
     } catch (err) {
       if (err instanceof ApiError && err.code === 'SCHEMA_NOT_INITIALIZED') {
         setSchemaNotInitialized(true);
+        setAuthError(err.message);
+      } else if (err instanceof ApiError && err.status === 401) {
+        // The token is dead (revoked/expired server-side): the optimistic
+        // snapshot must not keep showing a workspace for it.
+        clearAuthSnapshot();
+        setAuthContext(null, null);
+        setSession(null);
+        setMemberships([]);
+        setPendingInvites([]);
+        setActiveCompanyId(null);
         setAuthError(err.message);
       } else {
         setAuthError(err instanceof Error ? err.message : 'Failed to load user profile.');
@@ -91,6 +112,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(data.session);
         if (data.session?.access_token) {
           await loadMe(data.session.access_token);
+        } else {
+          // No live session: an optimistic snapshot must not linger.
+          clearAuthSnapshot();
+          setAuthContext(null, null);
+          setMemberships([]);
+          setPendingInvites([]);
+          setActiveCompanyId(null);
         }
 
         const { data: listener } = sb.auth.onAuthStateChange(async (_event, nextSession) => {
@@ -99,6 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (nextSession?.access_token) {
             await loadMe(nextSession.access_token);
           } else {
+            clearAuthSnapshot();
             setAuthContext(null, null);
             setMemberships([]);
             setPendingInvites([]);
@@ -132,11 +161,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const switchCompany = useCallback(
     (companyId: string) => {
       setActiveCompanyId(companyId);
+      writeAuthSnapshot(memberships, companyId);
       if (session?.access_token) {
         setAuthContext(session.access_token, companyId);
       }
     },
-    [session]
+    [session, memberships]
   );
 
   const refreshProfile = useCallback(async () => {
@@ -151,6 +181,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // background. Waiting for supabase.auth.signOut() before clearing
     // state is what made sign-out take several silent seconds (round 2,
     // bug 4).
+    clearAuthSnapshot();
     setAuthContext(null, null);
     setSession(null);
     setMemberships([]);

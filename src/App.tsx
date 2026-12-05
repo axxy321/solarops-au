@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { AuthProvider, useAuth } from './lib/authContext.tsx';
+import { readStoredSession } from './lib/authSnapshot.ts';
 import { AppLayout } from './components/Layout.tsx';
 import { LandingPage } from './pages/LandingPage.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
@@ -26,6 +27,27 @@ const AppRoutes: React.FC = () => {
   const { loading, session, activeCompany, schemaNotInitialized, activeMembership } = useAuth();
 
   if (loading) {
+    // Round 4, bug 1 — two layers, not one big auth rewrite:
+    // (a) a returning user with a fresh auth snapshot skips this branch
+    // entirely (authContext seeds loading=false from the snapshot);
+    // (b) on a first-ever load with a valid stored session but no snapshot
+    // yet, render the app shell with a small inline "Signing you in…"
+    // note instead of a blank full-page splash, so the wait is not a
+    // blank screen. Without a stored session the user is most likely
+    // logged out, so keep the neutral splash — the login page follows
+    // right after and the shell must not flash to a logged-out visitor.
+    if (readStoredSession()) {
+      return (
+        <AppLayout>
+          <div className="flex items-center justify-center py-16">
+            <div className="text-center space-y-2.5">
+              <div className="h-9 w-9 rounded-lg bg-[#0B1F3A] mx-auto animate-pulse" />
+              <p className="text-xs font-semibold text-slate-600">Signing you in…</p>
+            </div>
+          </div>
+        </AppLayout>
+      );
+    }
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center space-y-2.5">
