@@ -44,10 +44,20 @@ Optional production integrations (app works truthfully without them and displays
 - `PADDLE_ENVIRONMENT=sandbox` (or `production`), `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_ID_SOLO`, `PADDLE_PRICE_ID_TEAM`, `PADDLE_PRICE_ID_BUSINESS`, `PADDLE_PRICE_ID_PAY_PER_JOB`
 - `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
 - `XERO_CLIENT_ID`, `XERO_CLIENT_SECRET`, `XERO_REDIRECT_URI`
+- `OTP_HMAC_SECRET` — required in production for OTP sign-in / password reset codes (generate with `openssl rand -hex 32`); `PORT` (default 3000)
+
+## Folder Structure
+
+- `server.ts` — single Express entry point (dev: Vite middleware; production: serves `dist/` + SPA fallback)
+- `server/` — API routes (`routes.ts`, the only route table), auth middleware, Supabase client, OTP, PDFs, integrations, email templates
+- `api/index.ts` — thin Vercel serverless adapter that mounts the same Express router; it defines no routes of its own
+- `src/pages/`, `src/components/`, `src/lib/`, `src/shared/` — React pages, UI, API/auth/offline helpers, shared compliance logic (STC, state machine, DNSP, RBAC)
+- `supabase/` — migration + reference-data seed (run in the Supabase SQL Editor, see Step C)
+- `tests/` — Vitest unit + API tests (Playwright e2e in `tests/e2e/`, excluded from `npm test`)
 
 ### Step C — Initialize Supabase Schema & Reference Data
 In your Supabase Dashboard -> **SQL Editor**, run in order:
-1. `supabase/migrations/001_initial_schema.sql` (creates all 24 tables, strict `company_id` RLS policies, and the private `solarops-private` storage bucket)
+1. `supabase/migrations/001_initial_schema.sql` (creates all 28 tables, strict `company_id` RLS policies, and the private `solarops-private` storage bucket)
 2. `supabase/seed_reference_data.sql` (seeds **only** real CER zone ratings, 2026–2030 deeming schedule, editable battery factor, Australian DNSP limits, and state schemes — **zero** mock companies, users, customers, or jobs)
 
 ### Step D — Run Locally

@@ -15,7 +15,6 @@ import {
 } from '../src/shared/compliance.ts';
 import type {
   Accreditation,
-  Company,
   CompanyUser,
   JobBundle,
   JobStatus,
