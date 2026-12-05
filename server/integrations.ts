@@ -231,3 +231,58 @@ export function getXeroOAuthConnectUrl(companyId: string): { configured: boolean
 
   return { configured: true, url };
 }
+
+// Exchanges an OAuth authorization code for a Xero tenant link.
+// The access/refresh tokens are exchanged and then discarded: this codebase
+// has no encrypted token storage yet, so only the verified tenant link is
+// persisted (xero_connected + xero_tenant_id). Invoice push to Xero is NOT
+// implemented — invoices keep xero_invoice_id null until a push exists.
+// Returns the tenant id on success; never throws for Xero-side failures.
+export async function exchangeXeroCodeForTenant(
+  code: string
+): Promise<{ ok: true; tenantId: string } | { ok: false; reason: string }> {
+  const clientId = (process.env.XERO_CLIENT_ID || '').trim();
+  const clientSecret = (process.env.XERO_CLIENT_SECRET || '').trim();
+  const redirectUri = (
+    process.env.XERO_REDIRECT_URI ||
+    (process.env.APP_URL ? `${process.env.APP_URL}/api/integrations/xero/callback` : '')
+  ).trim();
+  if (!clientId || !clientSecret || !redirectUri) {
+    return { ok: false, reason: 'Xero is not configured on this server.' };
+  }
+  try {
+    const tokenRes = await fetch('https://identity.xero.com/connect/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
+      },
+      body: new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: redirectUri,
+      }),
+    });
+    if (!tokenRes.ok) {
+      return { ok: false, reason: `Xero token exchange failed (${tokenRes.status}).` };
+    }
+    const tokenJson = (await tokenRes.json()) as { access_token?: string };
+    if (!tokenJson.access_token) {
+      return { ok: false, reason: 'Xero did not return an access token.' };
+    }
+    const connRes = await fetch('https://api.xero.com/connections', {
+      headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+    });
+    if (!connRes.ok) {
+      return { ok: false, reason: `Xero connections lookup failed (${connRes.status}).` };
+    }
+    const tenants = (await connRes.json()) as Array<{ tenantId?: string }>;
+    const tenantId = tenants?.[0]?.tenantId;
+    if (!tenantId) {
+      return { ok: false, reason: 'No Xero organisation was found for this account.' };
+    }
+    return { ok: true, tenantId };
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : 'Xero connection failed.' };
+  }
+}

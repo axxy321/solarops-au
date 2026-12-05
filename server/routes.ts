@@ -57,6 +57,7 @@ import {
 } from '../src/shared/validators.ts';
 import {
   createPaddleTransaction,
+  exchangeXeroCodeForTenant,
   getPaddlePlans,
   getXeroOAuthConnectUrl,
   sendTransactionalEmail,
@@ -207,6 +208,66 @@ async function loadJobBundle(companyId: string, jobId: string): Promise<JobBundl
     installerAccreditation,
     designerAccreditation,
   };
+}
+
+// --- Invoice number allocation with collision retry (B5) ---
+// next_invoice_seq is a plain counter: two concurrent invoice creates can
+// read the same value before either bumps it. The UNIQUE(company_id,
+// invoice_number) constraint then rejects the loser. Retrying with a fresh
+// sequence read closes the race; gaps in numbering are possible,
+// duplicates are not.
+export interface InvoiceStore {
+  getNextInvoiceSeq(companyId: string): Promise<number | null>;
+  bumpInvoiceSeq(companyId: string, nextSeq: number): Promise<void>;
+  insertInvoice(
+    row: Record<string, unknown>
+  ): Promise<{ data: unknown; error: { code?: string; message: string } | null }>;
+}
+
+export function createSupabaseInvoiceStore(admin: ReturnType<typeof getAdminClient>): InvoiceStore {
+  return {
+    async getNextInvoiceSeq(companyId: string) {
+      const { data } = await admin
+        .from('companies')
+        .select('next_invoice_seq')
+        .eq('id', companyId)
+        .single();
+      return (data as { next_invoice_seq?: number } | null)?.next_invoice_seq ?? null;
+    },
+    async bumpInvoiceSeq(companyId: string, nextSeq: number) {
+      await admin.from('companies').update({ next_invoice_seq: nextSeq }).eq('id', companyId);
+    },
+    async insertInvoice(row: Record<string, unknown>) {
+      const { data, error } = await admin.from('invoices').insert(row).select('*').single();
+      return {
+        data,
+        error: error ? { code: (error as { code?: string }).code, message: error.message } : null,
+      };
+    },
+  };
+}
+
+export async function insertInvoiceWithRetry(
+  store: InvoiceStore,
+  companyId: string,
+  row: Record<string, unknown>,
+  maxAttempts = 5
+): Promise<{ invoice: unknown; invoiceNumber: string }> {
+  let lastError: string | null = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const seq = (await store.getNextInvoiceSeq(companyId)) ?? 1001;
+    const invoiceNumber = `INV-${seq}`;
+    await store.bumpInvoiceSeq(companyId, seq + 1);
+    const { data, error } = await store.insertInvoice({
+      ...row,
+      company_id: companyId,
+      invoice_number: invoiceNumber,
+    });
+    if (!error) return { invoice: data, invoiceNumber };
+    lastError = error.message;
+    if (error.code !== '23505') break;
+  }
+  throw new Error(lastError || 'Could not create invoice.');
 }
 
 export function createApiRouter(): Router {
@@ -2308,6 +2369,65 @@ export function createApiRouter(): Router {
   });
 
   // =========================================================================
+  // Xero OAuth callback (B6 — the connect URL pointed here but no route
+  // existed, so the OAuth flow dead-ended). A browser redirect from Xero
+  // cannot carry a bearer token, so this route is unauthenticated by
+  // design; `state` is the company id being linked. Tokens are exchanged
+  // and discarded (no encrypted token storage yet) — only the verified
+  // tenant link is persisted. Invoice push to Xero is NOT implemented.
+  // =========================================================================
+  router.get('/integrations/xero/callback', async (req, res) => {
+    const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
+    const redirect = (params: string) => {
+      if (appUrl) return res.redirect(`${appUrl}/settings?${params}`);
+      return res.json({ ok: params.includes('xero=connected') });
+    };
+    if (req.query.error) return redirect('xero=denied');
+    const code = req.query.code as string | undefined;
+    const companyId = req.query.state as string | undefined;
+    if (!code || !companyId) {
+      return res.status(400).json({ error: 'Missing code or state from Xero.' });
+    }
+    try {
+      const admin = getAdminClient();
+      const { data: company, error: compErr } = await admin
+        .from('companies')
+        .select('id')
+        .eq('id', companyId)
+        .single();
+      if (compErr || !company) {
+        return res.status(400).json({ error: 'Unknown company in Xero callback.' });
+      }
+      const exchanged = await exchangeXeroCodeForTenant(code);
+      if (!exchanged.ok) {
+        return redirect(`xero=error&reason=${encodeURIComponent(exchanged.reason)}`);
+      }
+      const { error: updateErr } = await admin
+        .from('companies')
+        .update({
+          xero_connected: true,
+          xero_tenant_id: exchanged.tenantId,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', companyId);
+      if (updateErr) {
+        return redirect('xero=error&reason=Could+not+save+Xero+connection.');
+      }
+      await writeAuditLog({
+        companyId,
+        userId: null,
+        userName: 'Xero OAuth',
+        action: 'XERO_CONNECTED',
+        newValue: { tenantId: exchanged.tenantId },
+      });
+      return redirect('xero=connected');
+    } catch (err) {
+      const mapped = formatDbError(err);
+      return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
+    }
+  });
+
+  // =========================================================================
   // MODULE 11: Invoicing + Xero Truthful Status
   // =========================================================================
   router.get('/invoices', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
@@ -2339,26 +2459,27 @@ export function createApiRouter(): Router {
     const gst = round2(total - amountExGst);
 
     const admin = getAdminClient();
-    const nextSeq = req.company!.next_invoice_seq || 1001;
-    const invoiceNumber = `INV-${nextSeq}`;
-    await admin.from('companies').update({ next_invoice_seq: nextSeq + 1 }).eq('id', req.companyId!);
-
-    const { data: invoice, error } = await admin
-      .from('invoices')
-      .insert({
-        company_id: req.companyId!,
-        job_id: req.params.id,
-        invoice_number: invoiceNumber,
-        amount: amountExGst,
-        gst,
-        total,
-        status: 'DRAFT',
-        due_date: parsed.data.due_date,
-        xero_invoice_id: null,
-      })
-      .select('*')
-      .single();
-    if (error) return res.status(500).json({ error: error.message });
+    let invoice: unknown;
+    let invoiceNumber: string;
+    try {
+      ({ invoice, invoiceNumber } = await insertInvoiceWithRetry(
+        createSupabaseInvoiceStore(admin),
+        req.companyId!,
+        {
+          job_id: req.params.id,
+          amount: amountExGst,
+          gst,
+          total,
+          status: 'DRAFT',
+          due_date: parsed.data.due_date,
+          xero_invoice_id: null,
+        }
+      ));
+    } catch (err) {
+      return res
+        .status(500)
+        .json({ error: err instanceof Error ? err.message : 'Could not create invoice.' });
+    }
 
     await writeAuditLog({
       companyId: req.companyId!,

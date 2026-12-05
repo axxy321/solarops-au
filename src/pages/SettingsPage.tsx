@@ -125,6 +125,21 @@ export const SettingsPage: React.FC = () => {
     load();
   }, [load]);
 
+  // Surface the Xero OAuth callback result (?xero=connected|denied|error)
+  // and clear the query string so a refresh does not repeat the notice.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get('xero');
+    if (!result) return;
+    if (result === 'connected') setNotice('Xero organisation connected.');
+    else if (result === 'denied') setNotice('Xero connection was cancelled.');
+    else if (result === 'error')
+      setNotice(`Xero connection failed: ${params.get('reason') || 'unknown error'}.`);
+    else return;
+    setTab('integrations');
+    window.history.replaceState({}, '', '/settings');
+  }, []);
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -745,7 +760,9 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                Push approved job tax invoices to Xero and record real Xero invoice IDs.
+                Link your Xero organisation. Connection only records the link — pushing
+                invoices to Xero is not implemented yet, and invoices keep a real Xero
+                ID only after a push exists. Nothing is shown as synced until it is.
               </p>
             </div>
             <div className="mt-5">
