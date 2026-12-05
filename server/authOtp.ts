@@ -15,8 +15,28 @@ const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const OTP_RESEND_COOLDOWN_MS = 30 * 1000; // 30 seconds between requests per email+purpose
 const OTP_MAX_ATTEMPTS = 5;
 
-const otpHmacSecret =
-  (process.env.OTP_HMAC_SECRET || '').trim() || crypto.randomBytes(32).toString('hex');
+// The HMAC secret MUST be stable across restarts and server instances:
+// a random per-process secret (the old behaviour) made every OTP issued
+// before a restart — or on a different serverless instance — unverifiable.
+// Production refuses to operate without a configured secret; local dev
+// uses a fixed, clearly-labelled development secret so OTP still works
+// offline, and warns once so it is never mistaken for production-safe.
+let devSecretWarned = false;
+
+export function getOtpHmacSecret(): string {
+  const configured = (process.env.OTP_HMAC_SECRET || '').trim();
+  if (configured) return configured;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('OTP_HMAC_SECRET is required in production. Set it in the environment.');
+  }
+  if (!devSecretWarned) {
+    devSecretWarned = true;
+    console.warn(
+      '[authOtp] OTP_HMAC_SECRET is not set — using a fixed development-only secret. Set OTP_HMAC_SECRET before deploying to production.'
+    );
+  }
+  return 'dev-only-otp-secret-do-not-use-in-production';
+}
 
 const otpStore = new Map<string, StoredOtp>();
 
@@ -26,7 +46,7 @@ function makeKey(purpose: OtpPurpose, email: string): string {
 
 function hashOtp(purpose: OtpPurpose, email: string, code: string): string {
   return crypto
-    .createHmac('sha256', otpHmacSecret)
+    .createHmac('sha256', getOtpHmacSecret())
     .update(`${purpose}:${email.trim().toLowerCase()}:${code.trim()}`)
     .digest('hex');
 }

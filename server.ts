@@ -8,6 +8,11 @@ import { ensurePrivateStorageBucket, getAdminClient, getSupabaseEnv } from './se
 import { seedOfficialReferenceDataIfEmpty } from './server/referenceSeed.ts';
 
 async function startServer() {
+  // Fail fast in production: OTP codes must be verifiable across restarts
+  // and instances, which needs a stable configured HMAC secret.
+  if (process.env.NODE_ENV === 'production' && !(process.env.OTP_HMAC_SECRET || '').trim()) {
+    throw new Error('OTP_HMAC_SECRET is required in production. Set it in the environment.');
+  }
   const app = express();
   const httpServer = http.createServer(app);
   const PORT = Number(process.env.PORT || 3000);

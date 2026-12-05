@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearOtp, issueOtp, verifyOtp } from '../server/authOtp.ts';
+import { clearOtp, getOtpHmacSecret, issueOtp, verifyOtp } from '../server/authOtp.ts';
 import {
   buildInvoiceEmail,
   buildOtpLoginEmail,
@@ -70,6 +70,62 @@ describe('Resend Auth OTP Service', () => {
     // Expired check must fail
     const expired = verifyOtp('login', email, issued.code, t0 + 11 * 60_000);
     expect(expired.valid).toBe(false);
+  });
+});
+
+describe('OTP HMAC secret (B1: must be stable, never random per process)', () => {
+  it('returns the configured secret verbatim', () => {
+    const prevSecret = process.env.OTP_HMAC_SECRET;
+    const prevNodeEnv = process.env.NODE_ENV;
+    process.env.OTP_HMAC_SECRET = 'test-secret-value';
+    try {
+      expect(getOtpHmacSecret()).toBe('test-secret-value');
+      // OTPs issued under one secret value verify under the same value
+      const email = 'ops.test.secret@example.com';
+      clearOtp('login', email);
+      const issued = issueOtp('login', email, { now: 1_700_000_300_000 });
+      expect(issued.ok).toBe(true);
+      if (!issued.ok) return;
+      expect(verifyOtp('login', email, issued.code, 1_700_000_301_000).valid).toBe(true);
+    } finally {
+      if (prevSecret === undefined) delete process.env.OTP_HMAC_SECRET;
+      else process.env.OTP_HMAC_SECRET = prevSecret;
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+    }
+  });
+
+  it('throws in production when no secret is configured', () => {
+    const prevSecret = process.env.OTP_HMAC_SECRET;
+    const prevNodeEnv = process.env.NODE_ENV;
+    delete process.env.OTP_HMAC_SECRET;
+    process.env.NODE_ENV = 'production';
+    try {
+      expect(() => getOtpHmacSecret()).toThrow('OTP_HMAC_SECRET is required in production');
+    } finally {
+      if (prevSecret === undefined) delete process.env.OTP_HMAC_SECRET;
+      else process.env.OTP_HMAC_SECRET = prevSecret;
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+    }
+  });
+
+  it('uses a fixed development-only secret outside production', () => {
+    const prevSecret = process.env.OTP_HMAC_SECRET;
+    const prevNodeEnv = process.env.NODE_ENV;
+    delete process.env.OTP_HMAC_SECRET;
+    process.env.NODE_ENV = 'test';
+    try {
+      const first = getOtpHmacSecret();
+      const second = getOtpHmacSecret();
+      expect(first).toBe(second);
+      expect(first).toContain('dev-only');
+    } finally {
+      if (prevSecret === undefined) delete process.env.OTP_HMAC_SECRET;
+      else process.env.OTP_HMAC_SECRET = prevSecret;
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+    }
   });
 });
 

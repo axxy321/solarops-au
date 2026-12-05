@@ -32,7 +32,7 @@ describe('SolarOps AU End-to-End HTTP API & Security Suite', () => {
     });
   });
 
-  it('serves health, public config, setup SQL, and security headers without exposing server secrets', async () => {
+  it('serves health, public config, and security headers without exposing server secrets (setup SQL is auth-only)', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     // No Supabase env is configured in the test process, so health must
     // truthfully report degraded/not_configured instead of a fake ok.
@@ -62,11 +62,9 @@ describe('SolarOps AU End-to-End HTTP API & Security Suite', () => {
     expect(serialized).not.toContain('paddleApiKey');
 
     const sqlRes = await fetch(`${baseUrl}/api/setup/sql`);
-    expect(sqlRes.status).toBe(200);
-    const sqlJson = (await sqlRes.json()) as { schemaSql: string; seedSql: string; combinedSql: string };
-    expect(sqlJson.schemaSql).toContain('CREATE TABLE');
-    expect(sqlJson.seedSql).toContain('reference_zone_ratings');
-    expect(sqlJson.combinedSql.length).toBeGreaterThan(sqlJson.schemaSql.length);
+    // Setup SQL is authenticated-only (B2): the full schema must not be
+    // served to anonymous callers.
+    expect(sqlRes.status).toBe(401);
   });
 
   it('enforces strict input validation on registration, OTP sign-in, and password reset endpoints', async () => {
@@ -111,6 +109,8 @@ describe('SolarOps AU End-to-End HTTP API & Security Suite', () => {
       { method: 'POST', path: '/api/quotes/00000000-0000-0000-0000-000000000000/send' },
       { method: 'POST', path: '/api/invoices/00000000-0000-0000-0000-000000000000/send' },
       { method: 'POST', path: '/api/jobs/00000000-0000-0000-0000-000000000000/handover/send' },
+      { method: 'GET', path: '/api/setup/sql' },
+      { method: 'POST', path: '/api/setup/seed-reference', body: {} },
     ];
 
     for (const reqSpec of protectedRequests) {

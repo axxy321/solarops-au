@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import express, { Router } from 'express';
+import express, { Router, type Response } from 'express';
 import multer from 'multer';
 import {
   addBusinessDays,
@@ -79,7 +79,7 @@ import {
   PRIVATE_BUCKET,
 } from './supabase.ts';
 import { seedOfficialReferenceDataIfEmpty } from './referenceSeed.ts';
-import { clearOtp, issueOtp, verifyOtp } from './authOtp.ts';
+import { clearOtp, getOtpHmacSecret, issueOtp, verifyOtp } from './authOtp.ts';
 import {
   buildHandoverEmail,
   buildInvoiceEmail,
@@ -220,6 +220,22 @@ export function createApiRouter(): Router {
     next();
   });
 
+  // Sends a 503 (and returns true) when the OTP service cannot operate
+  // because no HMAC secret is configured in production. Guards every
+  // endpoint that issues or verifies a one-time code so a missing secret
+  // fails loudly instead of throwing an unhandled rejection.
+  function otpNotConfigured(res: Response): boolean {
+    try {
+      getOtpHmacSecret();
+      return false;
+    } catch {
+      res.status(503).json({
+        error: 'One-time code sign-in is not configured. Ask your administrator to set OTP_HMAC_SECRET.',
+      });
+      return true;
+    }
+  }
+
   // =========================================================================
   // Public Config, Health & Setup SQL
   // =========================================================================
@@ -259,7 +275,10 @@ export function createApiRouter(): Router {
     res.json(getPublicAppConfig());
   });
 
-  router.get('/setup/sql', (_req, res) => {
+  // Setup SQL is served to signed-in users only (Onboarding fetches it
+  // after login). It used to be public: the full schema + seed SQL is
+  // useful to an attacker mapping the database, so it is no longer free.
+  router.get('/setup/sql', requireAuth, (_req, res) => {
     try {
       const schemaSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/001_initial_schema.sql'), 'utf-8');
       const seedSql = fs.readFileSync(path.resolve(process.cwd(), 'supabase/seed_reference_data.sql'), 'utf-8');
@@ -294,12 +313,10 @@ export function createApiRouter(): Router {
         admin.storage.listBuckets(),
       ]);
       const schemaReady = !compCheck.error && !jobsCheck.error && !stcCheck.error && !zoneCheck.error;
-      let referenceSeeded = !zoneCheck.error && (zoneCheck.data?.length ?? 0) > 0;
-      if (schemaReady && !referenceSeeded) {
-        await seedOfficialReferenceDataIfEmpty(admin);
-        const recheck = await admin.from('reference_zone_ratings').select('id').limit(1);
-        referenceSeeded = !recheck.error && (recheck.data?.length ?? 0) > 0;
-      }
+      // Read-only status check. Seeding is a write and belongs in
+      // POST /setup/seed-reference (authenticated, OWNER/ADMIN only) —
+      // a GET endpoint must never mutate the database.
+      const referenceSeeded = !zoneCheck.error && (zoneCheck.data?.length ?? 0) > 0;
       const storageBucketReady = (bucketsRes.data || []).some((b) => b.name === PRIVATE_BUCKET);
       return res.json({
         supabaseConfigured: true,
@@ -327,7 +344,7 @@ export function createApiRouter(): Router {
     }
   });
 
-  router.post('/setup/seed-reference', requireAuth, rateLimit(10, 60_000), async (_req, res) => {
+  router.post('/setup/seed-reference', requireAuth, requireCompany, requirePerm('reference:edit'), rateLimit(10, 60_000), async (_req, res) => {
     try {
       const admin = getAdminClient();
       const result = await seedOfficialReferenceDataIfEmpty(admin);
@@ -400,6 +417,7 @@ export function createApiRouter(): Router {
         error: 'Email sign-in is not available until email delivery is configured.',
       });
     }
+    if (otpNotConfigured(res)) return;
     const email = parsed.data.email.toLowerCase();
     const issued = issueOtp('login', email);
     if (!issued.ok) {
@@ -425,6 +443,7 @@ export function createApiRouter(): Router {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid verification code.' });
     }
+    if (otpNotConfigured(res)) return;
     const email = parsed.data.email.toLowerCase();
     const check = verifyOtp('login', email, parsed.data.code);
     if (!check.valid) {
@@ -465,6 +484,7 @@ export function createApiRouter(): Router {
         error: 'Password reset emails are not available until email delivery is configured.',
       });
     }
+    if (otpNotConfigured(res)) return;
     const email = parsed.data.email.toLowerCase();
     const genericMsg = 'If an account exists for that email, a 6-digit password reset code has been sent.';
     try {
@@ -506,6 +526,7 @@ export function createApiRouter(): Router {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid password reset request.' });
     }
+    if (otpNotConfigured(res)) return;
     const email = parsed.data.email.toLowerCase();
     const check = verifyOtp('reset', email, parsed.data.code);
     if (!check.valid || !check.userId) {
