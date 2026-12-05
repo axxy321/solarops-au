@@ -23,6 +23,35 @@ export function setAuthContext(token: string | null, companyId: string | null) {
   activeCompanyId = companyId;
 }
 
+// --- Stale-while-revalidate list cache -------------------------------------
+// List pages remount on every navigation, which used to blank the page with
+// a skeleton on each visit even when the data was fetched seconds ago.
+// Pages seed their state from this short-lived (60 s) cache and refresh in
+// the background, so revisits render instantly and only the very first
+// visit ever shows a skeleton. Mutations invalidate their own key.
+const LIST_CACHE_TTL_MS = 60_000;
+const listCache = new Map<string, { data: unknown; at: number }>();
+
+export function getListCache<T>(key: string): T | null {
+  const entry = listCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.at > LIST_CACHE_TTL_MS) {
+    listCache.delete(key);
+    return null;
+  }
+  return entry.data as T;
+}
+
+export function setListCache(key: string, data: unknown): void {
+  listCache.set(key, { data, at: Date.now() });
+}
+
+export function invalidateListCache(keyPrefix: string): void {
+  for (const key of [...listCache.keys()]) {
+    if (key === keyPrefix || key.startsWith(`${keyPrefix}:`)) listCache.delete(key);
+  }
+}
+
 export function getBrowserSupabase(config: PublicAppConfig): SupabaseClient | null {
   if (!config.supabaseConfigured || !config.supabaseUrl || !config.supabasePublishableKey) {
     return null;
@@ -39,11 +68,26 @@ export function getBrowserSupabase(config: PublicAppConfig): SupabaseClient | nu
 }
 
 export async function fetchPublicConfig(): Promise<PublicAppConfig> {
-  const res = await fetch('/api/config/public');
-  if (!res.ok) {
-    throw new Error('Failed to load application configuration.');
+  // Never let a raw network/JSON error reach the login screen (round 2,
+  // bug 11): an HTML error page from a proxy or cold start used to surface
+  // as "Unexpected token '<' ... is not valid JSON". Every failure here is
+  // reported the same friendly way, with the login page offering a retry.
+  const unreachable = new Error(
+    'The server could not be reached. Please check your connection and try again.'
+  );
+  let res: Response;
+  try {
+    res = await fetch('/api/config/public');
+  } catch {
+    throw unreachable;
   }
-  return res.json();
+  if (!res.ok) throw unreachable;
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as PublicAppConfig;
+  } catch {
+    throw unreachable;
+  }
 }
 
 export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
