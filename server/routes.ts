@@ -270,6 +270,29 @@ export async function insertInvoiceWithRetry(
   throw new Error(lastError || 'Could not create invoice.');
 }
 
+// --- Photo GPS parsing (Phase 7) ---
+// A photo only claims GPS when BOTH coordinates are present, numeric, and
+// inside the valid ranges. Anything else is stored as "GPS missing" —
+// never trust a half-coordinate or an out-of-range value.
+export function parsePhotoGps(body: unknown): { gpsLat: number | null; gpsLng: number | null; hasGps: boolean } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const toNum = (v: unknown): number | null => {
+    if (v === undefined || v === '' || v === null) return null;
+    const n = Number(v);
+    return Number.isNaN(n) ? null : n;
+  };
+  const gpsLat = toNum(b.gps_lat);
+  const gpsLng = toNum(b.gps_lng);
+  const inRange =
+    gpsLat !== null &&
+    gpsLng !== null &&
+    gpsLat >= -90 &&
+    gpsLat <= 90 &&
+    gpsLng >= -180 &&
+    gpsLng <= 180;
+  return { gpsLat: inRange ? gpsLat : null, gpsLng: inRange ? gpsLng : null, hasGps: inRange };
+}
+
 export function createApiRouter(): Router {
   const router = Router();
 
@@ -2062,10 +2085,8 @@ export function createApiRouter(): Router {
         return res.status(400).json({ error: 'Invalid photo category.' });
       }
 
-      const gpsLat = req.body?.gps_lat !== undefined && req.body.gps_lat !== '' ? Number(req.body.gps_lat) : null;
-      const gpsLng = req.body?.gps_lng !== undefined && req.body.gps_lng !== '' ? Number(req.body.gps_lng) : null;
+      const { gpsLat, gpsLng, hasGps } = parsePhotoGps(req.body);
       const takenAt = req.body?.taken_at ? String(req.body.taken_at) : new Date().toISOString();
-      const hasGps = gpsLat !== null && gpsLng !== null && !Number.isNaN(gpsLat) && !Number.isNaN(gpsLng);
 
       const ext = req.file.mimetype === 'application/pdf' ? 'pdf' : req.file.mimetype.split('/')[1] || 'jpg';
       const storagePath = `${req.companyId}/${req.params.id}/${category}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${ext}`;

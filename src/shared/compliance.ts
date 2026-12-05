@@ -288,8 +288,12 @@ export function getAccreditationExpiryStatus(
 ): { status: 'EXPIRED' | 'EXPIRING_SOON' | 'VALID'; daysRemaining: number } {
   const expiry = new Date(`${expiryDate}T23:59:59`);
   const diffMs = expiry.getTime() - now.getTime();
-  const daysRemaining = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  if (daysRemaining < 0) return { status: 'EXPIRED', daysRemaining };
+  const dayMs = 1000 * 60 * 60 * 24;
+  // Ceil for future dates (part-day counts as a remaining day), floor for
+  // past dates — Math.ceil(-0.5) is -0, which is NOT < 0, so a plain ceil
+  // would report an accreditation expired yesterday as EXPIRING_SOON.
+  const daysRemaining = diffMs < 0 ? Math.floor(diffMs / dayMs) : Math.ceil(diffMs / dayMs);
+  if (diffMs < 0) return { status: 'EXPIRED', daysRemaining };
   if (daysRemaining <= 30) return { status: 'EXPIRING_SOON', daysRemaining };
   return { status: 'VALID', daysRemaining };
 }
