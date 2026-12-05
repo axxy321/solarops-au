@@ -1137,7 +1137,7 @@ export function createApiRouter(): Router {
         admin.from('reference_zone_ratings').select('*').order('zone', { ascending: true }),
         admin.from('reference_deeming').select('*').order('install_year', { ascending: true }),
         admin.from('reference_battery_factors').select('*').order('effective_from', { ascending: false }),
-        admin.from('reference_dnsps').select('*').order('state', { ascending: true }),
+        admin.from('reference_dnsps').select('*').order('state', { ascending: true }).order('dnsps_name', { ascending: true }),
         admin.from('reference_state_schemes').select('*').order('state', { ascending: true }),
       ]);
       return res.json({
@@ -1329,20 +1329,27 @@ export function createApiRouter(): Router {
 
     const nextSeq = req.company!.next_job_seq || 1001;
     const jobNumber = `SO-${nextSeq}`;
-    await admin.from('companies').update({ next_job_seq: nextSeq + 1 }).eq('id', req.companyId!);
-
-    const { data: job, error } = await admin
-      .from('jobs')
-      .insert({
-        ...parsed.data,
-        company_id: req.companyId!,
-        job_number: jobNumber,
-        status: 'LEAD',
-        created_by: req.companyUser!.id,
-      })
-      .select('*, customer:customers(*)')
-      .single();
-    if (error) return res.status(500).json({ error: error.message });
+    // The sequence bump and the job insert are independent (the job number
+    // is already computed from the company row in memory), so run them in
+    // parallel instead of two sequential DB round trips — on a cold
+    // serverless function each round trip can cost seconds.
+    const [insertRes] = await Promise.all([
+      admin
+        .from('jobs')
+        .insert({
+          ...parsed.data,
+          company_id: req.companyId!,
+          job_number: jobNumber,
+          status: 'LEAD',
+          created_by: req.companyUser!.id,
+        })
+        .select('*, customer:customers(*)')
+        .single(),
+      admin.from('companies').update({ next_job_seq: nextSeq + 1 }).eq('id', req.companyId!),
+    ]);
+    const { data: job, error } = insertRes;
+    if (error) return res.status(500).json({ error: (error as { message?: string }).message || 'Unable to create job.' });
+    if (!job) return res.status(500).json({ error: 'Unable to create job.' });
 
     await writeAuditLog({
       companyId: req.companyId!,
