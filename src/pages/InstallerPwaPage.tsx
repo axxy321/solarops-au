@@ -2,11 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
-  Barcode,
-  CalendarDays,
   Camera,
   CheckCircle2,
-  ClipboardCheck,
   HardHat,
   RefreshCw,
   WifiOff,
@@ -21,6 +18,7 @@ import {
 } from '../lib/offlineQueue.ts';
 import { useOnlineStatus } from '../components/PWAInstall.tsx';
 import { isDuplicateSerial } from '../shared/compliance.ts';
+import { formatAddressLine } from '../shared/format.ts';
 import {
   FORCED_INSTALL_PHOTO_CATEGORIES,
   type CommissioningChecklist,
@@ -46,7 +44,21 @@ const PHOTO_LABELS: Record<PhotoCategory, string> = {
 export const InstallerPwaPage: React.FC = () => {
   const isOnline = useOnlineStatus();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tab, setTab] = useState<MobileTab>(searchParams.get('jobId') ? 'job' : 'today');
+  // The active tab lives in the URL (?tab=...) so the shared bottom nav
+  // (rendered by AppLayout on every page) can drive it, and the tab
+  // survives navigation and reloads (round 2, bug 10).
+  const tabParam = searchParams.get('tab');
+  const tab: MobileTab =
+    tabParam === 'job' || tabParam === 'photos' || tabParam === 'serials'
+      ? tabParam
+      : searchParams.get('jobId')
+      ? 'job'
+      : 'today';
+  const setTab = (next: MobileTab) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', next);
+    setSearchParams(nextParams, { replace: true });
+  };
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string>(searchParams.get('jobId') || '');
   const [bundle, setBundle] = useState<JobBundle | null>(null);
@@ -335,7 +347,7 @@ export const InstallerPwaPage: React.FC = () => {
   const serialMismatch = expectedPanels > 0 && (panelSerials !== expectedPanels || invSerials !== expectedInverters);
 
   return (
-    <div className="pb-24 md:pb-6">
+    <div>
       <PageHeader
         title="Installer Field App"
         subtitle="On-site photo capture, equipment serial scanning, commissioning checks, and offline sync."
@@ -423,7 +435,12 @@ export const InstallerPwaPage: React.FC = () => {
                     <StatusText status={j.status} />
                   </div>
                   <p className="mt-2 text-base font-bold text-slate-900">
-                    {j.site_address}, {j.suburb} {j.state}
+                    {formatAddressLine({
+                      address: j.site_address,
+                      suburb: j.suburb,
+                      state: j.state,
+                      postcode: j.postcode,
+                    })}
                   </p>
                   <p className="mt-1 text-xs text-slate-600">
                     {j.customer ? `${j.customer.first_name} ${j.customer.last_name} · ${j.customer.phone}` : ''}
@@ -446,7 +463,12 @@ export const InstallerPwaPage: React.FC = () => {
               <div>
                 <p className="font-mono text-sm font-bold text-[#0B1F3A]">{bundle.job.job_number}</p>
                 <h2 className="text-xl font-bold text-slate-900 mt-0.5">
-                  {bundle.job.site_address}, {bundle.job.suburb} {bundle.job.state} {bundle.job.postcode}
+                  {formatAddressLine({
+                    address: bundle.job.site_address,
+                    suburb: bundle.job.suburb,
+                    state: bundle.job.state,
+                    postcode: bundle.job.postcode,
+                  })}
                 </h2>
               </div>
               <StatusText status={bundle.job.status} />
@@ -710,33 +732,6 @@ export const InstallerPwaPage: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* Mobile Thumb-Zone Bottom Navigation (<= 15% Sticky Cap) */}
-      <nav
-        aria-label="Installer Mobile Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-4 h-16 pb-safe"
-      >
-        {(
-          [
-            { k: 'today', label: 'Today', Icon: CalendarDays },
-            { k: 'job', label: 'Job', Icon: ClipboardCheck },
-            { k: 'photos', label: 'Photos', Icon: Camera },
-            { k: 'serials', label: 'Serials', Icon: Barcode },
-          ] as const
-        ).map(({ k, label, Icon }) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setTab(k)}
-            className={`flex flex-col items-center justify-center min-h-[44px] ${
-              tab === k ? 'text-[#0B1F3A] font-bold' : 'text-slate-500'
-            }`}
-          >
-            <Icon className={`h-5 w-5 ${tab === k ? 'text-amber-600' : ''}`} />
-            <span className="text-[11px] mt-0.5">{label}</span>
-          </button>
-        ))}
-      </nav>
     </div>
   );
 };

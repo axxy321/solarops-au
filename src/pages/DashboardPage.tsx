@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowUpRight, Briefcase, Plus } from 'lucide-react';
-import { apiFetch, formatAud } from '../lib/api.ts';
+import { apiFetch, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import type { Accreditation, Job } from '../shared/types.ts';
+import { formatAddressLine } from '../shared/format.ts';
 import { EmptyState, ErrorState, PageHeader, StatusText, TableSkeleton } from '../components/UI.tsx';
 
 interface DashboardData {
@@ -25,16 +26,18 @@ interface DashboardData {
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Seed from the short-lived list cache so revisits render instantly
+  // instead of flashing a skeleton on every navigation (round 2, bug 8).
+  const [data, setData] = useState<DashboardData | null>(() => getListCache<DashboardData>('dashboard'));
+  const [loading, setLoading] = useState(() => getListCache<DashboardData>('dashboard') === null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<DashboardData>('/dashboard');
       setData(res);
+      setListCache('dashboard', res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard metrics.');
     } finally {
@@ -247,7 +250,12 @@ export const DashboardPage: React.FC = () => {
                           {job.customer ? `${job.customer.first_name} ${job.customer.last_name}` : '—'}
                         </td>
                         <td className="py-3 px-4 text-slate-600">
-                          {job.site_address}, {job.suburb} {job.state} {job.postcode}
+                          {formatAddressLine({
+                            address: job.site_address,
+                            suburb: job.suburb,
+                            state: job.state,
+                            postcode: job.postcode,
+                          })}
                         </td>
                         <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
                           {job.dnsps_name || 'Unassigned'}

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Briefcase, Download, LayoutGrid, List, Plus, Search } from 'lucide-react';
-import { apiFetch, exportToCsv } from '../lib/api.ts';
+import { apiFetch, exportToCsv, getListCache, invalidateListCache, setListCache } from '../lib/api.ts';
 import { JOB_STAGE_ORDER, type Customer, type Job, type ReferenceDnsp } from '../shared/types.ts';
+import { formatAddressLine, formatDnspPhase } from '../shared/format.ts';
 import { createJobSchema } from '../shared/validators.ts';
+import { suggestDnspForPostcode } from '../shared/compliance.ts';
 import {
   EmptyState,
   ErrorState,
@@ -16,13 +18,31 @@ import {
 
 const AU_STATES = ['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT'] as const;
 
+export type CreateJobGate = 'loading' | 'empty' | 'ready';
+
+/**
+ * Which state the Create Job modal is in (round 2, bug 2). The modal must
+ * never tell the user "you need at least one real customer" while the
+ * customer list is still loading — a customer created moments ago (on this
+ * page or on /customers) is usable immediately, no reload.
+ */
+export function getCreateJobGate(loading: boolean, customerCount: number): CreateJobGate {
+  if (loading && customerCount === 0) return 'loading';
+  if (customerCount === 0) return 'empty';
+  return 'ready';
+}
+
 export const JobsPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [dnsps, setDnsps] = useState<ReferenceDnsp[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Seed from the short-lived list cache so revisits render instantly
+  // instead of flashing a skeleton on every navigation (round 2, bug 8).
+  const [jobs, setJobs] = useState<Job[]>(() => getListCache<Job[]>('jobs:list') ?? []);
+  const [customers, setCustomers] = useState<Customer[]>(() => getListCache<Customer[]>('customers:list') ?? []);
+  const [dnsps, setDnsps] = useState<ReferenceDnsp[]>(
+    () => getListCache<{ dnsps: ReferenceDnsp[] }>('reference:list')?.dnsps ?? []
+  );
+  const [loading, setLoading] = useState(() => getListCache<Job[]>('jobs:list') === null);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list');
 
@@ -31,6 +51,7 @@ export const JobsPage: React.FC = () => {
   const [stateFilter, setStateFilter] = useState('ALL');
   const [createOpen, setCreateOpen] = useState(searchParams.get('create') === '1');
   const [busy, setBusy] = useState(false);
+  const [slowCreate, setSlowCreate] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
 
   const [form, setForm] = useState({
@@ -47,7 +68,6 @@ export const JobsPage: React.FC = () => {
   });
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const [jobsRes, custRes, refRes] = await Promise.all([
@@ -56,8 +76,11 @@ export const JobsPage: React.FC = () => {
         apiFetch<{ dnsps: ReferenceDnsp[] }>('/reference'),
       ]);
       setJobs(jobsRes.jobs);
+      setListCache('jobs:list', jobsRes.jobs);
       setCustomers(custRes.customers);
+      setListCache('customers:list', custRes.customers);
       setDnsps(refRes.dnsps);
+      setListCache('reference:list', refRes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load jobs.');
     } finally {
@@ -69,10 +92,34 @@ export const JobsPage: React.FC = () => {
     load();
   }, [load]);
 
+  // The Create Job modal must never decide "no customers" from a list that
+  // is still loading (or stale from an earlier visit): refresh the customer
+  // list every time the modal opens, so a customer created moments ago —
+  // on this page or on /customers — is selectable immediately, no reload.
+  const refreshCustomers = useCallback(async () => {
+    try {
+      const custRes = await apiFetch<{ customers: Customer[] }>('/customers');
+      setCustomers(custRes.customers);
+      setListCache('customers:list', custRes.customers);
+    } catch {
+      // Keep the list we already have; the modal still works from cache.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (createOpen) void refreshCustomers();
+  }, [createOpen, refreshCustomers]);
+
   const handleCustomerPick = (customerId: string) => {
     const cust = customers.find((c) => c.id === customerId);
     if (cust) {
-      const matchingDnsp = dnsps.find((d) => d.state === cust.state);
+      // Postcode-based DNSP default (Ausgrid for Sydney 2000, etc.);
+      // fall back to the first DNSP listed for the state when the
+      // postcode has no mapped network.
+      const suggestedDnsp =
+        suggestDnspForPostcode(cust.postcode, dnsps) ??
+        dnsps.find((d) => d.state === cust.state)?.dnsps_name ??
+        '';
       setForm((prev) => ({
         ...prev,
         customer_id: customerId,
@@ -80,7 +127,7 @@ export const JobsPage: React.FC = () => {
         suburb: cust.suburb,
         state: cust.state as (typeof AU_STATES)[number],
         postcode: cust.postcode,
-        dnsps_name: matchingDnsp?.dnsps_name || '',
+        dnsps_name: suggestedDnsp,
       }));
     } else {
       setForm((prev) => ({ ...prev, customer_id: customerId }));
@@ -99,17 +146,25 @@ export const JobsPage: React.FC = () => {
       return;
     }
     setBusy(true);
+    setSlowCreate(false);
+    // Honest feedback for a genuinely slow first request (cold serverless
+    // function + several DB round trips): only appears if the request is
+    // actually taking a while — it is not a fake progress bar.
+    const slowTimer = setTimeout(() => setSlowCreate(true), 3000);
     try {
       const res = await apiFetch<{ job: Job }>('/jobs', {
         method: 'POST',
         body: JSON.stringify(parsed.data),
       });
+      invalidateListCache('jobs');
       setCreateOpen(false);
       setSearchParams({});
       navigate(`/jobs/${res.job.id}`);
     } catch (err) {
       setFormErr(err instanceof Error ? err.message : 'Unable to create job.');
     } finally {
+      clearTimeout(slowTimer);
+      setSlowCreate(false);
       setBusy(false);
     }
   };
@@ -274,10 +329,15 @@ export const JobsPage: React.FC = () => {
                     {j.customer ? `${j.customer.first_name} ${j.customer.last_name}` : '—'}
                   </td>
                   <td className="py-3 px-4 text-slate-600">
-                    {j.site_address}, {j.suburb} {j.state} {j.postcode}
+                    {formatAddressLine({
+                      address: j.site_address,
+                      suburb: j.suburb,
+                      state: j.state,
+                      postcode: j.postcode,
+                    })}
                   </td>
                   <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
-                    {j.dnsps_name || 'Unset'} · {j.phase_type}
+                    {formatDnspPhase(j.dnsps_name, j.phase_type)}
                   </td>
                   <td className="py-3 px-4">
                     <StatusText status={j.status} />
@@ -321,7 +381,12 @@ export const JobsPage: React.FC = () => {
                           {j.customer ? `${j.customer.first_name} ${j.customer.last_name}` : 'Customer'}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500 truncate">
-                          {j.site_address}, {j.suburb}
+                          {formatAddressLine({
+                            address: j.site_address,
+                            suburb: j.suburb,
+                            state: j.state,
+                            postcode: j.postcode,
+                          })}
                         </p>
                       </Link>
                     ))
@@ -334,7 +399,9 @@ export const JobsPage: React.FC = () => {
       )}
 
       <Modal open={createOpen} title="Create New Solar / Battery Job" onClose={() => setCreateOpen(false)}>
-        {customers.length === 0 ? (
+        {getCreateJobGate(loading, customers.length) === 'loading' ? (
+          <p className="text-sm text-slate-600">Loading customers…</p>
+        ) : getCreateJobGate(loading, customers.length) === 'empty' ? (
           <div className="space-y-4">
             <p className="text-sm text-slate-600">
               You need at least one real customer before creating a job.
@@ -470,6 +537,11 @@ export const JobsPage: React.FC = () => {
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
+            {slowCreate && (
+              <p className="sm:col-span-2 text-xs text-slate-500">
+                Still creating — please keep this open. The first request can take a few seconds.
+              </p>
+            )}
             <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
               <button
                 type="button"

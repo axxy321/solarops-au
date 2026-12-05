@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Plus, Search, Trash2, Users } from 'lucide-react';
-import { apiFetch, exportToCsv } from '../lib/api.ts';
+import { apiFetch, exportToCsv, getListCache, invalidateListCache, setListCache } from '../lib/api.ts';
 import type { Customer } from '../shared/types.ts';
+import { formatAddressLine } from '../shared/format.ts';
 import { customerSchema } from '../shared/validators.ts';
 import { ConfirmModal, EmptyState, ErrorState, Modal, PageHeader, TableSkeleton } from '../components/UI.tsx';
 
 const AU_STATES = ['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT'] as const;
 
 export const CustomersPage: React.FC = () => {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Seed from the short-lived list cache so revisits render instantly
+  // instead of flashing a skeleton on every navigation (round 2, bug 8).
+  const [customers, setCustomers] = useState<Customer[]>(() => getListCache<Customer[]>('customers:list') ?? []);
+  const [loading, setLoading] = useState(() => getListCache<Customer[]>('customers:list') === null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState('ALL');
@@ -32,11 +35,11 @@ export const CustomersPage: React.FC = () => {
   });
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<{ customers: Customer[] }>('/customers');
       setCustomers(res.customers);
+      setListCache('customers:list', res.customers);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load customers.');
     } finally {
@@ -70,6 +73,7 @@ export const CustomersPage: React.FC = () => {
     setBusy(true);
     try {
       await apiFetch('/customers', { method: 'POST', body: JSON.stringify(parsed.data) });
+      invalidateListCache('customers');
       setCreateOpen(false);
       setForm({
         first_name: '',
@@ -96,6 +100,7 @@ export const CustomersPage: React.FC = () => {
     setBusy(true);
     try {
       await apiFetch(`/customers/${deleteTarget.id}`, { method: 'DELETE' });
+      invalidateListCache('customers');
       setDeleteTarget(null);
       await load();
     } catch (err) {
@@ -210,7 +215,12 @@ export const CustomersPage: React.FC = () => {
                     <div className="text-xs text-slate-500 font-mono tabular-nums">{c.phone}</div>
                   </td>
                   <td className="py-3 px-4 text-slate-600">
-                    {c.address}, {c.suburb} {c.state} {c.postcode}
+                    {formatAddressLine({
+                      address: c.address,
+                      suburb: c.suburb,
+                      state: c.state,
+                      postcode: c.postcode,
+                    })}
                   </td>
                   <td className="py-3 px-4 text-xs text-slate-600">{c.property_type}</td>
                   <td className="py-3 px-4 text-right">

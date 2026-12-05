@@ -10,7 +10,7 @@ import {
   Lock,
   Trash2,
 } from 'lucide-react';
-import { ApiError, apiFetch } from '../lib/api.ts';
+import { ApiError, apiFetch, getListCache, setListCache } from '../lib/api.ts';
 import { validateJobStageTransition } from '../shared/compliance.ts';
 import {
   JOB_STAGE_ORDER,
@@ -25,32 +25,63 @@ import {
   type StcValidationItem,
 } from '../shared/types.ts';
 import { ConfirmModal, ErrorState, formatStatusLabel, StatusText, TableSkeleton } from '../components/UI.tsx';
+import { formatAddressLine, formatPhaseLabel } from '../shared/format.ts';
 import { JobSurveyTab } from '../components/job/JobSurveyTab.tsx';
-import { JobDesignQuoteTab } from '../components/job/JobDesignQuoteTab.tsx';
+import { JobDesignQuoteTab, getDraftSystemKw } from '../components/job/JobDesignQuoteTab.tsx';
 import { JobContractDnspTab } from '../components/job/JobContractDnspTab.tsx';
 import { JobInstallStcTab } from '../components/job/JobInstallStcTab.tsx';
 import { JobSchemesHandoverInvoiceTab } from '../components/job/JobSchemesHandoverInvoiceTab.tsx';
 
 type TabKey = 'survey' | 'design_quote' | 'contract_dnsp' | 'install_stc' | 'handover_invoice';
 
+interface ReferenceBundle {
+  zoneRatings: ReferenceZoneRating[];
+  deeming: ReferenceDeeming[];
+  batteryFactors: ReferenceBatteryFactor[];
+  dnsps: ReferenceDnsp[];
+  stateSchemes: ReferenceStateScheme[];
+}
+
+interface JobDetailCache {
+  bundle: JobBundle;
+  stcValidation: StcValidationItem[];
+  reference: ReferenceBundle;
+  accreditations: Accreditation[];
+  equipmentLibrary: EquipmentLibraryItem[];
+}
+
+const EMPTY_REFERENCE: ReferenceBundle = {
+  zoneRatings: [],
+  deeming: [],
+  batteryFactors: [],
+  dnsps: [],
+  stateSchemes: [],
+};
+
 export const JobDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const [bundle, setBundle] = useState<JobBundle | null>(null);
-  const [stcValidation, setStcValidation] = useState<StcValidationItem[]>([]);
-  const [reference, setReference] = useState<{
-    zoneRatings: ReferenceZoneRating[];
-    deeming: ReferenceDeeming[];
-    batteryFactors: ReferenceBatteryFactor[];
-    dnsps: ReferenceDnsp[];
-    stateSchemes: ReferenceStateScheme[];
-  }>({ zoneRatings: [], deeming: [], batteryFactors: [], dnsps: [], stateSchemes: [] });
-  const [accreditations, setAccreditations] = useState<Accreditation[]>([]);
-  const [equipmentLibrary, setEquipmentLibrary] = useState<EquipmentLibraryItem[]>([]);
+  // Seed from the short-lived list cache so revisits render instantly
+  // instead of flashing a skeleton on every navigation (round 2, bug 8).
+  const [bundle, setBundle] = useState<JobBundle | null>(
+    () => getListCache<JobDetailCache>(`job-detail:${id}`)?.bundle ?? null
+  );
+  const [stcValidation, setStcValidation] = useState<StcValidationItem[]>(
+    () => getListCache<JobDetailCache>(`job-detail:${id}`)?.stcValidation ?? []
+  );
+  const [reference, setReference] = useState<ReferenceBundle>(
+    () => getListCache<JobDetailCache>(`job-detail:${id}`)?.reference ?? EMPTY_REFERENCE
+  );
+  const [accreditations, setAccreditations] = useState<Accreditation[]>(
+    () => getListCache<JobDetailCache>(`job-detail:${id}`)?.accreditations ?? []
+  );
+  const [equipmentLibrary, setEquipmentLibrary] = useState<EquipmentLibraryItem[]>(
+    () => getListCache<JobDetailCache>(`job-detail:${id}`)?.equipmentLibrary ?? []
+  );
 
   const [activeTab, setActiveTab] = useState<TabKey>('survey');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => getListCache<JobDetailCache>(`job-detail:${id}`) === null);
   const [error, setError] = useState<string | null>(null);
   const [stageError, setStageError] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,17 +89,25 @@ export const JobDetailPage: React.FC = () => {
 
   const load = useCallback(async () => {
     if (!id) return;
+    // On an id change the component is reused, not remounted: seed the new
+    // job from cache (or blank to a skeleton when there is none) before
+    // the background refresh, so the previous job is never shown as the
+    // current one.
+    const cached = getListCache<JobDetailCache>(`job-detail:${id}`);
+    if (cached) {
+      setBundle(cached.bundle);
+      setStcValidation(cached.stcValidation);
+      setReference(cached.reference);
+      setAccreditations(cached.accreditations);
+      setEquipmentLibrary(cached.equipmentLibrary);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [jobRes, refRes, setRes] = await Promise.all([
         apiFetch<{ bundle: JobBundle; stcValidation: StcValidationItem[] }>(`/jobs/${id}`),
-        apiFetch<{
-          zoneRatings: ReferenceZoneRating[];
-          deeming: ReferenceDeeming[];
-          batteryFactors: ReferenceBatteryFactor[];
-          dnsps: ReferenceDnsp[];
-          stateSchemes: ReferenceStateScheme[];
-        }>('/reference'),
+        apiFetch<ReferenceBundle>('/reference'),
         apiFetch<{ accreditations: Accreditation[]; equipmentLibrary: EquipmentLibraryItem[] }>('/settings/company'),
       ]);
       setBundle(jobRes.bundle);
@@ -76,6 +115,13 @@ export const JobDetailPage: React.FC = () => {
       setReference(refRes);
       setAccreditations(setRes.accreditations);
       setEquipmentLibrary(setRes.equipmentLibrary);
+      setListCache(`job-detail:${id}`, {
+        bundle: jobRes.bundle,
+        stcValidation: jobRes.stcValidation,
+        reference: refRes,
+        accreditations: setRes.accreditations,
+        equipmentLibrary: setRes.equipmentLibrary,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load job record.');
     } finally {
@@ -121,8 +167,10 @@ export const JobDetailPage: React.FC = () => {
     }
   };
 
-  if (loading) return <TableSkeleton rows={6} cols={4} />;
-  if (error || !bundle) return <ErrorState message={error || 'Job not found.'} onRetry={load} />;
+  if (loading && !bundle) return <TableSkeleton rows={6} cols={4} />;
+  // A background refresh failing must not blank a job we already have
+  // cached — the error shows as a banner above the cached job instead.
+  if (!bundle) return <ErrorState message={error || 'Job not found.'} onRetry={load} />;
 
   const currentIdx = JOB_STAGE_ORDER.indexOf(bundle.job.status);
   const nextStage = currentIdx >= 0 && currentIdx < JOB_STAGE_ORDER.length - 1 ? JOB_STAGE_ORDER[currentIdx + 1] : null;
@@ -130,6 +178,7 @@ export const JobDetailPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {error && <ErrorState message={error} onRetry={load} />}
       {/* Top Job Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -147,8 +196,13 @@ export const JobDetailPage: React.FC = () => {
             <StatusText status={bundle.job.status} />
           </div>
           <p className="text-xs text-slate-600 mt-1">
-            {bundle.job.site_address}, {bundle.job.suburb} {bundle.job.state} {bundle.job.postcode} ·{' '}
-            {bundle.job.dnsps_name || 'DNSP Unassigned'} · {bundle.job.phase_type} Phase
+            {formatAddressLine({
+              address: bundle.job.site_address,
+              suburb: bundle.job.suburb,
+              state: bundle.job.state,
+              postcode: bundle.job.postcode,
+            })}{' '}
+            · {bundle.job.dnsps_name || 'DNSP Unassigned'} · {formatPhaseLabel(bundle.job.phase_type)}
           </p>
         </div>
 
@@ -253,7 +307,9 @@ export const JobDetailPage: React.FC = () => {
             <div className="flex justify-between">
               <span className="text-slate-500">System Size</span>
               <span className="font-mono font-semibold text-[#0B1F3A]">
-                {bundle.design ? `${bundle.design.system_kw} kW` : 'Not designed'}
+                {bundle.design
+                  ? `${bundle.design.system_kw} kW`
+                  : `${getDraftSystemKw()} kW (draft — not saved)`}
               </span>
             </div>
             <div className="flex justify-between">

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Plus, Wrench } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import type { ComplaintRecord, Job, ServiceRecord } from '../shared/types.ts';
+import { formatAddressLine } from '../shared/format.ts';
 import { EmptyState, ErrorState, Modal, PageHeader, StatusText, TableSkeleton } from '../components/UI.tsx';
 
 export const ServicePage: React.FC = () => {
@@ -145,7 +146,7 @@ export const ServicePage: React.FC = () => {
               <option value="">Select job...</option>
               {jobs.map((j) => (
                 <option key={j.id} value={j.id}>
-                  {j.job_number} — {j.site_address}, {j.suburb}
+                  {j.job_number} — {formatAddressLine({ address: j.site_address, suburb: j.suburb, state: j.state, postcode: j.postcode })}
                 </option>
               ))}
             </select>
@@ -368,7 +369,7 @@ export const ComplaintsPage: React.FC = () => {
               <option value="">General company complaint</option>
               {jobs.map((j) => (
                 <option key={j.id} value={j.id}>
-                  {j.job_number} — {j.site_address}, {j.suburb}
+                  {j.job_number} — {formatAddressLine({ address: j.site_address, suburb: j.suburb, state: j.state, postcode: j.postcode })}
                 </option>
               ))}
             </select>
