@@ -20,6 +20,38 @@ interface ReferenceBundle {
   batteryFactors: ReferenceBatteryFactor[];
 }
 
+/**
+ * The design form's starting values: 15 panels x 0.44 kW = 6.6 kW.
+ * Single source of truth for the draft size shown in the Job Summary
+ * before a design is saved (round 2, bug 7).
+ */
+export const DEFAULT_DESIGN_FORM = { panel_qty: 15, panel_kw_each: 0.44 } as const;
+
+/** Draft system size from the design form defaults — "6.6 kW (draft — not saved)". */
+export function getDraftSystemKw(): number {
+  return round2(DEFAULT_DESIGN_FORM.panel_qty * DEFAULT_DESIGN_FORM.panel_kw_each);
+}
+
+/**
+ * Why "Create Quote" is disabled. The server refuses a quote without a
+ * saved design (422 "Save system design before generating a quote"), so
+ * the button must say so — and name exactly which required design fields
+ * are still empty (round 2, bug 6). Returns [] when a quote can be created.
+ */
+export function getQuoteBlockers(input: {
+  hasSavedDesign: boolean;
+  panelModel: string;
+  inverterModel: string;
+  designerAccreditationNo: string;
+}): string[] {
+  if (input.hasSavedDesign) return [];
+  const missing: string[] = [];
+  if (!input.panelModel.trim()) missing.push('Panel brand & model');
+  if (!input.inverterModel.trim()) missing.push('Inverter model');
+  if (!input.designerAccreditationNo.trim()) missing.push('Designer SAA accreditation number');
+  return missing;
+}
+
 export const JobDesignQuoteTab: React.FC<{
   bundle: JobBundle;
   reference: ReferenceBundle;
@@ -32,8 +64,8 @@ export const JobDesignQuoteTab: React.FC<{
 
   const [designForm, setDesignForm] = useState({
     panel_model: d?.panel_model || '',
-    panel_qty: d?.panel_qty || 15,
-    panel_kw_each: d?.panel_kw_each || 0.44,
+    panel_qty: d?.panel_qty || DEFAULT_DESIGN_FORM.panel_qty,
+    panel_kw_each: d?.panel_kw_each || DEFAULT_DESIGN_FORM.panel_kw_each,
     inverter_model: d?.inverter_model || '',
     inverter_kw: d?.inverter_kw || 5,
     inverter_qty: d?.inverter_qty || 1,
@@ -89,6 +121,15 @@ export const JobDesignQuoteTab: React.FC<{
   const libraryPanels = equipmentLibrary.filter((e) => e.type === 'PANEL');
   const libraryInverters = equipmentLibrary.filter((e) => e.type === 'INVERTER');
   const libraryBatteries = equipmentLibrary.filter((e) => e.type === 'BATTERY');
+
+  // The server refuses a quote without a saved design (422), so the
+  // disabled button must name what is missing instead of staying silent.
+  const quoteBlockers = getQuoteBlockers({
+    hasSavedDesign: Boolean(bundle.design),
+    panelModel: designForm.panel_model,
+    inverterModel: designForm.inverter_model,
+    designerAccreditationNo: designForm.designer_accreditation_no,
+  });
 
   const saveDesign = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -590,9 +631,23 @@ export const JobDesignQuoteTab: React.FC<{
               )}
             </div>
 
+            {!bundle.design && (
+              <p className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                Create Quote is disabled until the system design is saved — press “Save System Design”
+                above.
+                {quoteBlockers.length > 0
+                  ? ` Still missing: ${quoteBlockers.join(', ')}.`
+                  : ''}
+              </p>
+            )}
             <button
               type="submit"
               disabled={busy || !bundle.design}
+              title={
+                !bundle.design
+                  ? 'Save the system design first to create a quote.'
+                  : undefined
+              }
               className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-md bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
             >
               <FilePlus2 className="h-4 w-4" />
