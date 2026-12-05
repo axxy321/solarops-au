@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Plus, Search, Trash2, Users } from 'lucide-react';
-import { apiFetch, exportToCsv, getListCache, invalidateListCache, setListCache } from '../lib/api.ts';
+import { apiFetch, exportToCsv, getListCache, setListCache } from '../lib/api.ts';
+import { applyCustomerCreate, applyCustomerDelete, applyCustomerUpdate } from '../lib/customerList.ts';
 import type { Customer } from '../shared/types.ts';
 import { formatAddressLine } from '../shared/format.ts';
 import { customerSchema } from '../shared/validators.ts';
@@ -117,8 +118,17 @@ export const CustomersPage: React.FC = () => {
     }
     setBusy(true);
     try {
-      await apiFetch(`/customers/${editTarget.id}`, { method: 'PUT', body: JSON.stringify(parsed.data) });
-      invalidateListCache('customers');
+      const res = await apiFetch<{ customer: Customer }>(`/customers/${editTarget.id}`, {
+        method: 'PUT',
+        body: JSON.stringify(parsed.data),
+      });
+      // Optimistic (round 4, bug 2): show the saved record immediately
+      // instead of waiting seconds for the refetch — the returned record
+      // is the server's own truth, and the background load reconciles.
+      const updated = res.customer ?? { ...editTarget, ...parsed.data };
+      const next = applyCustomerUpdate(customers, updated);
+      setCustomers(next);
+      setListCache('customers:list', next);
       closeForm();
       await load();
     } catch (err) {
@@ -138,8 +148,16 @@ export const CustomersPage: React.FC = () => {
     }
     setBusy(true);
     try {
-      await apiFetch('/customers', { method: 'POST', body: JSON.stringify(parsed.data) });
-      invalidateListCache('customers');
+      const res = await apiFetch<{ customer: Customer }>('/customers', {
+        method: 'POST',
+        body: JSON.stringify(parsed.data),
+      });
+      // Optimistic (round 4, bug 2): the new customer is usable at once.
+      if (res.customer) {
+        const next = applyCustomerCreate(customers, res.customer);
+        setCustomers(next);
+        setListCache('customers:list', next);
+      }
       closeForm();
       await load();
     } catch (err) {
@@ -154,7 +172,10 @@ export const CustomersPage: React.FC = () => {
     setBusy(true);
     try {
       await apiFetch(`/customers/${deleteTarget.id}`, { method: 'DELETE' });
-      invalidateListCache('customers');
+      // Optimistic (round 4, bug 2): drop the row at once.
+      const next = applyCustomerDelete(customers, deleteTarget.id);
+      setCustomers(next);
+      setListCache('customers:list', next);
       setDeleteTarget(null);
       await load();
     } catch (err) {
@@ -266,7 +287,7 @@ export const CustomersPage: React.FC = () => {
                       type="button"
                       onClick={() => openEdit(c)}
                       title="View / edit customer"
-                      className="text-left hover:text-[#0B1F3A] hover:underline"
+                      className="text-left font-semibold text-[#0B1F3A] underline decoration-slate-300 underline-offset-2 cursor-pointer hover:decoration-[#0B1F3A]"
                     >
                       {c.first_name} {c.last_name}
                     </button>
