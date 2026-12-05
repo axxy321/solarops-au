@@ -161,7 +161,7 @@ export const OfflineSyncBanner: React.FC<{ onSynced?: () => void }> = ({ onSynce
   if (isOnline && pendingCount === 0) return null;
 
   return (
-    <div className="fixed bottom-20 md:bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-950 shadow-md">
+    <div className="fixed bottom-[calc(var(--bottom-nav-height)+0.75rem)] md:bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-950 shadow-md">
       {!isOnline ? (
         <>
           <WifiOff className="h-4 w-4 text-amber-700 shrink-0" />

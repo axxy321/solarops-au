@@ -60,3 +60,17 @@
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
+
+/* The fixed installer bottom nav and the layout spacer under the page
+   must be exactly the same height, including the iPhone home-indicator
+   safe area (round 3, bug 3). The nav used to be a fixed h-16 while the
+   safe-area padding squeezed its 44px buttons, so on a real iPhone the
+   bar rendered taller than the 64px spacer and hid the bottom of pages.
+   Both the nav and the spacer now use this one height. */
+:root {
+  --bottom-nav-height: calc(4rem + max(0.5rem, env(safe-area-inset-bottom)));
+}
+
+.bottom-nav-height {
+  height: var(--bottom-nav-height);
+}

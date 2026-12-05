@@ -309,10 +309,10 @@ export const JobsPage: React.FC = () => {
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="py-3 px-4">Job #</th>
                 <th className="py-3 px-4">Customer</th>
-                <th className="py-3 px-4">Site Address</th>
-                <th className="py-3 px-4">DNSP / Phase</th>
+                <th className="py-3 px-4 hidden md:table-cell">Site Address</th>
+                <th className="py-3 px-4 hidden lg:table-cell">DNSP / Phase</th>
                 <th className="py-3 px-4">Stage</th>
-                <th className="py-3 px-4 text-right">Scheduled</th>
+                <th className="py-3 px-4 text-right hidden lg:table-cell">Scheduled</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -327,8 +327,19 @@ export const JobsPage: React.FC = () => {
                   </td>
                   <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
                     {j.customer ? `${j.customer.first_name} ${j.customer.last_name}` : '—'}
+                    {/* Mobile: the address lives under the name so the table
+                        fits 375px without horizontal scrolling (round 3,
+                        bug 4); the Site Address column is hidden below md. */}
+                    <span className="block md:hidden mt-0.5 text-xs font-normal text-slate-500 whitespace-normal">
+                      {formatAddressLine({
+                        address: j.site_address,
+                        suburb: j.suburb,
+                        state: j.state,
+                        postcode: j.postcode,
+                      })}
+                    </span>
                   </td>
-                  <td className="py-3 px-4 text-slate-600">
+                  <td className="py-3 px-4 text-slate-600 hidden md:table-cell">
                     {formatAddressLine({
                       address: j.site_address,
                       suburb: j.suburb,
@@ -336,13 +347,13 @@ export const JobsPage: React.FC = () => {
                       postcode: j.postcode,
                     })}
                   </td>
-                  <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">
+                  <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap hidden lg:table-cell">
                     {formatDnspPhase(j.dnsps_name, j.phase_type)}
                   </td>
                   <td className="py-3 px-4">
                     <StatusText status={j.status} />
                   </td>
-                  <td className="py-3 px-4 text-right font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                  <td className="py-3 px-4 text-right font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap hidden lg:table-cell">
                     {j.scheduled_date || '—'}
                   </td>
                 </tr>
@@ -438,8 +449,9 @@ export const JobsPage: React.FC = () => {
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Site Street Address *</label>
+              <label htmlFor="job-site-address" className="block text-xs font-semibold text-slate-700 mb-1">Site Street Address *</label>
               <input
+                id="job-site-address"
                 required
                 value={form.site_address}
                 onChange={(e) => setForm({ ...form, site_address: e.target.value })}

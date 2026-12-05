@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Database, Save } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
+import { formatYears } from '../shared/format.ts';
 import type {
   ReferenceBatteryFactor,
   ReferenceDeeming,
@@ -332,7 +333,7 @@ export const ReferenceAdminPage: React.FC = () => {
                 {data.deeming.map((d) => (
                   <tr key={d.id}>
                     <td className="py-2.5 px-4 font-mono font-bold text-[#0B1F3A]">{d.install_year}</td>
-                    <td className="py-2.5 px-4 font-mono">{d.deeming_years} years</td>
+                    <td className="py-2.5 px-4 font-mono">{formatYears(d.deeming_years)}</td>
                     <td className="py-2.5 px-4 font-mono text-xs">
                       {d.effective_from} → {d.effective_to || 'Open'}
                     </td>
@@ -416,8 +417,8 @@ export const ReferenceAdminPage: React.FC = () => {
                 <th className="py-3 px-4">DNSP</th>
                 <th className="py-3 px-4">State</th>
                 <th className="py-3 px-4">1-Phase Limit (kW)</th>
-                <th className="py-3 px-4">3-Phase Limit (kW)</th>
-                <th className="py-3 px-4">Last Updated</th>
+                <th className="py-3 px-4 hidden md:table-cell">3-Phase Limit (kW)</th>
+                <th className="py-3 px-4 hidden lg:table-cell">Last Updated</th>
                 <th className="py-3 px-4 text-right">Quick Save</th>
               </tr>
             </thead>
@@ -496,7 +497,7 @@ const DnspEditableRow: React.FC<{
           className="w-20 rounded border border-slate-300 px-2 py-1 text-xs font-mono"
         />
       </td>
-      <td className="py-2.5 px-4">
+      <td className="py-2.5 px-4 hidden md:table-cell">
         <input
           type="number"
           step="0.5"
@@ -505,7 +506,7 @@ const DnspEditableRow: React.FC<{
           className="w-20 rounded border border-slate-300 px-2 py-1 text-xs font-mono"
         />
       </td>
-      <td className="py-2.5 px-4 text-xs text-slate-500">
+      <td className="py-2.5 px-4 text-xs text-slate-500 hidden lg:table-cell">
         {dnsp.updated_by_name} · {dnsp.updated_at.slice(0, 10)}
       </td>
       <td className="py-2.5 px-4 text-right">

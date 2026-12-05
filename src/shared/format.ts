@@ -33,3 +33,13 @@ export function formatPhaseLabel(phase: string): string {
 export function formatDnspPhase(dnspsName: string | null | undefined, phase: string): string {
   return `${dnspsName?.trim() || 'Unset'} · ${formatPhaseLabel(phase)}`;
 }
+
+/** "1 year" / "2 years" — never "1 years" (round 3, bug 8). */
+export function pluralize(count: number, singular: string, plural?: string): string {
+  return count === 1 ? singular : plural ?? `${singular}s`;
+}
+
+/** "5 years" / "1 year" for the deeming table. */
+export function formatYears(count: number): string {
+  return `${count} ${pluralize(count, 'year')}`;
+}

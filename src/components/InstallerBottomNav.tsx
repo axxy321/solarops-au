@@ -45,7 +45,7 @@ export const InstallerBottomNav: React.FC = () => {
   return (
     <nav
       aria-label="Installer Mobile Navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-4 h-16 pb-safe"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 grid grid-cols-4 bottom-nav-height pb-safe"
     >
       {NAV_ITEMS.map(({ k, label, Icon }) => (
         <button

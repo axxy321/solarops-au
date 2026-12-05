@@ -230,10 +230,10 @@ export const DashboardPage: React.FC = () => {
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                       <th className="py-3 px-4">Job #</th>
                       <th className="py-3 px-4">Customer</th>
-                      <th className="py-3 px-4">Site Address</th>
-                      <th className="py-3 px-4">DNSP</th>
+                      <th className="py-3 px-4 hidden md:table-cell">Site Address</th>
+                      <th className="py-3 px-4 hidden lg:table-cell">DNSP</th>
                       <th className="py-3 px-4">Stage</th>
-                      <th className="py-3 px-4 text-right">Created</th>
+                      <th className="py-3 px-4 text-right hidden lg:table-cell">Created</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -248,8 +248,18 @@ export const DashboardPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">
                           {job.customer ? `${job.customer.first_name} ${job.customer.last_name}` : '—'}
+                          {/* Mobile: address under the name so the table
+                              fits 375px without horizontal scrolling. */}
+                          <span className="block md:hidden mt-0.5 text-xs font-normal text-slate-500 whitespace-normal">
+                            {formatAddressLine({
+                              address: job.site_address,
+                              suburb: job.suburb,
+                              state: job.state,
+                              postcode: job.postcode,
+                            })}
+                          </span>
                         </td>
-                        <td className="py-3 px-4 text-slate-600">
+                        <td className="py-3 px-4 text-slate-600 hidden md:table-cell">
                           {formatAddressLine({
                             address: job.site_address,
                             suburb: job.suburb,
@@ -257,13 +267,13 @@ export const DashboardPage: React.FC = () => {
                             postcode: job.postcode,
                           })}
                         </td>
-                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                        <td className="py-3 px-4 text-slate-600 whitespace-nowrap hidden lg:table-cell">
                           {job.dnsps_name || 'Unassigned'}
                         </td>
                         <td className="py-3 px-4">
                           <StatusText status={job.status} />
                         </td>
-                        <td className="py-3 px-4 text-right font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-4 text-right font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap hidden lg:table-cell">
                           {job.created_at.slice(0, 10)}
                         </td>
                       </tr>
