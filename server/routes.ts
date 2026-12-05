@@ -223,8 +223,36 @@ export function createApiRouter(): Router {
   // =========================================================================
   // Public Config, Health & Setup SQL
   // =========================================================================
-  router.get('/health', (_req, res) => {
-    res.json({ ok: true, service: 'SolarOps AU', config: getPublicAppConfig() });
+  // Truthful health: reports real DB reachability, never a fake ok.
+  // 200 only when the database answers; 503 when Supabase is not
+  // configured or the probe fails/times out (readiness semantics).
+  router.get('/health', async (_req, res) => {
+    let db: 'connected' | 'error' | 'not_configured' = 'not_configured';
+    try {
+      const admin = getAdminClient();
+      const probe = await Promise.race([
+        admin
+          .from('companies')
+          .select('id')
+          .limit(1)
+          .then((r) => ({ timedOut: false, error: r.error })),
+        new Promise<{ timedOut: true; error: null }>((resolve) =>
+          setTimeout(() => resolve({ timedOut: true, error: null }), 3000)
+        ),
+      ]);
+      db = probe.timedOut || probe.error ? 'error' : 'connected';
+    } catch {
+      db = 'not_configured';
+    }
+    const ok = db === 'connected';
+    res.status(ok ? 200 : 503).json({
+      ok,
+      status: ok ? 'ok' : 'degraded',
+      db,
+      service: 'SolarOps AU',
+      time: new Date().toISOString(),
+      config: getPublicAppConfig(),
+    });
   });
 
   router.get('/config/public', (_req, res) => {

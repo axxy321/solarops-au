@@ -34,14 +34,26 @@ describe('SolarOps AU End-to-End HTTP API & Security Suite', () => {
 
   it('serves health, public config, setup SQL, and security headers without exposing server secrets', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
-    expect(res.status).toBe(200);
+    // No Supabase env is configured in the test process, so health must
+    // truthfully report degraded/not_configured instead of a fake ok.
+    expect(res.status).toBe(503);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(res.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
 
-    const body = (await res.json()) as { ok: boolean; service: string; config: Record<string, unknown> };
-    expect(body.ok).toBe(true);
+    const body = (await res.json()) as {
+      ok: boolean;
+      status: string;
+      db: string;
+      service: string;
+      time: string;
+      config: Record<string, unknown>;
+    };
+    expect(body.ok).toBe(false);
+    expect(body.status).toBe('degraded');
+    expect(body.db).toBe('not_configured');
     expect(body.service).toBe('SolarOps AU');
+    expect(typeof body.time).toBe('string');
 
     // Never leak secret keys in public config
     const serialized = JSON.stringify(body.config);
