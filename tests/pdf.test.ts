@@ -1,3 +1,4 @@
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   generateContractPdf,
@@ -213,7 +214,21 @@ const TEST_BUNDLE: JobBundle = {
   contract: TEST_CONTRACT,
   dnsp: null,
   install: null,
-  equipment: [],
+  equipment: [
+    {
+      id: 'e1',
+      company_id: 'c1',
+      job_id: 'j1',
+      type: 'PANEL' as const,
+      brand: 'Jinko',
+      model: 'Tiger Neo 440W',
+      serial_number: 'SN-PANEL-001',
+      quantity: 1,
+      photo_url: '',
+      scanned_at: '2026-03-18T10:00:00Z',
+      scanned_by: 'u1',
+    },
+  ],
   photos: [],
   stcClaim: TEST_STC,
   stateSchemes: [],
@@ -223,6 +238,31 @@ const TEST_BUNDLE: JobBundle = {
   complaints: [],
   auditLogs: [],
 };
+
+// pdf-lib writes visible text as hex strings inside Flate-compressed
+// content streams, so a plain byte search finds nothing. Inflate the
+// streams and decode the <hex> Tj strings to recover the visible text.
+function extractPdfText(buf: Uint8Array): string {
+  const raw = Buffer.from(buf).toString('latin1');
+  const parts: string[] = [];
+  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let m: RegExpExecArray | null;
+  while ((m = streamRe.exec(raw)) !== null) {
+    let data: Buffer;
+    try {
+      data = inflateSync(Buffer.from(m[1], 'latin1'));
+    } catch {
+      continue;
+    }
+    const s = data.toString('latin1');
+    const hexRe = /<([0-9A-Fa-f]+)>\s*Tj/g;
+    let h: RegExpExecArray | null;
+    while ((h = hexRe.exec(s)) !== null) {
+      parts.push(Buffer.from(h[1], 'hex').toString('latin1'));
+    }
+  }
+  return parts.join(' ');
+}
 
 describe('Server-Side PDF Generation (pdf-lib)', () => {
   it('generates valid Quote, Contract, STC Pack, Handover, and Tax Invoice PDFs', async () => {
@@ -241,5 +281,57 @@ describe('Server-Side PDF Generation (pdf-lib)', () => {
       expect(buf.byteLength).toBeGreaterThan(800);
       expect(Buffer.from(buf.slice(0, 5)).toString('ascii')).toBe('%PDF-');
     }
+  });
+
+  it('prints real job data in each PDF (company, ABN, job number, specs, serials)', async () => {
+    const quotePdf = await generateQuotePdf(TEST_COMPANY, TEST_BUNDLE, TEST_QUOTE);
+    const contractPdf = await generateContractPdf(TEST_COMPANY, TEST_BUNDLE, TEST_QUOTE, TEST_CONTRACT);
+    const stcPdf = await generateStcPackPdf(
+      TEST_COMPANY,
+      TEST_BUNDLE,
+      TEST_STC,
+      evaluateStcEvidencePack(TEST_BUNDLE)
+    );
+    const handoverPdf = await generateHandoverPdf(TEST_COMPANY, TEST_BUNDLE, TEST_HANDOVER);
+    const invoicePdf = await generateInvoicePdf(TEST_COMPANY, TEST_BUNDLE, TEST_INVOICE);
+
+    const quote = extractPdfText(quotePdf);
+    const contract = extractPdfText(contractPdf);
+    const stc = extractPdfText(stcPdf);
+    const handover = extractPdfText(handoverPdf);
+    const invoice = extractPdfText(invoicePdf);
+
+    // Every PDF carries the issuing company, ABN and job number.
+    for (const text of [quote, contract, stc, handover, invoice]) {
+      expect(text).toContain('Southern Cross Solar Pty Ltd');
+      expect(text).toContain('51824753556');
+      expect(text).toContain('SO-1001');
+    }
+
+    // Quote: customer, system spec, STC formula.
+    expect(quote).toContain('Alex Homeowner');
+    expect(quote).toContain('15 x Jinko Tiger Neo 440W');
+    expect(quote).toContain('6.6 kW x 1.382 x 5 = 45 STCs');
+    expect(quote).toContain('Fronius Primo GEN24 5.0');
+
+    // Contract: signer and terms version.
+    expect(contract).toContain('Alex Homeowner');
+    expect(contract).toContain('v1.0-AU-NETCC');
+
+    // STC pack: claim count, REC ref, recorded serial.
+    expect(stc).toContain('45 STCs');
+    expect(stc).toContain('REC-2026-0001');
+    expect(stc).toContain('SN-PANEL-001');
+
+    // Handover: warranty, monitoring details, manual, serial.
+    expect(handover).toContain('10 Years');
+    expect(handover).toContain('Solar.web customer login configured');
+    expect(handover).toContain('Fronius Primo GEN24 Manual');
+    expect(handover).toContain('SN-PANEL-001');
+
+    // Tax invoice: number, GST line, total.
+    expect(invoice).toContain('INV-1001');
+    expect(invoice).toContain('GST (10%)');
+    expect(invoice).toContain('$5,822.50');
   });
 });

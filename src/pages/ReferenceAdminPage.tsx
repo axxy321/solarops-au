@@ -278,6 +278,14 @@ export const ReferenceAdminPage: React.FC = () => {
                     </td>
                   </tr>
                 ))}
+                {data.zoneRatings.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-6 px-4 text-sm text-slate-500">
+                      No zone ratings yet — run the reference seed (Setup → Seed Reference Data) or add a
+                      rule above.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -333,6 +341,14 @@ export const ReferenceAdminPage: React.FC = () => {
                     </td>
                   </tr>
                 ))}
+                {data.deeming.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="py-6 px-4 text-sm text-slate-500">
+                      No deeming years yet — run the reference seed (Setup → Seed Reference Data) or add
+                      one above.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -382,6 +398,12 @@ export const ReferenceAdminPage: React.FC = () => {
                 <p className="text-xs text-slate-600 mt-1">{b.notes}</p>
               </div>
             ))}
+            {data.batteryFactors.length === 0 && (
+              <p className="p-6 text-sm text-slate-500">
+                No battery factors yet — run the reference seed (Setup → Seed Reference Data) or add one
+                above.
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -403,6 +425,13 @@ export const ReferenceAdminPage: React.FC = () => {
               {data.dnsps.map((dnsp) => (
                 <DnspEditableRow key={dnsp.id} dnsp={dnsp} busy={busy} onSave={handleUpdateDnsp} />
               ))}
+              {data.dnsps.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-6 px-4 text-sm text-slate-500">
+                    No DNSPs yet — run the reference seed (Setup → Seed Reference Data).
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -436,6 +465,11 @@ export const ReferenceAdminPage: React.FC = () => {
               </button>
             </div>
           ))}
+          {data.stateSchemes.length === 0 && (
+            <p className="p-6 text-sm text-slate-500">
+              No state schemes yet — run the reference seed (Setup → Seed Reference Data).
+            </p>
+          )}
         </div>
       )}
     </div>
