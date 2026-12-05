@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Download, FileCheck2, FileSpreadsheet, Receipt, ShieldCheck, Zap } from 'lucide-react';
-import { apiFetch, downloadProtectedPdf, exportToCsv, formatAud } from '../lib/api.ts';
+import { apiFetch, downloadProtectedPdf, exportToCsv, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import { EmptyState, ErrorState, PageHeader, StatusText, TableSkeleton } from '../components/UI.tsx';
 
 interface JobRef {
@@ -15,16 +15,18 @@ interface JobRef {
 
 export const QuotesPage: React.FC = () => {
   const navigate = useNavigate();
-  const [rows, setRows] = useState<Array<Record<string, unknown> & { id: string; job?: JobRef }>>([]);
-  const [loading, setLoading] = useState(true);
+  type QuoteRow = Record<string, unknown> & { id: string; job?: JobRef };
+  // Seed from the list cache so revisits render instantly (round 4, bug 1).
+  const [rows, setRows] = useState<QuoteRow[]>(() => getListCache<QuoteRow[]>('quotes:list') ?? []);
+  const [loading, setLoading] = useState(() => getListCache<QuoteRow[]>('quotes:list') === null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ quotes: Array<Record<string, unknown> & { id: string; job?: JobRef }> }>('/quotes');
+      const res = await apiFetch<{ quotes: QuoteRow[] }>('/quotes');
       setRows(res.quotes);
+      setListCache('quotes:list', res.quotes);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load quotes.');
     } finally {
@@ -136,16 +138,18 @@ export const QuotesPage: React.FC = () => {
 
 export const DnspListPage: React.FC = () => {
   const navigate = useNavigate();
-  const [rows, setRows] = useState<Array<Record<string, unknown> & { id: string; job?: JobRef }>>([]);
-  const [loading, setLoading] = useState(true);
+  type DnspRow = Record<string, unknown> & { id: string; job?: JobRef };
+  // Seed from the list cache so revisits render instantly (round 4, bug 1).
+  const [rows, setRows] = useState<DnspRow[]>(() => getListCache<DnspRow[]>('dnsps:list') ?? []);
+  const [loading, setLoading] = useState(() => getListCache<DnspRow[]>('dnsps:list') === null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ applications: Array<Record<string, unknown> & { id: string; job?: JobRef }> }>('/dnsps');
+      const res = await apiFetch<{ applications: DnspRow[] }>('/dnsps');
       setRows(res.applications);
+      setListCache('dnsps:list', res.applications);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load DNSP applications.');
     } finally {
@@ -216,16 +220,18 @@ export const DnspListPage: React.FC = () => {
 
 export const StcListPage: React.FC = () => {
   const navigate = useNavigate();
-  const [rows, setRows] = useState<Array<Record<string, unknown> & { id: string; job?: JobRef }>>([]);
-  const [loading, setLoading] = useState(true);
+  type StcRow = Record<string, unknown> & { id: string; job?: JobRef };
+  // Seed from the list cache so revisits render instantly (round 4, bug 1).
+  const [rows, setRows] = useState<StcRow[]>(() => getListCache<StcRow[]>('stc:list') ?? []);
+  const [loading, setLoading] = useState(() => getListCache<StcRow[]>('stc:list') === null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ claims: Array<Record<string, unknown> & { id: string; job?: JobRef }> }>('/stc');
+      const res = await apiFetch<{ claims: StcRow[] }>('/stc');
       setRows(res.claims);
+      setListCache('stc:list', res.claims);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load STC claims.');
     } finally {
@@ -308,16 +314,18 @@ export const StcListPage: React.FC = () => {
 
 export const HandoversListPage: React.FC = () => {
   const navigate = useNavigate();
-  const [rows, setRows] = useState<Array<Record<string, unknown> & { id: string; job?: JobRef }>>([]);
-  const [loading, setLoading] = useState(true);
+  type HandoverRow = Record<string, unknown> & { id: string; job?: JobRef };
+  // Seed from the list cache so revisits render instantly (round 4, bug 1).
+  const [rows, setRows] = useState<HandoverRow[]>(() => getListCache<HandoverRow[]>('handovers:list') ?? []);
+  const [loading, setLoading] = useState(() => getListCache<HandoverRow[]>('handovers:list') === null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{ handovers: Array<Record<string, unknown> & { id: string; job?: JobRef }> }>('/handovers');
+      const res = await apiFetch<{ handovers: HandoverRow[] }>('/handovers');
       setRows(res.handovers);
+      setListCache('handovers:list', res.handovers);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load handover packs.');
     } finally {
@@ -400,21 +408,29 @@ export const HandoversListPage: React.FC = () => {
 
 export const InvoicesListPage: React.FC = () => {
   const navigate = useNavigate();
-  const [rows, setRows] = useState<Array<Record<string, unknown> & { id: string; job?: JobRef }>>([]);
-  const [xeroConnected, setXeroConnected] = useState(false);
-  const [loading, setLoading] = useState(true);
+  type InvoiceRow = Record<string, unknown> & { id: string; job?: JobRef };
+  interface InvoicesPayload {
+    invoices: InvoiceRow[];
+    xeroConnected: boolean;
+  }
+  // Seed from the list cache so revisits render instantly (round 4,
+  // bug 1) — the whole payload is cached so xeroConnected seeds too.
+  const [rows, setRows] = useState<InvoiceRow[]>(
+    () => getListCache<InvoicesPayload>('invoices:list')?.invoices ?? []
+  );
+  const [xeroConnected, setXeroConnected] = useState(
+    () => getListCache<InvoicesPayload>('invoices:list')?.xeroConnected ?? false
+  );
+  const [loading, setLoading] = useState(() => getListCache<InvoicesPayload>('invoices:list') === null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch<{
-        invoices: Array<Record<string, unknown> & { id: string; job?: JobRef }>;
-        xeroConnected: boolean;
-      }>('/invoices');
+      const res = await apiFetch<InvoicesPayload>('/invoices');
       setRows(res.invoices);
       setXeroConnected(res.xeroConnected);
+      setListCache('invoices:list', res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load invoices.');
     } finally {

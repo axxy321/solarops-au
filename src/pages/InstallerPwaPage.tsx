@@ -8,7 +8,7 @@ import {
   RefreshCw,
   WifiOff,
 } from 'lucide-react';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, getListCache, setListCache } from '../lib/api.ts';
 import {
   enqueueOfflineInstallUpdate,
   enqueueOfflinePhoto,
@@ -59,10 +59,21 @@ export const InstallerPwaPage: React.FC = () => {
     nextParams.set('tab', next);
     setSearchParams(nextParams, { replace: true });
   };
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [selectedJobId, setSelectedJobId] = useState<string>(searchParams.get('jobId') || '');
+  // Seed the job list from the shared 'jobs:list' cache (same key JobsPage
+  // uses) so the field app renders instantly on revisit (round 4, bug 1).
+  const [jobs, setJobs] = useState<Job[]>(() => getListCache<Job[]>('jobs:list') ?? []);
+  const [selectedJobId, setSelectedJobId] = useState<string>(
+    () =>
+      searchParams.get('jobId') ||
+      (() => {
+        const seeded = getListCache<Job[]>('jobs:list') ?? [];
+        const preferred =
+          seeded.find((j) => ['SCHEDULED', 'INSTALLING', 'EVIDENCE_REVIEW'].includes(j.status)) || seeded[0];
+        return preferred?.id || '';
+      })()
+  );
   const [bundle, setBundle] = useState<JobBundle | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => getListCache<Job[]>('jobs:list') === null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -96,11 +107,11 @@ export const InstallerPwaPage: React.FC = () => {
   }, [selectedJobId]);
 
   const loadJobs = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<{ jobs: Job[] }>('/jobs');
       setJobs(res.jobs);
+      setListCache('jobs:list', res.jobs);
       if (!selectedJobId && res.jobs.length > 0) {
         const preferred =
           res.jobs.find((j) => ['SCHEDULED', 'INSTALLING', 'EVIDENCE_REVIEW'].includes(j.status)) || res.jobs[0];

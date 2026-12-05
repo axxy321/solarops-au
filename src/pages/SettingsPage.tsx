@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink, Plus, Trash2 } from 'lucide-react';
-import { apiFetch, formatAud } from '../lib/api.ts';
+import { apiFetch, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { getAccreditationExpiryStatus } from '../shared/compliance.ts';
 import type {
@@ -43,28 +43,59 @@ interface SettingsPayload {
 
 type SettingsTab = 'profile' | 'team' | 'accreditations' | 'equipment' | 'pricebook' | 'integrations' | 'billing';
 
+// The profile form mirrors the company record; factored out so the form
+// can be seeded from the cached settings payload on revisit (round 4,
+// bug 1) instead of rendering empty until the fetch returns. Exported for
+// the round-4 regression tests.
+export function profileFormFromPayload(res: SettingsPayload) {
+  return {
+    name: res.company.name,
+    abn: res.company.abn,
+    phone: res.company.phone,
+    email: res.company.email,
+    address: res.company.address,
+    suburb: res.company.suburb,
+    state: res.company.state,
+    postcode: res.company.postcode,
+    netcc_number: res.company.netcc_number || '',
+    netcc_status: res.company.netcc_status || 'NOT_REGISTERED',
+    stc_price_aud:
+      res.company.stc_price_aud !== null && res.company.stc_price_aud !== undefined
+        ? String(res.company.stc_price_aud)
+        : '',
+  };
+}
+
 export const SettingsPage: React.FC = () => {
   const { refreshProfile } = useAuth();
   const [tab, setTab] = useState<SettingsTab>('profile');
-  const [data, setData] = useState<SettingsPayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Seed from the list cache so revisits render the last-known settings
+  // instantly instead of a skeleton (round 4, bug 1) — same pattern as
+  // Dashboard/Customers. The background load revalidates.
+  const [data, setData] = useState<SettingsPayload | null>(() => getListCache<SettingsPayload>('settings:company'));
+  const [loading, setLoading] = useState(() => getListCache<SettingsPayload>('settings:company') === null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   // Forms
-  const [profileForm, setProfileForm] = useState({
-    name: '',
-    abn: '',
-    phone: '',
-    email: '',
-    address: '',
-    suburb: '',
-    state: 'NSW',
-    postcode: '',
-    netcc_number: '',
-    netcc_status: 'NOT_REGISTERED',
-    stc_price_aud: '',
+  const [profileForm, setProfileForm] = useState(() => {
+    const cached = getListCache<SettingsPayload>('settings:company');
+    return cached
+      ? profileFormFromPayload(cached)
+      : {
+          name: '',
+          abn: '',
+          phone: '',
+          email: '',
+          address: '',
+          suburb: '',
+          state: 'NSW',
+          postcode: '',
+          netcc_number: '',
+          netcc_status: 'NOT_REGISTERED',
+          stc_price_aud: '',
+        };
   });
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'INSTALLER' });
   const [accForm, setAccForm] = useState({
@@ -93,27 +124,12 @@ export const SettingsPage: React.FC = () => {
   });
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<SettingsPayload>('/settings/company');
       setData(res);
-      setProfileForm({
-        name: res.company.name,
-        abn: res.company.abn,
-        phone: res.company.phone,
-        email: res.company.email,
-        address: res.company.address,
-        suburb: res.company.suburb,
-        state: res.company.state,
-        postcode: res.company.postcode,
-        netcc_number: res.company.netcc_number || '',
-        netcc_status: res.company.netcc_status || 'NOT_REGISTERED',
-        stc_price_aud:
-          res.company.stc_price_aud !== null && res.company.stc_price_aud !== undefined
-            ? String(res.company.stc_price_aud)
-            : '',
-      });
+      setListCache('settings:company', res);
+      setProfileForm(profileFormFromPayload(res));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load settings.');
     } finally {

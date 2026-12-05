@@ -122,6 +122,50 @@ export function invalidateListCache(keyPrefix: string): void {
   }
 }
 
+// --- Route prefetch (round 4, bug 1) ---------------------------------------
+// A sidebar link prefetches its page's list data on hover/focus, so a cold
+// first visit is already warm by the time the user taps it. Only fires
+// when the page has no cached data yet; failures are silent — the page's
+// own load still runs on navigation and shows the error state if needed.
+// The `select` for each route extracts exactly what the page caches under
+// its key (same shapes as the pages' own load() calls).
+export interface PrefetchEntry {
+  key: string;
+  path: string;
+  select: (res: Record<string, unknown>) => unknown;
+}
+
+export const ROUTE_PREFETCH_MAP: Record<string, PrefetchEntry> = {
+  '/dashboard': { key: 'dashboard', path: '/dashboard', select: (res) => res },
+  '/jobs': { key: 'jobs:list', path: '/jobs', select: (res) => res.jobs },
+  '/customers': { key: 'customers:list', path: '/customers', select: (res) => res.customers },
+  '/quotes': { key: 'quotes:list', path: '/quotes', select: (res) => res.quotes },
+  '/dnsps': { key: 'dnsps:list', path: '/dnsps', select: (res) => res.applications },
+  '/stc': { key: 'stc:list', path: '/stc', select: (res) => res.claims },
+  '/handovers': { key: 'handovers:list', path: '/handovers', select: (res) => res.handovers },
+  '/invoices': { key: 'invoices:list', path: '/invoices', select: (res) => res },
+  '/admin/reference': { key: 'reference:list', path: '/reference', select: (res) => res },
+  '/settings': { key: 'settings:company', path: '/settings/company', select: (res) => res },
+};
+
+const prefetchInFlight = new Set<string>();
+
+export function prefetchListForRoute(to: string): void {
+  const entry = ROUTE_PREFETCH_MAP[to];
+  if (!entry) return;
+  if (getListCache(entry.key) !== null) return;
+  if (prefetchInFlight.has(entry.key)) return;
+  prefetchInFlight.add(entry.key);
+  apiFetch(entry.path)
+    .then((res) => setListCache(entry.key, entry.select(res as Record<string, unknown>)))
+    .catch(() => {
+      // Silent: the page's own load retries on navigation.
+    })
+    .finally(() => {
+      prefetchInFlight.delete(entry.key);
+    });
+}
+
 export function getBrowserSupabase(config: PublicAppConfig): SupabaseClient | null {
   if (!config.supabaseConfigured || !config.supabaseUrl || !config.supabasePublishableKey) {
     return null;

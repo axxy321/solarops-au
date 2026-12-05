@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../lib/authContext.tsx';
+import { prefetchListForRoute } from '../lib/api.ts';
 import { InstallerBottomNav } from './InstallerBottomNav.tsx';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAInstall.tsx';
 
@@ -155,6 +156,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                     <NavLink
                       key={item.to}
                       to={item.to}
+                      onMouseEnter={() => prefetchListForRoute(item.to)}
+                      onFocus={() => prefetchListForRoute(item.to)}
                       className={({ isActive }) =>
                         `relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 whitespace-nowrap ${
                           isActive
@@ -240,6 +243,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                             key={item.to}
                             to={item.to}
                             onClick={() => setMobileMenuOpen(false)}
+                            onMouseEnter={() => prefetchListForRoute(item.to)}
+                            onFocus={() => prefetchListForRoute(item.to)}
                             className={({ isActive }) =>
                               `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                                 isActive ? 'bg-white/15 text-white' : 'text-slate-300 hover:bg-white/8 hover:text-white'

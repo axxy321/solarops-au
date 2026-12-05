@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Database, Save } from 'lucide-react';
-import { apiFetch } from '../lib/api.ts';
+import { apiFetch, getListCache, setListCache } from '../lib/api.ts';
 import { formatYears } from '../shared/format.ts';
 import type {
   ReferenceBatteryFactor,
@@ -20,9 +20,11 @@ interface ReferencePayload {
 }
 
 export const ReferenceAdminPage: React.FC = () => {
-  const [data, setData] = useState<ReferencePayload | null>(null);
+  // Seed from the list cache (shared with JobsPage's 'reference:list')
+  // so revisits render instantly instead of a skeleton (round 4, bug 1).
+  const [data, setData] = useState<ReferencePayload | null>(() => getListCache<ReferencePayload>('reference:list'));
   const [tab, setTab] = useState<'zones' | 'deeming' | 'battery' | 'dnsps' | 'schemes'>('zones');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => getListCache<ReferencePayload>('reference:list') === null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,10 +48,11 @@ export const ReferenceAdminPage: React.FC = () => {
   });
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
-      setData(await apiFetch<ReferencePayload>('/reference'));
+      const res = await apiFetch<ReferencePayload>('/reference');
+      setData(res);
+      setListCache('reference:list', res);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load reference compliance tables.');
     } finally {
