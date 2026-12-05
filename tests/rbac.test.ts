@@ -42,19 +42,43 @@ const { fakeDb, fakeAdmin, lastJobsFilter } = vi.hoisted(() => {
   const lastJobsFilter: { companyId: string | null } = { companyId: null };
 
   class FakeQuery {
-    private filters: Array<{ col: string; val: unknown; op: 'eq' | 'is' | 'in' }> = [];
+    private filters: Array<{ col: string; val: unknown; op: 'eq' | 'is' | 'in' | 'gte' | 'lte' | 'gt' | 'lt' }> = [];
     private orderBy: { col: string; asc: boolean } | null = null;
     private singleMode = false;
+    private selectCols = '';
     constructor(
       private table: string,
       private db: Record<string, Row[]>
     ) {}
-    select() {
+    select(cols?: string) {
+      // Records the column list so embedded joins (e.g. the
+      // `company:companies(*)` embed requireCompany uses since round 4)
+      // can be resolved when the query executes.
+      this.selectCols = cols ?? '';
       return this;
     }
     eq(col: string, val: unknown) {
       this.filters.push({ col, val, op: 'eq' });
       if (this.table === 'jobs' && col === 'company_id') lastJobsFilter.companyId = String(val);
+      return this;
+    }
+    // Range filters — used by the settings/company billing count
+    // (jobs created since the 1st of the month); the fake applies them
+    // with plain < / > comparisons, which is correct for ISO dates.
+    gte(col: string, val: unknown) {
+      this.filters.push({ col, val, op: 'gte' });
+      return this;
+    }
+    lte(col: string, val: unknown) {
+      this.filters.push({ col, val, op: 'lte' });
+      return this;
+    }
+    gt(col: string, val: unknown) {
+      this.filters.push({ col, val, op: 'gt' });
+      return this;
+    }
+    lt(col: string, val: unknown) {
+      this.filters.push({ col, val, op: 'lt' });
       return this;
     }
     is(col: string, val: unknown) {
@@ -82,6 +106,10 @@ const { fakeDb, fakeAdmin, lastJobsFilter } = vi.hoisted(() => {
         for (const f of this.filters) {
           if (f.op === 'eq') rows = rows.filter((r) => r[f.col] === f.val);
           else if (f.op === 'is') rows = rows.filter((r) => r[f.col] === f.val);
+          else if (f.op === 'gte') rows = rows.filter((r) => (r[f.col] as string | number) >= (f.val as string | number));
+          else if (f.op === 'lte') rows = rows.filter((r) => (r[f.col] as string | number) <= (f.val as string | number));
+          else if (f.op === 'gt') rows = rows.filter((r) => (r[f.col] as string | number) > (f.val as string | number));
+          else if (f.op === 'lt') rows = rows.filter((r) => (r[f.col] as string | number) < (f.val as string | number));
           else rows = rows.filter((r) => (f.val as unknown[]).includes(r[f.col]));
         }
         if (this.orderBy) {
@@ -90,6 +118,15 @@ const { fakeDb, fakeAdmin, lastJobsFilter } = vi.hoisted(() => {
             if (a[col] === b[col]) return 0;
             return (a[col]! < b[col]! ? -1 : 1) * (asc ? 1 : -1);
           });
+        }
+        // Resolve PostgREST many-to-one embeds the production code asks
+        // for (round 4: requireCompany embeds the company in the user row
+        // instead of a second sequential lookup).
+        if (this.table === 'users' && this.selectCols.includes('company:companies(*)')) {
+          rows = rows.map((r) => ({
+            ...r,
+            company: (this.db.companies ?? []).find((c) => c.id === r.company_id) ?? null,
+          }));
         }
         if (this.singleMode) resolve({ data: rows[0] ?? null, error: null });
         else resolve({ data: rows, error: null });
@@ -194,5 +231,18 @@ describe('RBAC / cross-company isolation (real middleware + real router)', () =>
       headers: auth('valid-token-installer-a'),
     });
     expect(res.status).toBe(403);
+  });
+
+  it('resolves the company from the single membership query (round 4 embed)', async () => {
+    // /settings/company echoes req.company, which requireCompany now
+    // resolves from the embedded join instead of a second lookup. If the
+    // embed did not resolve, the middleware answers 403 NO_COMPANY.
+    const res = await fetch(`${baseUrl}/api/settings/company`, {
+      headers: auth('valid-token-admin-a'),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { company?: { id?: string; name?: string } };
+    expect(body.company?.id).toBe('company-a');
+    expect(body.company?.name).toBe('Company A');
   });
 });

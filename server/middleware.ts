@@ -53,9 +53,14 @@ export async function requireCompany(req: AuthedRequest, res: Response, next: Ne
     const admin = getAdminClient();
     const requestedCompanyId = (req.headers['x-company-id'] as string | undefined)?.trim();
 
+    // One query, not two: the company is embedded in the membership row
+    // (PostgREST many-to-one join) instead of a second sequential lookup.
+    // Every authenticated request used to pay for two sequential Supabase
+    // round-trips here before the handler's own queries even started
+    // (round 4, bug 1) — this halves that middleware cost.
     let query = admin
       .from('users')
-      .select('*')
+      .select('*, company:companies(*)')
       .eq('auth_id', req.authUser.authId)
       .eq('is_active', true);
 
@@ -69,7 +74,7 @@ export async function requireCompany(req: AuthedRequest, res: Response, next: Ne
       return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
     }
 
-    const member = (memberships as CompanyUser[] | null)?.[0];
+    const member = (memberships as Array<CompanyUser & { company?: Company | null }> | null)?.[0];
     if (!member) {
       return res.status(403).json({
         code: 'NO_COMPANY',
@@ -77,13 +82,8 @@ export async function requireCompany(req: AuthedRequest, res: Response, next: Ne
       });
     }
 
-    const { data: company, error: compErr } = await admin
-      .from('companies')
-      .select('*')
-      .eq('id', member.company_id)
-      .single();
-
-    if (compErr || !company) {
+    const company = member.company ?? null;
+    if (!company) {
       return res.status(403).json({ code: 'NO_COMPANY', error: 'Company record not found.' });
     }
 
