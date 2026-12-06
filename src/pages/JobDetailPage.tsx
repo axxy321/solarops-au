@@ -32,6 +32,7 @@ import { JobDesignQuoteTab, getDraftSystemKw } from '../components/job/JobDesign
 import { JobContractDnspTab } from '../components/job/JobContractDnspTab.tsx';
 import { JobInstallStcTab } from '../components/job/JobInstallStcTab.tsx';
 import { JobSchemesHandoverInvoiceTab } from '../components/job/JobSchemesHandoverInvoiceTab.tsx';
+import { JobAiPanel } from '../components/job/JobAiPanel.tsx';
 
 type TabKey = 'survey' | 'design_quote' | 'contract_dnsp' | 'install_stc' | 'handover_invoice';
 
@@ -364,6 +365,8 @@ export const JobDetailPage: React.FC = () => {
               </span>
             </div>
           </div>
+
+          <JobAiPanel jobId={bundle.job.id} />
 
           <div className="rounded-lg border border-slate-200 bg-white p-5">
             <h2 className="text-sm font-bold text-[#0B1F3A] flex items-center gap-1.5 border-b border-slate-100 pb-2 mb-3">

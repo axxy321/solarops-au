@@ -128,6 +128,16 @@ import { seedOfficialReferenceDataIfEmpty } from './referenceSeed.ts';
 import { sanitizeHandoverRecord, serializeMonitoringPortalDetails } from '../src/shared/monitoring.ts';
 import { parseJpegExif } from '../src/shared/exif.ts';
 import { resolvePhotoUploadEvidence } from '../src/shared/evidence.ts';
+import {
+  AI_DISCLAIMER,
+  AiNotConfiguredError,
+  AiUpstreamError,
+  followUpPrompt,
+  mercuryChat,
+  nextActionsPrompt,
+  runPhotoQc,
+  type FollowUpKind,
+} from './ai.ts';
 import { buildEvidencePack, type PackPhotoFile } from './evidencePack.ts';
 import { clearOtp, getOtpHmacSecret, issueOtp, verifyOtp } from './authOtp.ts';
 import {
@@ -2916,6 +2926,184 @@ export function createApiRouter(): Router {
           warnings: evidence.warnings,
         },
       });
+    }
+  );
+
+  // =========================================================================
+  // AI ASSIST (Inception Labs) — QC assist, drafts, next actions.
+  // POST routes, so the billing blocker in requireCompany applies.
+  // AI never auto-approves STC and drafts are never auto-sent.
+  // =========================================================================
+  function aiError(res: Response, err: unknown) {
+    if (err instanceof AiNotConfiguredError) {
+      return res.status(503).json({ code: err.code, error: err.message, aiConfigured: false });
+    }
+    if (err instanceof AiUpstreamError) {
+      return res.status(502).json({ code: err.code, error: err.message });
+    }
+    return res.status(500).json({ error: 'AI request failed.' });
+  }
+
+  router.post(
+    '/jobs/:id/photos/:photoId/ai-qc',
+    requireAuth,
+    requireCompany,
+    requirePerm('install:upload_evidence'),
+    rateLimit(10, 60_000),
+    async (req: AuthedRequest, res) => {
+      if (!(await requireAccessibleJob(req, res, req.params.id))) return;
+      const admin = getAdminClient();
+      const { data: photo } = await admin
+        .from('evidence_photos')
+        .select('*')
+        .eq('company_id', req.companyId!)
+        .eq('job_id', req.params.id)
+        .eq('id', req.params.photoId)
+        .maybeSingle();
+      if (!photo) return res.status(404).json({ error: 'Photo not found.' });
+      const ext = String(photo.storage_path || '').split('.').pop()?.toLowerCase() || '';
+      const mime =
+        ext === 'jpg' || ext === 'jpeg'
+          ? 'image/jpeg'
+          : ext === 'png'
+            ? 'image/png'
+            : ext === 'webp'
+              ? 'image/webp'
+              : ext === 'gif'
+                ? 'image/gif'
+                : null;
+      if (!mime) {
+        return res.status(422).json({
+          code: 'AI_QC_UNSUPPORTED_FILE',
+          error: 'AI QC supports JPEG, PNG, WebP or GIF photos only.',
+        });
+      }
+      const { data: blob, error: downloadErr } = await admin.storage
+        .from(PRIVATE_BUCKET)
+        .download(String(photo.storage_path));
+      if (downloadErr || !blob) {
+        return res.status(500).json({ error: 'Could not read the stored photo.' });
+      }
+      const bytes = Buffer.from(await blob.arrayBuffer());
+      if (bytes.length > 10 * 1024 * 1024) {
+        return res.status(413).json({
+          code: 'AI_QC_IMAGE_TOO_LARGE',
+          error: 'Photo is larger than the 10 MiB AI QC limit.',
+        });
+      }
+      try {
+        const qc = await runPhotoQc(String(photo.category), mime, bytes);
+        return res.json({ photoId: photo.id, category: photo.category, qc });
+      } catch (err) {
+        return aiError(res, err);
+      }
+    }
+  );
+
+  router.post(
+    '/jobs/:id/ai/follow-up-draft',
+    requireAuth,
+    requireCompany,
+    requirePerm('read:all'),
+    rateLimit(10, 60_000),
+    async (req: AuthedRequest, res) => {
+      const kind = String(req.body?.kind || '') as FollowUpKind;
+      if (!['quote', 'lead', 'payment'].includes(kind)) {
+        return res.status(400).json({ error: 'kind must be quote, lead or payment.' });
+      }
+      const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+      if (!bundle) return;
+      const quote = bundle.quotes[0] || null;
+      const openInvoice =
+        bundle.invoices.find((i) => (i.balance_due ?? i.total) > 0 && i.status !== 'PAID') || null;
+      // Minimal context: first name only, no email/phone/street address.
+      const context = {
+        customerFirstName: bundle.customer?.first_name || null,
+        suburb: bundle.job.suburb || null,
+        state: bundle.job.state || null,
+        jobStatus: bundle.job.status,
+        systemKw: bundle.design?.system_kw ?? quote?.system_kw ?? null,
+        batteryKwh: bundle.design?.battery_kwh ?? null,
+        quote:
+          kind === 'quote' && quote
+            ? { totalPayableAud: quote.total_payable, status: quote.status, validUntil: quote.valid_until }
+            : null,
+        invoice:
+          kind === 'payment' && openInvoice
+            ? {
+                invoiceNumber: openInvoice.invoice_number,
+                balanceDueAud: openInvoice.balance_due ?? openInvoice.total,
+                dueDate: openInvoice.due_date,
+                status: openInvoice.status,
+              }
+            : null,
+      };
+      try {
+        const draft = await mercuryChat(
+          'You write short, honest customer follow-up drafts for Australian solar installers. Never invent facts.',
+          followUpPrompt(kind, context)
+        );
+        return res.json({
+          kind,
+          draft,
+          autoSent: false,
+          note: 'Draft only — review and edit before sending manually.',
+        });
+      } catch (err) {
+        return aiError(res, err);
+      }
+    }
+  );
+
+  router.post(
+    '/jobs/:id/ai/next-actions',
+    requireAuth,
+    requireCompany,
+    requirePerm('read:all'),
+    rateLimit(10, 60_000),
+    async (req: AuthedRequest, res) => {
+      const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+      if (!bundle) return;
+      // No customer name/contact/address — operational facts only.
+      const context = {
+        jobNumber: bundle.job.job_number,
+        status: bundle.job.status,
+        state: bundle.job.state,
+        scheduledDate: bundle.job.scheduled_date,
+        surveyDone: Boolean(bundle.survey),
+        designSaved: Boolean(bundle.design),
+        systemKw: bundle.design?.system_kw ?? null,
+        batteryKwh: bundle.design?.battery_kwh ?? null,
+        quotes: bundle.quotes.map((q) => ({ version: q.version, status: q.status, totalPayableAud: q.total_payable })),
+        contractSigned: Boolean(bundle.contract?.signed_at),
+        depositPaidOrWaived: Boolean(bundle.contract?.deposit_paid || bundle.contract?.deposit_waived),
+        dnsp: bundle.dnsp ? { status: bundle.dnsp.status, name: bundle.dnsp.dnsps_name } : null,
+        photoCategories: bundle.photos.map((p) => p.category),
+        photosMissingGeotag: bundle.photos.filter((p) => !p.has_gps).length,
+        photosMissingTimestamp: bundle.photos.filter((p) => !p.has_timestamp).length,
+        serialsCaptured: bundle.equipment.length,
+        stcClaim: bundle.stcClaim
+          ? { status: bundle.stcClaim.claim_status, stcCount: bundle.stcClaim.stc_count }
+          : null,
+        invoices: bundle.invoices.map((i) => ({
+          invoiceNumber: i.invoice_number,
+          status: i.status,
+          balanceDueAud: i.balance_due ?? i.total,
+          dueDate: i.due_date,
+        })),
+        handoverGenerated: Boolean(bundle.handover?.generated_at),
+        openServices: bundle.services.filter((sv) => sv.status !== 'DONE' && sv.status !== 'CANCELLED').length,
+        openComplaints: bundle.complaints.length,
+      };
+      try {
+        const summary = await mercuryChat(
+          'You summarise next actions for Australian solar job operations. Only use the facts provided.',
+          nextActionsPrompt(context)
+        );
+        return res.json({ summary, disclaimer: AI_DISCLAIMER });
+      } catch (err) {
+        return aiError(res, err);
+      }
     }
   );
 

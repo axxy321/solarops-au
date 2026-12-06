@@ -86,6 +86,7 @@ export const WHAT_WE_PROVIDE = [
   ['Service and warranty', 'Service jobs, warranty records, complaints and response deadlines.'],
   ['Team roles', 'Owner, Admin, Sales, Finance and Installer access; installers see assigned jobs.'],
   ['Import, export and reports', 'CSV import with preview, structured data export and operations reports.'],
+  ['AI assist', 'AI evidence-photo QC assist, follow-up drafts and job next-actions. AI never auto-approves STC claims or auto-sends messages — a person reviews and signs off.'],
 ] as const;
 
 const COMPLIANCE_SPECS = [

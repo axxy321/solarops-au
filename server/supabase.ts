@@ -3,6 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { PublicAppConfig } from '../src/shared/types.ts';
 import { emailSenderStatus, operatorPublicConfig, xeroReadiness } from '../src/shared/readiness.ts';
 import { getIntegrationConfiguration } from './integrationLifecycle.ts';
+import { aiConfigured } from './ai.ts';
 
 export const PRIVATE_BUCKET = 'solarops-private';
 
@@ -65,6 +66,7 @@ export function getPublicAppConfig(): PublicAppConfig {
     paddleConfigured: Boolean(paddleApiKey && paddleClientToken),
     resendConfigured: Boolean((process.env.RESEND_API_KEY || '').trim()),
     xeroConfigured: getIntegrationConfiguration(process.env).xero.readyToConnect,
+    aiConfigured: aiConfigured(process.env),
     operator: operatorPublicConfig(process.env),
     email: emailSenderStatus(process.env),
     xeroReadiness: xeroReadiness(process.env, getIntegrationConfiguration(process.env).xero),

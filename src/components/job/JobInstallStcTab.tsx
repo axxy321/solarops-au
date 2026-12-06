@@ -2,7 +2,7 @@ import { formatDateAU, formatDateTimeAU } from '../../lib/formatDate.ts';
 import { AuDateInput } from '../AuDateInput.tsx';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Download, HardHat, ShieldCheck, Smartphone, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, HardHat, ShieldCheck, Smartphone, Sparkles, XCircle } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf as downloadProtectedFile, formatAud } from '../../lib/api.ts';
 import { getAccreditationExpiryStatus } from '../../shared/compliance.ts';
 import { evaluateEvidenceReadiness, photoEvidenceStatus } from '../../shared/evidence.ts';
@@ -42,6 +42,25 @@ export const JobInstallStcTab: React.FC<{
     assignment_form_or_owner_rights: Boolean(bundle.install?.stc_documents_json?.assignment_form_or_owner_rights),
   });
   const [busy, setBusy] = useState(false);
+  const [aiQc, setAiQc] = useState<Record<string, { verdict: string; reasons: string[]; disclaimer: string }>>({});
+  const [aiQcBusy, setAiQcBusy] = useState<string | null>(null);
+  const [aiQcError, setAiQcError] = useState<string | null>(null);
+
+  const handleAiQc = async (photoId: string) => {
+    setAiQcBusy(photoId);
+    setAiQcError(null);
+    try {
+      const res = await apiFetch<{ qc: { verdict: string; reasons: string[]; disclaimer: string } }>(
+        `/jobs/${bundle.job.id}/photos/${photoId}/ai-qc`,
+        { method: 'POST', body: JSON.stringify({}) }
+      );
+      setAiQc((prev) => ({ ...prev, [photoId]: res.qc }));
+    } catch (err) {
+      setAiQcError(err instanceof Error ? err.message : 'AI QC failed.');
+    } finally {
+      setAiQcBusy(null);
+    }
+  };
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -190,6 +209,9 @@ export const JobInstallStcTab: React.FC<{
             <h4 className="text-xs font-bold text-slate-700 mb-2">
               Uploaded Site Photos ({bundle.photos.length})
             </h4>
+            {aiQcError && (
+              <p className="mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{aiQcError}</p>
+            )}
             {bundle.photos.length === 0 ? (
               <p className="text-xs text-slate-500">No photos uploaded yet. Capture site photos in the Field App.</p>
             ) : (
@@ -225,6 +247,34 @@ export const JobInstallStcTab: React.FC<{
                           </>
                         );
                       })()}
+                      <button
+                        type="button"
+                        disabled={aiQcBusy === p.id}
+                        onClick={() => handleAiQc(p.id)}
+                        className="mt-2 inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                      >
+                        <Sparkles className="h-3 w-3 text-amber-600" />
+                        {aiQcBusy === p.id ? 'Checking…' : 'AI QC check'}
+                      </button>
+                      {aiQc[p.id] && (
+                        <div className="mt-2 rounded border border-slate-200 bg-white px-2 py-1.5">
+                          <p
+                            className={
+                              aiQc[p.id].verdict === 'pass'
+                                ? 'font-bold text-emerald-700'
+                                : aiQc[p.id].verdict === 'fail'
+                                  ? 'font-bold text-red-700'
+                                  : 'font-bold text-amber-700'
+                            }
+                          >
+                            AI QC: {aiQc[p.id].verdict.toUpperCase()}
+                          </p>
+                          {aiQc[p.id].reasons.map((r) => (
+                            <p key={r} className="text-slate-600">{r}</p>
+                          ))}
+                          <p className="mt-1 text-[10px] text-slate-500">{aiQc[p.id].disclaimer}</p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}

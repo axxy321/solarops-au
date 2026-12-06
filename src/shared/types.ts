@@ -682,6 +682,7 @@ export interface PublicAppConfig {
   paddleConfigured: boolean;
   resendConfigured: boolean;
   xeroConfigured: boolean;
+  aiConfigured: boolean;
   operator: OperatorPublicConfig;
   email: EmailSenderStatus;
   xeroReadiness: XeroReadiness;
