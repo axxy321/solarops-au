@@ -29,6 +29,8 @@ interface AuthContextValue {
   activeMembership: MembershipWithCompany | null;
   activeCompany: Company | null;
   schemaNotInitialized: boolean;
+  /** True only when /me confirms this auth user is allowlisted. */
+  platformAdmin: boolean;
   authError: string | null;
   /** Session is AAL1 but a verified TOTP factor exists: challenge first. */
   mfaRequired: boolean;
@@ -67,6 +69,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [pendingInvites, setPendingInvites] = useState<InviteWithCompany[]>([]);
   const [activeCompanyId, setActiveCompanyId] = useState<string | null>(optimistic?.activeCompanyId ?? null);
   const [schemaNotInitialized, setSchemaNotInitialized] = useState(false);
+  const [platformAdmin, setPlatformAdmin] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   // MFA gate: true only when Supabase says this AAL1 session can step up
@@ -86,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthContext(accessToken, preferredCompanyId ?? null);
     try {
       const data = await apiFetch<{
+        isPlatformAdmin?: boolean;
         memberships: MembershipWithCompany[];
         pendingInvites: InviteWithCompany[];
       }>('/me');
@@ -97,6 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAuthError(null);
       setProfileError(null);
       if (userId) setProfileResolvedUserId(userId);
+      setPlatformAdmin(data.isPlatformAdmin === true);
       setMemberships(data.memberships);
       setPendingInvites(data.pendingInvites);
 
@@ -119,6 +124,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // The token is dead (revoked/expired server-side): the optimistic
         // snapshot must not keep showing a workspace for it.
         clearAuthSnapshot();
+        setPlatformAdmin(false);
         setProfileResolvedUserId(null);
         setAuthContext(null, null);
         sessionUserIdRef.current = null;
@@ -223,6 +229,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (challengeOwed) {
             // No profile/workspace until the TOTP challenge passes.
             clearAuthSnapshot();
+            setPlatformAdmin(false);
             setProfileResolvedUserId(null);
             setMemberships([]);
             setPendingInvites([]);
@@ -235,6 +242,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // No live session: an optimistic snapshot must not linger.
           profileRequestRef.current += 1;
           clearAuthSnapshot();
+          setPlatformAdmin(false);
           setProfileResolvedUserId(null);
           setAuthContext(null, null);
           setProfileLoading(false);
@@ -254,6 +262,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               // profile resolves.
               profileRequestRef.current += 1;
               clearAuthSnapshot();
+              setPlatformAdmin(false);
               setProfileResolvedUserId(null);
               setMemberships([]);
               setPendingInvites([]);
@@ -271,6 +280,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (!mounted) return;
             if (challengeOwed) {
               clearAuthSnapshot();
+              setPlatformAdmin(false);
               setProfileResolvedUserId(null);
               setMemberships([]);
               setPendingInvites([]);
@@ -283,6 +293,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             profileRequestRef.current += 1;
             sessionUserIdRef.current = null;
             clearAuthSnapshot();
+            setPlatformAdmin(false);
             setProfileResolvedUserId(null);
             setAuthContext(null, null);
             setProfileLoading(false);
@@ -374,6 +385,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     profileRequestRef.current += 1;
     sessionUserIdRef.current = null;
     clearAuthSnapshot();
+    setPlatformAdmin(false);
     setProfileResolvedUserId(null);
     setAuthContext(null, null);
     setProfileLoading(false);
@@ -410,6 +422,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeMembership,
         activeCompany: activeMembership?.company ?? null,
         schemaNotInitialized,
+        platformAdmin,
         authError,
         mfaRequired,
         mfaCheckError,

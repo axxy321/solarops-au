@@ -77,6 +77,7 @@ import {
 import { registerGapRoutes } from './gapRoutes.ts';
 import { registerCsvImportRoutes } from './csvImport.ts';
 import { registerCronBackupRoute } from './cronBackup.ts';
+import { registerPlatformAdminRoutes } from './platformAdmin.ts';
 import {
   MIGRATION_REQUIRED_MESSAGE,
   billingAccessForCompany,
@@ -856,6 +857,7 @@ export function createApiRouter(): Router {
 
       return res.json({
         authUser: req.authUser,
+        isPlatformAdmin: isPlatformAdmin(req.authUser),
         memberships: memberships || [],
         pendingInvites: pendingInvites || [],
       });
@@ -3665,6 +3667,7 @@ export function createApiRouter(): Router {
   });
   registerCsvImportRoutes(router);
   registerCronBackupRoute(router);
+  registerPlatformAdminRoutes(router);
 
   return router;
 }

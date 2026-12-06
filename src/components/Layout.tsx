@@ -80,10 +80,11 @@ const ROUTE_TITLES: Record<string, string> = {
   '/complaints': 'Complaints',
   '/settings': 'Settings',
   '/admin/reference': 'Reference Data',
+  '/admin': 'Platform Admin',
 };
 
 export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { activeMembership, activeCompany, memberships, switchCompany, signOut } = useAuth();
+  const { activeMembership, activeCompany, memberships, platformAdmin, switchCompany, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -115,7 +116,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
     navigate(q ? `/jobs?q=${encodeURIComponent(q)}` : '/jobs');
   };
 
-  const visibleGroups: NavGroup[] =
+  const baseGroups: NavGroup[] =
     activeMembership?.role === 'INSTALLER'
       ? [
           {
@@ -127,6 +128,15 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           },
         ]
       : NAV_GROUPS;
+  const visibleGroups: NavGroup[] = platformAdmin
+    ? [
+        ...baseGroups,
+        {
+          label: 'Platform',
+          items: [{ to: '/admin', label: 'Platform Admin', icon: ShieldCheck }],
+        },
+      ]
+    : baseGroups;
 
   const currentSection =
     location.pathname.startsWith('/jobs/')

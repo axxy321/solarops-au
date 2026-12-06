@@ -193,7 +193,7 @@ export function requirePlatformAdmin(req: AuthedRequest, res: Response, next: Ne
   if (!isPlatformAdmin(req.authUser)) {
     return res.status(403).json({
       code: 'PLATFORM_ADMIN_REQUIRED',
-      error: 'Global compliance reference data is read-only for tenant accounts. Platform administrator access is required.',
+      error: 'Platform administrator access is required.',
     });
   }
   return next();

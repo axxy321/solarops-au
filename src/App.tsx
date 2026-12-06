@@ -23,6 +23,7 @@ import {
 import { ComplaintsPage, ServicePage } from './pages/ServiceComplaintsPages.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { ReferenceAdminPage } from './pages/ReferenceAdminPage.tsx';
+import { PlatformAdminPage } from './pages/PlatformAdminPage.tsx';
 import { OperationsPage } from './pages/OperationsPage.tsx';
 import { AcceptancePage } from './pages/AcceptancePage.tsx';
 import { PrivacyPage, TermsPage } from './pages/LegalPage.tsx';
@@ -39,6 +40,7 @@ const AppRoutes: React.FC = () => {
     activeCompany,
     schemaNotInitialized,
     activeMembership,
+    platformAdmin,
     mfaRequired,
     refreshProfile,
     signOut,
@@ -131,6 +133,7 @@ const AppRoutes: React.FC = () => {
     return (
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
+        {platformAdmin && <Route path="/admin" element={<PlatformAdminPage />} />}
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
@@ -143,9 +146,14 @@ const AppRoutes: React.FC = () => {
   const defaultRoute = activeMembership?.role === 'INSTALLER' ? '/installs' : '/dashboard';
 
   return (
-    <AppLayout>
-      <Routes>
-        <Route path="/dashboard" element={<DashboardPage />} />
+    <Routes>
+      {platformAdmin && <Route path="/admin" element={<PlatformAdminPage />} />}
+      <Route
+        path="/*"
+        element={(
+          <AppLayout>
+            <Routes>
+              <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/jobs" element={<JobsPage />} />
         <Route path="/jobs/:id" element={<JobDetailPage />} />
         <Route path="/customers" element={<CustomersPage />} />
@@ -164,9 +172,12 @@ const AppRoutes: React.FC = () => {
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin/reference" element={<ReferenceAdminPage />} />
-        <Route path="*" element={<Navigate to={defaultRoute} replace />} />
-      </Routes>
-    </AppLayout>
+              <Route path="*" element={<Navigate to={defaultRoute} replace />} />
+            </Routes>
+          </AppLayout>
+        )}
+      />
+    </Routes>
   );
 };
 
