@@ -17,7 +17,6 @@ import {
   Search,
   Settings,
   ShieldCheck,
-  Sun,
   Users,
   Wrench,
   X,
@@ -26,6 +25,7 @@ import {
 import { useAuth } from '../lib/authContext.tsx';
 import { prefetchListForRoute } from '../lib/api.ts';
 import { InstallerBottomNav } from './InstallerBottomNav.tsx';
+import { Logo } from './Logo.tsx';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAInstall.tsx';
 
 interface NavGroup {
@@ -148,11 +148,8 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-[#0B1F3A] text-slate-200 shrink-0 border-r border-[#132C4E]">
         <div className="h-16 px-5 flex items-center gap-2.5 border-b border-white/10">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-[#0B1F3A] shrink-0">
-            <Sun className="h-4 w-4" />
-          </div>
-          <Link to="/dashboard" className="text-base font-bold tracking-tight text-white whitespace-nowrap">
-            SolarOps AU
+          <Link to="/dashboard" aria-label="SolarOps AU dashboard">
+            <Logo tone="light" markClassName="h-8 w-8" textClassName="text-base" />
           </Link>
         </div>
 
@@ -232,7 +229,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               className="relative flex w-72 max-w-[85vw] flex-col bg-[#0B1F3A] text-slate-200 z-10 shadow-2xl"
             >
               <div className="h-16 px-5 flex items-center justify-between border-b border-white/10">
-                <span className="text-base font-bold text-white">SolarOps AU</span>
+                <Logo tone="light" markClassName="h-8 w-8" textClassName="text-base" />
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}

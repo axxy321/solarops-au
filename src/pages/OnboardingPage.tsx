@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, Check, Copy, Database, ExternalLink, LogOut, Sun, UserPlus } from 'lucide-react';
+import { Building2, Check, Copy, Database, ExternalLink, LogOut, UserPlus } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { createCompanySchema } from '../shared/validators.ts';
+import { LogoMark } from '../components/Logo.tsx';
 
 const AU_STATES = ['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT'] as const;
 
@@ -95,9 +96,7 @@ export const OnboardingPage: React.FC = () => {
       <div className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md bg-[#0B1F3A] text-amber-400">
-              <Sun className="h-5 w-5" />
-            </div>
+            <LogoMark className="h-9 w-9" />
             <div>
               <span className="text-lg font-bold text-[#0B1F3A]">SolarOps AU</span>
               <p className="text-xs text-slate-500">Signed in as {session?.user?.email}</p>

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowLeft, Database, KeyRound, Mail, ShieldCheck, Sun } from 'lucide-react';
+import { ArrowLeft, Database, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../lib/authContext.tsx';
 import { readLoginCredentials } from '../lib/authForm.ts';
+import { Logo } from '../components/Logo.tsx';
 
 type AuthMode = 'login' | 'signup' | 'otp' | 'reset';
 
@@ -262,13 +263,8 @@ export const AuthPage: React.FC = () => {
           transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
           className="relative z-10"
         >
-          <Link to="/" className="inline-flex items-center gap-3 group">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500 text-[#0B1F3A]">
-              <Sun className="h-5 w-5" />
-            </div>
-            <span className="text-xl font-bold tracking-tight text-white group-hover:text-amber-300 transition-colors">
-              SolarOps AU
-            </span>
+          <Link to="/" className="inline-flex group" aria-label="SolarOps AU home">
+            <Logo tone="light" markClassName="h-10 w-10" textClassName="text-xl group-hover:text-amber-300 transition-colors" />
           </Link>
 
           <h1 className="mt-12 text-3xl lg:text-4xl font-bold tracking-tight leading-[1.12] text-white">

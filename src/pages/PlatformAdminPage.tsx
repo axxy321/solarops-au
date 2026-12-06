@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
+import { Logo } from '../components/Logo.tsx';
 import { formatDateAU, formatDateTimeAU } from '../lib/formatDate.ts';
 
 interface CompanyRow {
@@ -193,7 +194,8 @@ export const PlatformAdminPage: React.FC = () => {
       <header className="border-b border-slate-200 bg-[#0B1F3A] text-white">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
           <div>
-            <p className="flex items-center gap-2 text-xs font-semibold text-amber-400">
+            <Logo tone="light" markClassName="h-9 w-9" textClassName="text-base" />
+            <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-amber-400">
               <ShieldCheck className="h-4 w-4" /> Platform admin · read-only
             </p>
             <h1 className="mt-1 text-xl font-bold">SolarOps AU overview</h1>

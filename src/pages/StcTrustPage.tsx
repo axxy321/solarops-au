@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { calculateBatteryStcs, calculateSolarStcs } from '../shared/compliance.ts';
 import type { ReferenceBatteryFactor } from '../shared/types.ts';
+import { Logo } from '../components/Logo.tsx';
 
 /**
  * Public STC worked-examples page.
@@ -110,8 +111,8 @@ export const StcTrustPage: React.FC = () => (
   <div className="min-h-screen bg-white text-slate-900">
     <header className="border-b border-slate-200">
       <div className="mx-auto flex h-16 max-w-[1024px] items-center justify-between gap-6 px-6 lg:px-10">
-        <Link to="/" className="text-lg font-bold tracking-tight text-[#0B1F3A]">
-          SolarOps AU
+        <Link to="/" aria-label="SolarOps AU home">
+          <Logo />
         </Link>
         <nav aria-label="STC trust page" className="flex items-center gap-6 text-sm font-medium text-slate-600">
           <a href="/#pricing" className="hidden hover:text-[#0B1F3A] hover:underline hover:underline-offset-4 sm:inline">

@@ -1,7 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0B1F3A"/>
-  <circle cx="256" cy="212" r="72" fill="#F59E0B"/>
-  <path d="M256 96v32M256 296v32M140 212h32M340 212h32M174 130l22 22M316 272l22 22M338 130l-22 22M196 272l-22 22" stroke="#F59E0B" stroke-width="20" stroke-linecap="round"/>
-  <path d="M128 364h256l-24 64H152l-24-64z" fill="#FFFFFF" fill-opacity="0.95"/>
-  <path d="M192 364l-8 64M256 364v64M320 364l8 64M140 396h232" stroke="#0B1F3A" stroke-width="10"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">SolarOps AU logo</title>
+  <desc id="desc">Amber rising sun over a rooftop chevron and solar panel grid with a compliance tick on deep navy.</desc>
+  <rect width="512" height="512" rx="112" fill="#0B1F3A"/>
+  <g stroke="#F59E0B" stroke-width="25" stroke-linecap="round">
+    <path d="M256 82v42"/>
+    <path d="M146 122l30 30"/>
+    <path d="M366 122l-30 30"/>
+    <path d="M96 230h44"/>
+    <path d="M416 230h-44"/>
+  </g>
+  <path d="M176 258a80 80 0 0 1 160 0Z" fill="#F59E0B"/>
+  <path d="M72 322 256 214l184 108" fill="none" stroke="#FFFFFF" stroke-width="37" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M118 350h276l38 104H80Z" fill="#164E7E"/>
+  <g stroke="#93C5FD" stroke-width="10" opacity="0.85">
+    <path d="M187 350l-13 104M256 350v104M325 350l13 104"/>
+    <path d="M99 402h314"/>
+  </g>
+  <path d="M214 402l32 32 58-66" fill="none" stroke="#FFFFFF" stroke-width="29" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

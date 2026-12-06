@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Check, Sun } from 'lucide-react';
+import { Logo } from '../components/Logo.tsx';
 
 const HERO_IMAGE = '/src/assets/images/hero_australian_solar_home_1796453033091.jpg';
 const BATTERY_IMAGE = '/src/assets/images/field_battery_install_1796453034024.jpg';
@@ -181,11 +182,8 @@ export const LandingPage: React.FC = () => {
       {/* Top Bar — Strict 3-Zone Contract */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-8">
-          <Link
-            to="/"
-            className="text-lg font-bold tracking-tight text-[#0B1F3A] whitespace-nowrap shrink-0"
-          >
-            SolarOps AU
+          <Link to="/" className="shrink-0" aria-label="SolarOps AU home">
+            <Logo />
           </Link>
 
           <nav
@@ -770,7 +768,7 @@ export const LandingPage: React.FC = () => {
       <footer className="bg-white border-t border-slate-200 py-10">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
           <div>
-            <span className="text-sm font-bold tracking-tight text-[#0B1F3A]">SolarOps AU</span>
+            <Logo markClassName="h-8 w-8" textClassName="text-sm" />
             <p className="mt-1 text-xs text-slate-500">
               Ankur Vishwakarma, trading as SolarOps AU · Built and operated from India for Australian solar &amp; battery installers · Pricing in AUD · Support from India
             </p>

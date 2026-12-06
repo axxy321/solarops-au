@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, KeyRound, Mail, ShieldAlert, ShieldCheck, Sun } from 'lucide-react';
+import { ArrowLeft, KeyRound, Mail, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../lib/authContext.tsx';
 import { readLoginCredentials } from '../lib/authForm.ts';
+import { Logo } from '../components/Logo.tsx';
 
 const ACCESS_DENIED_KEY = 'solarops:admin-access-denied';
 
@@ -123,13 +124,8 @@ export const AdminLoginPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#0B1F3A] flex flex-col">
       <header className="mx-auto w-full max-w-lg px-6 pt-8">
-        <Link to="/" className="inline-flex items-center gap-3 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-500 text-[#0B1F3A]">
-            <Sun className="h-5 w-5" />
-          </div>
-          <span className="text-xl font-bold tracking-tight text-white group-hover:text-amber-300 transition-colors">
-            SolarOps AU
-          </span>
+        <Link to="/" className="inline-flex group" aria-label="SolarOps AU home">
+          <Logo tone="light" markClassName="h-10 w-10" textClassName="text-xl group-hover:text-amber-300 transition-colors" />
         </Link>
       </header>
 
