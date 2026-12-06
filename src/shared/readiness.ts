@@ -207,6 +207,6 @@ export function xeroReadiness(
     invalid: [...base.invalid],
     redirectUri,
     redirectUriToRegister:
-      redirectUri || 'https://solarops-au.vercel.app/api/integrations/xero/callback',
+      redirectUri || 'https://www.ausolarops.website/api/integrations/xero/callback',
   };
 }
