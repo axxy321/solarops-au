@@ -61,7 +61,7 @@ export const Logo: React.FC<{
         tone === 'light' ? 'text-white' : 'text-[#0B1F3A]'
       }`}
     >
-      SolarOps <span className="text-amber-500">AU</span>
+      SolarOps <span className={tone === 'light' ? 'text-amber-400' : 'text-amber-700'}>AU</span>
     </span>
   </span>
 );

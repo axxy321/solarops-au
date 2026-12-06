@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://www.ausolarops.website/</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/manual</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/manual"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/manual"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/stc-trust</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/stc-trust"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/stc-trust"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/privacy</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/privacy"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/terms</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/terms"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
+</urlset>

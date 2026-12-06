@@ -1,0 +1,26 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /login
+Disallow: /onboarding
+Disallow: /dashboard
+Disallow: /jobs
+Disallow: /jobs/
+Disallow: /customers
+Disallow: /quotes
+Disallow: /dnsps
+Disallow: /installs
+Disallow: /stc
+Disallow: /handovers
+Disallow: /invoices
+Disallow: /service
+Disallow: /complaints
+Disallow: /operations
+Disallow: /growth
+Disallow: /settings
+Disallow: /accept/
+Disallow: /portal/
+
+Sitemap: https://www.ausolarops.website/sitemap.xml

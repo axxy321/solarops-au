@@ -1,5 +1,6 @@
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { applySeo } from './lib/seo.ts';
 import { MotionConfig } from 'motion/react';
 import { AuthProvider, useAuth } from './lib/authContext.tsx';
 import { readStoredSession } from './lib/authSnapshot.ts';
@@ -7,33 +8,44 @@ import { resolveAuthRouteState } from './lib/authRouting.ts';
 import { AppLayout } from './components/Layout.tsx';
 import { BillingBlockerModal } from './components/BillingBlockerModal.tsx';
 import { LandingPage } from './pages/LandingPage.tsx';
-import { AuthPage } from './pages/AuthPage.tsx';
-import { OnboardingPage } from './pages/OnboardingPage.tsx';
-import { DashboardPage } from './pages/DashboardPage.tsx';
-import { CustomersPage } from './pages/CustomersPage.tsx';
-import { JobsPage } from './pages/JobsPage.tsx';
-import { JobDetailPage } from './pages/JobDetailPage.tsx';
-import { InstallerPwaPage } from './pages/InstallerPwaPage.tsx';
-import {
-  DnspListPage,
-  HandoversListPage,
-  InvoicesListPage,
-  QuotesPage,
-  StcListPage,
-} from './pages/ModuleListPages.tsx';
-import { ComplaintsPage, ServicePage } from './pages/ServiceComplaintsPages.tsx';
-import { SettingsPage } from './pages/SettingsPage.tsx';
-import { ReferenceAdminPage } from './pages/ReferenceAdminPage.tsx';
-import { PlatformAdminPage } from './pages/PlatformAdminPage.tsx';
-import { AdminLoginPage } from './pages/AdminLoginPage.tsx';
-import { OperationsPage } from './pages/OperationsPage.tsx';
-import { AcceptancePage } from './pages/AcceptancePage.tsx';
-import { PrivacyPage, TermsPage } from './pages/LegalPage.tsx';
-import { StcTrustPage } from './pages/StcTrustPage.tsx';
-import { ManualPage } from './pages/ManualPage.tsx';
-import { MfaChallengePage } from './pages/MfaChallengePage.tsx';
-import { GrowthPage } from './pages/GrowthPage.tsx';
-import { CustomerPortalPage } from './pages/CustomerPortalPage.tsx';
+
+// Route-level code splitting: the landing page (SEO/LCP surface) stays in the
+// main bundle; every other page loads on demand.
+const lazyPage = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  React.lazy(async () => ({ default: (await load())[name] }));
+const AuthPage = lazyPage(() => import('./pages/AuthPage.tsx'), 'AuthPage');
+const OnboardingPage = lazyPage(() => import('./pages/OnboardingPage.tsx'), 'OnboardingPage');
+const DashboardPage = lazyPage(() => import('./pages/DashboardPage.tsx'), 'DashboardPage');
+const CustomersPage = lazyPage(() => import('./pages/CustomersPage.tsx'), 'CustomersPage');
+const JobsPage = lazyPage(() => import('./pages/JobsPage.tsx'), 'JobsPage');
+const JobDetailPage = lazyPage(() => import('./pages/JobDetailPage.tsx'), 'JobDetailPage');
+const InstallerPwaPage = lazyPage(() => import('./pages/InstallerPwaPage.tsx'), 'InstallerPwaPage');
+const DnspListPage = lazyPage(() => import('./pages/ModuleListPages.tsx'), 'DnspListPage');
+const HandoversListPage = lazyPage(() => import('./pages/ModuleListPages.tsx'), 'HandoversListPage');
+const InvoicesListPage = lazyPage(() => import('./pages/ModuleListPages.tsx'), 'InvoicesListPage');
+const QuotesPage = lazyPage(() => import('./pages/ModuleListPages.tsx'), 'QuotesPage');
+const StcListPage = lazyPage(() => import('./pages/ModuleListPages.tsx'), 'StcListPage');
+const ComplaintsPage = lazyPage(() => import('./pages/ServiceComplaintsPages.tsx'), 'ComplaintsPage');
+const ServicePage = lazyPage(() => import('./pages/ServiceComplaintsPages.tsx'), 'ServicePage');
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage.tsx'), 'SettingsPage');
+const ReferenceAdminPage = lazyPage(() => import('./pages/ReferenceAdminPage.tsx'), 'ReferenceAdminPage');
+const PlatformAdminPage = lazyPage(() => import('./pages/PlatformAdminPage.tsx'), 'PlatformAdminPage');
+const AdminLoginPage = lazyPage(() => import('./pages/AdminLoginPage.tsx'), 'AdminLoginPage');
+const OperationsPage = lazyPage(() => import('./pages/OperationsPage.tsx'), 'OperationsPage');
+const AcceptancePage = lazyPage(() => import('./pages/AcceptancePage.tsx'), 'AcceptancePage');
+const PrivacyPage = lazyPage(() => import('./pages/LegalPage.tsx'), 'PrivacyPage');
+const TermsPage = lazyPage(() => import('./pages/LegalPage.tsx'), 'TermsPage');
+const StcTrustPage = lazyPage(() => import('./pages/StcTrustPage.tsx'), 'StcTrustPage');
+const ManualPage = lazyPage(() => import('./pages/ManualPage.tsx'), 'ManualPage');
+const MfaChallengePage = lazyPage(() => import('./pages/MfaChallengePage.tsx'), 'MfaChallengePage');
+const GrowthPage = lazyPage(() => import('./pages/GrowthPage.tsx'), 'GrowthPage');
+const CustomerPortalPage = lazyPage(() => import('./pages/CustomerPortalPage.tsx'), 'CustomerPortalPage');
+
+const SeoHead: React.FC = () => {
+  const { pathname } = useLocation();
+  React.useEffect(() => { applySeo(pathname); }, [pathname]);
+  return null;
+};
 
 const AppRoutes: React.FC = () => {
   const {
@@ -241,8 +253,17 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}>
       <BrowserRouter>
+        <SeoHead />
         <AuthProvider>
-          <AppRoutes />
+          <React.Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center bg-slate-50" role="status" aria-live="polite">
+                <p className="text-xs font-semibold text-slate-600">Loading SolarOps AU...</p>
+              </div>
+            }
+          >
+            <AppRoutes />
+          </React.Suspense>
         </AuthProvider>
       </BrowserRouter>
     </MotionConfig>

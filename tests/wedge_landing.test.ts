@@ -139,7 +139,7 @@ describe('STC trust page honesty', () => {
 
   it('route is registered for signed-out visitors', async () => {
     const app = await read('src/App.tsx');
-    expect(app).toContain("import { StcTrustPage } from './pages/StcTrustPage.tsx';");
+    expect(app).toContain("import('./pages/StcTrustPage.tsx')");
     expect(app).toContain('<Route path="/stc-trust" element={<StcTrustPage />} />');
   });
 });

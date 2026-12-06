@@ -169,7 +169,8 @@ const MediaFrame: React.FC<{
   alt: string;
   className?: string;
   aspectClass?: string;
-}> = ({ src, alt, className = '', aspectClass = '' }) => {
+  eager?: boolean;
+}> = ({ src, alt, className = '', aspectClass = '', eager = false }) => {
   const [failed, setFailed] = useState(false);
 
   if (failed) {
@@ -187,6 +188,11 @@ const MediaFrame: React.FC<{
     <img
       src={src}
       alt={alt}
+      width={1376}
+      height={768}
+      loading={eager ? 'eager' : 'lazy'}
+      fetchPriority={eager ? 'high' : 'auto'}
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={`w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] ${className}`}
@@ -287,7 +293,7 @@ export const LandingPage: React.FC = () => {
                 <div className="mt-8 flex flex-wrap items-center gap-5">
                   <Link
                     to="/login?mode=signup"
-                    className="group inline-flex items-center gap-2 rounded-md bg-amber-600 px-6 py-3 text-sm font-semibold text-white hover:bg-amber-700 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
+                    className="group inline-flex items-center gap-2 rounded-md bg-amber-700 px-6 py-3 text-sm font-semibold text-white hover:bg-amber-800 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
                   >
                     Start the founding pilot — $19/job
                     <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
@@ -314,6 +320,7 @@ export const LandingPage: React.FC = () => {
                 <div className="group h-full min-h-[300px] lg:min-h-[420px] rounded-xl overflow-hidden border border-slate-200 bg-slate-900">
                   <MediaFrame
                     src={HERO_IMAGE}
+                    eager
                     alt="Modern Australian residential home fitted with rooftop solar array on a Colorbond steel roof"
                   />
                 </div>
@@ -770,6 +777,28 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
 
+        {/* FAQ — matches FAQPage structured data in index.html */}
+        <section id="faq" className="py-20 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <p className="text-xs font-semibold text-amber-700">Frequently asked questions</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">Questions Australian installers ask first.</h2>
+            <div className="mt-8 max-w-3xl divide-y divide-slate-200 border-y border-slate-200">
+              {[
+                ['What does SolarOps AU do?', 'SolarOps AU turns an accepted solar or battery quote into an STC-agent-ready evidence pack and customer handover, with required photos, serials and commissioning sign-off captured on site and checked in one job record.'],
+                ['Does SolarOps AU submit DNSP or STC applications for me?', 'No. DNSP, STC and state-scheme features track status and assemble evidence. You or your agent submit manually to the DNSP, Clean Energy Regulator / REC Registry, scheme administrator or trader.'],
+                ['Who operates SolarOps AU and where is support based?', 'SolarOps AU is built and operated from India for Australian solar and battery installers. Support is provided from India and pricing is in AUD.'],
+                ['Does SolarOps AU guarantee CER acceptance or claim NETCC approval?', 'No. Checks flag missing photos, serials, documents and metadata, but no software can guarantee CER acceptance. SolarOps AU does not claim NETCC or Clean Energy Regulator approval; the installer or retailer remains responsible for verifying zone, eligibility, approved products, documents and deadlines.'],
+                ['How much does SolarOps AU cost?', 'The founding pilot is $19 AUD per active job. Monthly plans are Solo $129 AUD, Team $299 AUD and Business $599 AUD, with GST treatment shown at checkout.'],
+              ].map(([q, a]) => (
+                <details key={q} className="py-4">
+                  <summary className="cursor-pointer text-sm font-bold text-[#0B1F3A]">{q}</summary>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Conversion Band */}
         <section className="bg-[#0B1F3A] text-white py-16 lg:py-20">
           <motion.div
@@ -837,7 +866,7 @@ export const LandingPage: React.FC = () => {
             <Link to="/login" className="hover:text-[#0B1F3A] font-semibold whitespace-nowrap">
               Sign In
             </Link>
-            <Link to="/admin/login" className="text-slate-400 hover:text-[#0B1F3A] whitespace-nowrap">
+            <Link to="/admin/login" className="text-slate-600 hover:text-[#0B1F3A] whitespace-nowrap">
               Admin
             </Link>
           </div>
