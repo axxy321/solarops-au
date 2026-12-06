@@ -3,10 +3,39 @@ import { containsPasswordLikeText } from './monitoring.ts';
 
 const auStateEnum = z.enum(['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT']);
 const postcodeSchema = z.string().regex(/^\d{4}$/, 'Australian postcode must be 4 digits');
+
+/**
+ * Australian ABN format/checksum validation only.
+ *
+ * This is the published weighted mod-89 checksum: subtract 1 from the
+ * first digit, multiply by [10,1,3,5,7,9,11,13,15,17,19], and require
+ * the total to divide exactly by 89. It proves the number is a
+ * well-formed ABN; it does NOT prove the ABN is registered, active, or
+ * belongs to this business — that would require ABN Lookup, which is
+ * not configured. UI copy must say checksum/format, never "verified
+ * with ABN Lookup".
+ */
+export const ABN_CHECKSUM_WEIGHTS = [10, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19] as const;
+export const ABN_INVALID_MESSAGE =
+  'Enter a valid Australian ABN: 11 digits passing the ABN checksum (format/checksum check only, not an ABN Lookup registration check).';
+
+export function normalizeAbn(value: unknown): string {
+  return String(value ?? '').replace(/[\s-]+/g, '');
+}
+
+export function isValidAbnChecksum(value: unknown): boolean {
+  const abn = normalizeAbn(value);
+  if (!/^\d{11}$/.test(abn)) return false;
+  const digits = abn.split('').map(Number);
+  digits[0] -= 1;
+  const total = digits.reduce((sum, digit, i) => sum + digit * ABN_CHECKSUM_WEIGHTS[i], 0);
+  return total % 89 === 0;
+}
+
 const abnSchema = z
   .string()
-  .transform((v) => v.replace(/\s+/g, ''))
-  .refine((v) => /^\d{11}$/.test(v), 'Australian ABN must be 11 digits');
+  .transform((v) => normalizeAbn(v))
+  .refine((v) => isValidAbnChecksum(v), ABN_INVALID_MESSAGE);
 
 export const createCompanySchema = z.object({
   full_name: z.string().trim().min(2, 'Your full name is required'),

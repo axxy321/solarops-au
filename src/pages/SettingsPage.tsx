@@ -614,6 +614,10 @@ export const SettingsPage: React.FC = () => {
               onChange={(e) => setProfileForm({ ...profileForm, abn: e.target.value })}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
+            <p className="mt-1 text-xs text-slate-500">
+              11 digits, ABN format/checksum check only — not an ABN Lookup registration
+              check. Changing ABN does not reset the free trial.
+            </p>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>

@@ -238,6 +238,10 @@ export const OnboardingPage: React.FC = () => {
                     placeholder="11-digit ABN"
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0B1F3A] focus:outline-none"
                   />
+                  <p className="mt-1 text-xs text-slate-500">
+                    We check ABN format/checksum only — not ABN Lookup registration. One
+                    14-day free trial per ABN and owner account/email.
+                  </p>
                 </div>
 
                 <div>

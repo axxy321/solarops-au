@@ -39,6 +39,7 @@ import {
   handoverSchema,
   installUpdateSchema,
   inviteMemberSchema,
+  normalizeAbn,
   invoiceCreateSchema,
   invoicePaySchema,
   priceBookSchema,
@@ -78,6 +79,15 @@ import { registerGapRoutes } from './gapRoutes.ts';
 import { registerCsvImportRoutes } from './csvImport.ts';
 import { registerCronBackupRoute } from './cronBackup.ts';
 import { registerPlatformAdminRoutes } from './platformAdmin.ts';
+import {
+  ABN_ALREADY_REGISTERED_MESSAGE,
+  findDuplicateAbnCompany,
+  normalizeTrialEmail,
+  trialEligibility,
+  type TrialClaimRow,
+  type TrialCompanyRow,
+  type TrialOwnerRow,
+} from './trialGuard.ts';
 import {
   MIGRATION_REQUIRED_MESSAGE,
   billingAccessForCompany,
@@ -135,6 +145,143 @@ function formatAudAmount(value: number): string {
   return new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(
     Number.isFinite(value) ? value : 0
   );
+}
+
+type AdminClient = ReturnType<typeof getAdminClient>;
+
+function escapeIlikeExact(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+function isAbnUniqueViolation(error: unknown): boolean {
+  const err = error as { code?: string; message?: string; details?: string } | null;
+  return (
+    err?.code === '23505' &&
+    `${err.message || ''} ${err.details || ''}`.toLowerCase().includes('abn')
+  );
+}
+
+/**
+ * Companies with this normalized ABN. Uses the generated
+ * abn_normalized column + unique index from migration 005 when present;
+ * before that migration, falls back to normalizing stored ABNs in JS
+ * (bounded scan — the unique index is the scalable path).
+ */
+async function findCompaniesByNormalizedAbn(
+  admin: AdminClient,
+  abn: string,
+  excludeCompanyId?: string | null
+): Promise<TrialCompanyRow[]> {
+  const normalized = normalizeAbn(abn);
+  const indexed = await admin
+    .from('companies')
+    .select('id, abn, email')
+    .eq('abn_normalized', normalized);
+  if (!indexed.error) {
+    return findDuplicateAbnCompany(indexed.data || [], normalized, excludeCompanyId)
+      ? (indexed.data || []).filter(
+          (row: TrialCompanyRow) => String(row.id ?? '') !== String(excludeCompanyId ?? '')
+        )
+      : [];
+  }
+  if (!isMissingSchemaError(indexed.error)) throw indexed.error;
+  const { data, error } = await admin
+    .from('companies')
+    .select('id, abn, email')
+    .range(0, 9999);
+  if (error) throw error;
+  return (data || []).filter(
+    (row: TrialCompanyRow) =>
+      normalizeAbn(row.abn) === normalized &&
+      String(row.id ?? '') !== String(excludeCompanyId ?? '')
+  );
+}
+
+async function loadTrialPriorRows(
+  admin: AdminClient,
+  input: { abn: string; ownerAuthId: string; emails: string[] }
+): Promise<{
+  duplicateCompanies: TrialCompanyRow[];
+  priorCompanies: TrialCompanyRow[];
+  priorOwners: TrialOwnerRow[];
+  priorClaims: TrialClaimRow[];
+}> {
+  const emails = [...new Set(input.emails.map(normalizeTrialEmail).filter(Boolean))];
+  const claimQuery = async (
+    column: string,
+    value: string
+  ): Promise<TrialClaimRow[]> => {
+    const { data, error } = await admin
+      .from('trial_claims')
+      .select('normalized_abn, owner_auth_id, owner_email, business_email')
+      .eq(column, value);
+    if (error) {
+      // Pre-migration-005: companies/users checks below still apply.
+      if (isMissingSchemaError(error)) return [];
+      throw error;
+    }
+    return data || [];
+  };
+
+  const [
+    duplicateCompanies,
+    companiesByEmail,
+    ownersByAuth,
+    ownersByEmail,
+    claims,
+  ] = await Promise.all([
+    findCompaniesByNormalizedAbn(admin, input.abn),
+    Promise.all(
+      emails.map(async (email) => {
+        const { data, error } = await admin
+          .from('companies')
+          .select('id, abn, email')
+          .ilike('email', escapeIlikeExact(email));
+        if (error) throw error;
+        return data || [];
+      })
+    ).then((rows) => rows.flat()),
+    admin
+      .from('users')
+      .select('company_id, auth_id, email, role')
+      .eq('role', 'OWNER')
+      .eq('auth_id', input.ownerAuthId)
+      .then(({ data, error }) => {
+        if (error) throw error;
+        return data || [];
+      }),
+    Promise.all(
+      emails.map(async (email) => {
+        const { data, error } = await admin
+          .from('users')
+          .select('company_id, auth_id, email, role')
+          .eq('role', 'OWNER')
+          .ilike('email', escapeIlikeExact(email));
+        if (error) throw error;
+        return data || [];
+      })
+    ).then((rows) => rows.flat()),
+    Promise.all([
+      claimQuery('normalized_abn', normalizeAbn(input.abn)),
+      claimQuery('owner_auth_id', input.ownerAuthId),
+      ...emails.flatMap((email) => [
+        claimQuery('owner_email', email),
+        claimQuery('business_email', email),
+      ]),
+    ]).then((rows) => rows.flat()),
+  ]);
+
+  const priorCompanies = [
+    ...new Map(
+      [...duplicateCompanies, ...companiesByEmail].map((row) => [String(row.id), row])
+    ).values(),
+  ];
+  return {
+    duplicateCompanies,
+    priorCompanies,
+    priorOwners: [...ownersByAuth, ...ownersByEmail],
+    priorClaims: claims,
+  };
 }
 
 const ALLOWED_UPLOAD_MIMES = new Set([
@@ -878,6 +1025,31 @@ export function createApiRouter(): Router {
     try {
       const admin = getAdminClient();
       const { full_name, ...companyFields } = parsed.data;
+      const ownerAuthId = req.authUser!.authId;
+      const ownerEmail = normalizeTrialEmail(req.authUser!.email);
+      const businessEmail = normalizeTrialEmail(companyFields.email);
+
+      // One workspace per normalized ABN; one 14-day trial per ABN and
+      // per owner auth account/email (trialGuard.ts).
+      const prior = await loadTrialPriorRows(admin, {
+        abn: companyFields.abn,
+        ownerAuthId,
+        emails: [ownerEmail, businessEmail],
+      });
+      if (prior.duplicateCompanies.length > 0) {
+        return res.status(409).json({
+          code: 'ABN_ALREADY_REGISTERED',
+          error: ABN_ALREADY_REGISTERED_MESSAGE,
+        });
+      }
+      let trial = trialEligibility({
+        abn: companyFields.abn,
+        ownerAuthId,
+        emails: [ownerEmail, businessEmail],
+        priorCompanies: prior.priorCompanies,
+        priorOwners: prior.priorOwners,
+        priorClaims: prior.priorClaims,
+      });
 
       const trialStartedAt = new Date();
       const trialEndsAt = new Date(trialStartedAt.getTime() + 14 * 86_400_000);
@@ -885,22 +1057,36 @@ export function createApiRouter(): Router {
         .from('companies')
         .insert({
           ...companyFields,
+          email: businessEmail,
           subscription_plan: 'FREE_TRIAL',
-          subscription_status: 'TRIALING',
-          trial_started_at: trialStartedAt.toISOString(),
-          trial_ends_at: trialEndsAt.toISOString(),
+          subscription_status: trial.eligible ? 'TRIALING' : 'INACTIVE',
+          trial_started_at: trial.eligible ? trialStartedAt.toISOString() : null,
+          trial_ends_at: trial.eligible ? trialEndsAt.toISOString() : null,
         })
         .select('*')
         .single();
       if (compErr && isMissingSchemaError(compErr)) {
-        // Pre-migration fallback: legacy defaults (grandfathered billing).
+        // Pre-migration-002 fallback: legacy billing columns only. A
+        // repeat workspace stays INACTIVE (blocked by the buy-plan
+        // popup); it is never silently grandfathered.
         ({ data: company, error: compErr } = await admin
           .from('companies')
-          .insert(companyFields)
+          .insert({
+            ...companyFields,
+            email: businessEmail,
+            subscription_plan: 'FREE_TRIAL',
+            subscription_status: 'INACTIVE',
+          })
           .select('*')
           .single());
       }
       if (compErr || !company) {
+        if (isAbnUniqueViolation(compErr)) {
+          return res.status(409).json({
+            code: 'ABN_ALREADY_REGISTERED',
+            error: ABN_ALREADY_REGISTERED_MESSAGE,
+          });
+        }
         const mapped = formatDbError(compErr);
         return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
       }
@@ -909,9 +1095,9 @@ export function createApiRouter(): Router {
         .from('users')
         .insert({
           company_id: company.id,
-          auth_id: req.authUser!.authId,
+          auth_id: ownerAuthId,
           full_name,
-          email: req.authUser!.email || companyFields.email,
+          email: ownerEmail || businessEmail,
           role: 'OWNER',
           phone: companyFields.phone,
           is_active: true,
@@ -922,6 +1108,41 @@ export function createApiRouter(): Router {
       if (userErr || !member) {
         const mapped = formatDbError(userErr);
         return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
+      }
+
+      if (trial.eligible) {
+        // Persistent claim (migration 005): deleting/recreating a
+        // workspace cannot reset the trial. A conflict here means a
+        // concurrent signup claimed first — fail closed by removing
+        // this workspace's trial so the buy-plan popup applies.
+        const { error: claimErr } = await admin.from('trial_claims').insert({
+          normalized_abn: normalizeAbn(companyFields.abn),
+          owner_auth_id: ownerAuthId,
+          owner_email: ownerEmail || businessEmail,
+          business_email: businessEmail,
+          company_id: company.id,
+          claimed_at: trialStartedAt.toISOString(),
+        });
+        if (claimErr && !isMissingSchemaError(claimErr)) {
+          trial = trialEligibility({
+            abn: companyFields.abn,
+            ownerAuthId,
+            emails: [ownerEmail, businessEmail],
+            priorClaims: [{ owner_auth_id: ownerAuthId }],
+          });
+          const { data: downgraded } = await admin
+            .from('companies')
+            .update({
+              subscription_status: 'INACTIVE',
+              trial_started_at: null,
+              trial_ends_at: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', company.id)
+            .select('*')
+            .single();
+          if (downgraded) company = downgraded;
+        }
       }
 
       // Ensure official CER/DNSP reference tables & private storage bucket are ready for first company
@@ -935,10 +1156,26 @@ export function createApiRouter(): Router {
         userId: member.id,
         userName: full_name,
         action: 'COMPANY_CREATED',
-        newValue: { name: company.name, abn: company.abn, state: company.state },
+        newValue: {
+          name: company.name,
+          abn: company.abn,
+          state: company.state,
+          trialEligible: trial.eligible,
+          trialCode: trial.code,
+        },
       });
 
-      return res.status(201).json({ company, membership: member });
+      return res.status(201).json({
+        company,
+        membership: member,
+        trial: {
+          eligible: trial.eligible,
+          code: trial.code,
+          message: trial.reason,
+          endsAt: trial.eligible ? trialEndsAt.toISOString() : null,
+        },
+        billing: billingAccessForCompany(company as Row),
+      });
     } catch (err) {
       const mapped = formatDbError(err);
       return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
@@ -1168,6 +1405,28 @@ export function createApiRouter(): Router {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid company profile' });
     }
     const admin = getAdminClient();
+    if (parsed.data.email) parsed.data.email = normalizeTrialEmail(parsed.data.email);
+    if (
+      parsed.data.abn &&
+      normalizeAbn(parsed.data.abn) !== normalizeAbn(req.company?.abn)
+    ) {
+      try {
+        const duplicates = await findCompaniesByNormalizedAbn(
+          admin,
+          parsed.data.abn,
+          req.companyId!
+        );
+        if (duplicates.length > 0) {
+          return res.status(409).json({
+            code: 'ABN_ALREADY_REGISTERED',
+            error: ABN_ALREADY_REGISTERED_MESSAGE,
+          });
+        }
+      } catch (err) {
+        const mapped = formatDbError(err);
+        return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
+      }
+    }
     let { data, error } = await admin
       .from('companies')
       .update({ ...parsed.data, updated_at: new Date().toISOString() })
@@ -1200,7 +1459,15 @@ export function createApiRouter(): Router {
         .select('*')
         .single());
     }
-    if (error) return res.status(500).json({ error: error.message });
+    if (error) {
+      if (isAbnUniqueViolation(error)) {
+        return res.status(409).json({
+          code: 'ABN_ALREADY_REGISTERED',
+          error: ABN_ALREADY_REGISTERED_MESSAGE,
+        });
+      }
+      return res.status(500).json({ error: error.message });
+    }
 
     await writeAuditLog({
       companyId: req.companyId!,
