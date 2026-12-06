@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { apiFetch } from '../lib/api.ts';
 import type { BillingAccess } from '../shared/types.ts';
 
@@ -49,14 +50,14 @@ export const BillingBlockerModal: React.FC<{
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/60 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="billing-blocker-title"
     >
-      <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
         <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Plan required</p>
         <h2 id="billing-blocker-title" className="mt-1 text-xl font-bold text-[#0B1F3A]">
           Buy a plan to keep making changes
@@ -113,6 +114,7 @@ export const BillingBlockerModal: React.FC<{
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, RefreshCw, WifiOff } from 'lucide-react';
 import { getOfflineQueueCounts, syncOfflineQueue } from '../lib/offlineQueue.ts';
 
@@ -98,9 +99,12 @@ export const PWAInstallButton: React.FC = () => {
           <Download className="h-3.5 w-3.5 text-amber-600" />
           Install on iOS
         </button>
-        {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-            <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-6 shadow-xl">
+        {showIOSGuide && createPortal(
+          // Portal to body: this button lives in the backdrop-blur header,
+          // which would otherwise become the containing block for `fixed`
+          // and push the modal above the viewport on iPhone.
+          <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/60 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-label="Install SolarOps AU on iPhone or iPad">
+            <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-xl">
               <h3 className="text-base font-bold text-slate-900">Install SolarOps AU on iPhone / iPad</h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">
                 1. Tap the <strong>Share</strong> button in Safari.<br />
@@ -114,7 +118,8 @@ export const PWAInstallButton: React.FC = () => {
                 Close
               </button>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </>
     );

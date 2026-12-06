@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, RefreshCw, X } from 'lucide-react';
 import type { JobStatus } from '../shared/types.ts';
@@ -166,7 +167,9 @@ export const Modal: React.FC<{
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  return (
+  // Portal to body so transformed/backdrop-blur ancestors cannot become
+  // the containing block for the fixed overlay and clip it off-screen.
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -177,7 +180,7 @@ export const Modal: React.FC<{
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/55 backdrop-blur-[2px] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
           role="dialog"
           aria-modal="true"
         >
@@ -186,7 +189,7 @@ export const Modal: React.FC<{
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`w-full ${maxWidth} rounded-xl border border-slate-200 bg-white shadow-xl my-8`}
+            className={`flex max-h-[calc(100dvh-2rem)] w-full ${maxWidth} flex-col rounded-xl border border-slate-200 bg-white shadow-xl`}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-base font-bold text-[#0B1F3A]">{title}</h2>
@@ -199,11 +202,12 @@ export const Modal: React.FC<{
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-6 max-h-[80vh] overflow-y-auto">{children}</div>
+            <div className="min-h-0 overflow-y-auto p-6">{children}</div>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 };
 
