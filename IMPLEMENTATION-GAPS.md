@@ -106,8 +106,7 @@ on a trial deliberately, an operator can set `trial_started_at`,
   decision and truthful Paddle configured/sandbox state.
 
 ### Privacy, export/delete, backup
-- `/privacy` and `/terms` pages (`src/pages/LegalPage.tsx`) identify Ankur
-  Vishwakarma, an individual based in India, trading as SolarOps AU. No
+- `/privacy` and `/terms` pages (`src/pages/LegalPage.tsx`) identify SolarOps AU as operated from India. No
   Australian entity, ABN or postal address is claimed; optional details are
   omitted unless configured. Legal review is still recommended.
 - Owner-only tenant JSON export (`GET /settings/data-export`, secrets

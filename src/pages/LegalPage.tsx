@@ -7,8 +7,7 @@ import { Logo } from '../components/Logo.tsx';
 /**
  * Operator-configured legal pages.
  *
- * SolarOps AU is operated by Ankur Vishwakarma, an individual based in
- * India, trading as SolarOps AU for Australian solar and battery
+ * SolarOps AU is operated from India for Australian solar and battery
  * installers. Optional public details may be supplied through the server
  * configuration; absent optional details are omitted from the page.
  */
@@ -35,7 +34,7 @@ function useOperatorConfig(): OperatorPublicConfig {
 }
 
 function operatorLabel(operator: OperatorPublicConfig): string {
-  const name = operator.legalName || 'Ankur Vishwakarma, trading as SolarOps AU';
+  const name = operator.legalName || 'SolarOps AU';
   return operator.abn ? `${name} (ABN ${operator.abn})` : name;
 }
 
@@ -47,7 +46,7 @@ function OperatorNotice({ operator }: { operator: OperatorPublicConfig }) {
     >
       <strong>About the operator:</strong> SolarOps AU is operated by{' '}
       {operatorLabel(operator)}
-      {!operator.abn && ', an individual based in India'}, for Australian
+      {!operator.abn && ', based in India'}, for Australian
       solar and battery installers. Support is provided from India and
       subscription pricing is in AUD.
       {!operator.abn && ' SolarOps AU is not an Australian company and'} does

@@ -164,7 +164,7 @@ GPS 7, offline queue 5).
 
 ## Remaining work / limitations (honest)
 
-**Blocked on Ankur (user):**
+**Blocked on the operator:**
 1. **Run the migration + seed SQL** in the Supabase SQL Editor
    (`supabase/migrations/001_initial_schema.sql`, then
    `supabase/seed_reference_data.sql`). Until then `schemaReady:false`, live

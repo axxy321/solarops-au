@@ -168,9 +168,9 @@ describe('legal/support wording', () => {
 });
 
 describe('landing transparency', () => {
-  it('names the operator and India/AUD/pilot facts up front', async () => {
+  it('states India/AUD/pilot facts up front', async () => {
     const landing = await read('src/pages/LandingPage.tsx');
-    expect(landing).toContain('Ankur Vishwakarma, trading as SolarOps AU');
+    expect(landing).toContain('SolarOps AU — built and operated from India');
     expect(landing).toContain('built and operated from India');
     expect(landing).toContain('Pricing is in AUD');
     expect(landing).toContain('$19/job founding pilot');

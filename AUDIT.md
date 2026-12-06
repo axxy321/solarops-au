@@ -125,9 +125,9 @@ Already-tested and passing (prompt Phase 5/7 items): STC 6.6 kW Z3 2026=45, Z4 2
 - "README claims unverified" — table count wrong (24 vs 28); RLS/STC/state-machine/PDF claims check out in code + tests. Live-DB behaviour still unverified (Blockers).
 - "Built in 1 day, assume 10–20 hidden bugs" — audit found 6 real bugs + hygiene items, not 10–20. No hidden mock data, no dead features found; all listed pages exist and are wired.
 
-## 11. Blockers (not fixable from VM — owner: Ankur)
+## 11. Blockers (not fixable from VM — owner: operator)
 
-1. **Supabase schema not applied.** `/api/setup/status` reports `schemaReady:false`. Live signup, RLS behaviour, and end-to-end flows cannot be verified until Ankur runs `supabase/migrations/001_initial_schema.sql` then `supabase/seed_reference_data.sql` in the Supabase SQL Editor. All live-DB checks in Phases 4–6 are marked BLOCKED on this.
+1. **Supabase schema not applied.** `/api/setup/status` reports `schemaReady:false`. Live signup, RLS behaviour, and end-to-end flows cannot be verified until the operator runs `supabase/migrations/001_initial_schema.sql` then `supabase/seed_reference_data.sql` in the Supabase SQL Editor. All live-DB checks in Phases 4–6 are marked BLOCKED on this.
 2. **OTP_HMAC_SECRET value** must be set in Vercel env vars (and local `.env`) once B1 is fixed — needs a generated secret; the VM cannot set Vercel env vars via the MCP connector, but the CLI (already logged in) can.
 3. Binary assets (3 JPGs + 4 PNGs) cannot be pushed via the GitHub connector — excluded from every snapshot push; add from Mac if needed.
 

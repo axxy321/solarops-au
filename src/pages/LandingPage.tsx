@@ -245,7 +245,7 @@ export const LandingPage: React.FC = () => {
                 className="lg:col-span-6 flex flex-col justify-center"
               >
                 <p className="text-xs font-semibold text-slate-500">
-                  Ankur Vishwakarma, trading as SolarOps AU — built and operated from India for Australian solar &amp; battery installers
+                  SolarOps AU — built and operated from India for Australian solar &amp; battery installers
                   <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
                   NSW · QLD · VIC · SA · WA · TAS · ACT · NT
                 </p>
@@ -581,8 +581,7 @@ export const LandingPage: React.FC = () => {
               Straight answers before you start.
             </h2>
             <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">
-              SolarOps AU is built and operated from India by Ankur Vishwakarma, trading as
-              SolarOps AU, for Australian solar and battery installers. It is a job-record and
+              SolarOps AU is built and operated from India for Australian solar and battery installers. It is a job-record and
               evidence tool — not an Australian retailer, and it does not claim NETCC or Clean
               Energy Regulator approval. Pricing is in AUD, starting with the $19/job founding pilot.
             </p>
@@ -770,7 +769,7 @@ export const LandingPage: React.FC = () => {
           <div>
             <Logo markClassName="h-8 w-8" textClassName="text-sm" />
             <p className="mt-1 text-xs text-slate-500">
-              Ankur Vishwakarma, trading as SolarOps AU · Built and operated from India for Australian solar &amp; battery installers · Pricing in AUD · Support from India
+              SolarOps AU · Built and operated from India for Australian solar &amp; battery installers · Pricing in AUD · Support from India
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">

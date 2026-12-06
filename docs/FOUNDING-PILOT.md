@@ -146,7 +146,7 @@ after.
 > Hi [Name],
 >
 > I saw [specific true detail: e.g. you install batteries around
-> Newcastle / you're a NETCC Approved Seller in NSW]. I'm Ankur, a
+> Newcastle / you're a NETCC Approved Seller in NSW]. I'm a
 > developer in India building SolarOps AU for Australian solar and
 > battery installers.
 >
@@ -164,7 +164,7 @@ after.
 >
 > Worth a 20-minute call this week to see if it fits how you run jobs?
 >
-> Ankur Vishwakarma, trading as SolarOps AU (operated from India)
+> SolarOps AU (operated from India)
 
 ### LinkedIn / Facebook group message (short)
 

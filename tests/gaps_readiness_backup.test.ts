@@ -22,7 +22,7 @@ describe('operator transparency config', () => {
     expect(config.builtAndOperatedFrom).toBe('India');
     expect(config.supportLocation).toBe('India');
     expect(config.pricingCurrency).toBe('AUD');
-    expect(config.legalName).toBe('Ankur Vishwakarma, trading as SolarOps AU');
+    expect(config.legalName).toBe('SolarOps AU');
     expect(config.abn).toBeNull();
     expect(config.postalAddress).toBeNull();
     expect(config.missing).not.toContain('OPERATOR_LEGAL_NAME');
@@ -57,7 +57,7 @@ describe('operator transparency config', () => {
     expect(landing).toContain('tracking and record tools');
     expect(landing).toContain('Australian dollars (AUD)');
     expect(legal).toContain('accessed from India');
-    expect(legal).toContain('Ankur Vishwakarma');
+    expect(legal).toContain('SolarOps AU');
     expect(legal).toContain('does not claim NETCC approval');
     expect(legal).toContain('Australian Consumer Law');
     for (const source of [landing, legal, settings]) {

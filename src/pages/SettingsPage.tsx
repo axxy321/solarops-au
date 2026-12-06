@@ -1206,10 +1206,10 @@ export const SettingsPage: React.FC = () => {
             <p className="mt-2 text-xs text-slate-600">
               Operated by{' '}
               {data.integrations.operator?.legalName ||
-                'Ankur Vishwakarma, trading as SolarOps AU'}
+                'SolarOps AU'}
               {data.integrations.operator?.abn
                 ? ` (ABN ${data.integrations.operator.abn})`
-                : ', an individual based in India'}
+                : ', based in India'}
               .
             </p>
           </div>

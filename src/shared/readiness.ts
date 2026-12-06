@@ -94,7 +94,7 @@ export function operatorPublicConfig(env: EnvLike): OperatorPublicConfig {
     ...values,
     // Known operator identity; configured values above still take precedence.
     // ABN and postal address remain null unless actually configured.
-    legalName: values.legalName || 'Ankur Vishwakarma, trading as SolarOps AU',
+    legalName: values.legalName || 'SolarOps AU',
     configured: missing.length === 0,
     missing,
     builtAndOperatedFrom: 'India',

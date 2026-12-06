@@ -27,8 +27,8 @@ describe('LegalPage content', () => {
     const source = await readFile(path.join(root, 'src/pages/LegalPage.tsx'), 'utf8');
     expect(source).toContain('export function PrivacyPage()');
     expect(source).toContain('export function TermsPage()');
-    expect(source).toContain('Ankur Vishwakarma');
-    expect(source).toContain('individual based in India');
+    expect(source).toContain('SolarOps AU');
+    expect(source).toContain('based in India');
     expect(source).toContain('does not claim NETCC approval');
     expect(source).not.toContain('not yet published');
     expect(source).not.toMatch(/OPERATOR_[A-Z_]+/);
