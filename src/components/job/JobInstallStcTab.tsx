@@ -8,7 +8,7 @@ import { getAccreditationExpiryStatus } from '../../shared/compliance.ts';
 import { evaluateEvidenceReadiness, photoEvidenceStatus } from '../../shared/evidence.ts';
 import { buildStcHandoffDraft, stcHandoffMailto } from '../../shared/stcHandoff.ts';
 import type { Accreditation, JobBundle, StcValidationItem } from '../../shared/types.ts';
-import { StatusText } from '../UI.tsx';
+import { StatusText, formatStatusLabel } from '../UI.tsx';
 
 export const JobInstallStcTab: React.FC<{
   bundle: JobBundle;
@@ -249,7 +249,7 @@ export const JobInstallStcTab: React.FC<{
                       <div className="h-24 flex items-center justify-center text-xs text-slate-400">Stored</div>
                     )}
                     <div className="p-2 text-[11px]">
-                      <p className="font-semibold text-slate-800">{p.category}</p>
+                      <p className="font-semibold text-slate-800">{formatStatusLabel(p.category)}</p>
                       {(() => {
                         const status = photoEvidenceStatus(p);
                         return (
@@ -313,7 +313,7 @@ export const JobInstallStcTab: React.FC<{
                 {bundle.equipment.map((eq) => (
                   <div key={eq.id} className="px-3 py-2 flex items-center justify-between gap-2">
                     <div>
-                      <span className="font-semibold text-slate-800">{eq.type}</span>
+                      <span className="font-semibold text-slate-800">{formatStatusLabel(eq.type)}</span>
                       <span className="text-slate-400 mx-1.5">·</span>
                       <span className="text-slate-600">{eq.brand} {eq.model}</span>
                     </div>
@@ -325,7 +325,7 @@ export const JobInstallStcTab: React.FC<{
             <div className="mt-3 space-y-1 text-xs">
               {evidence.serialCoverage.map((row) => (
                 <p key={row.type} className={row.ok ? 'text-emerald-700' : 'text-red-700 font-semibold'}>
-                  {row.type} serials: {row.captured}/{row.expected} expected
+                  {formatStatusLabel(row.type)} serials: {row.captured}/{row.expected} expected
                 </p>
               ))}
               <p className={evidence.serialLabelPhotos > 0 ? 'text-slate-600' : 'text-amber-700 font-semibold'}>

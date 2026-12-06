@@ -387,6 +387,7 @@ export const AuthPage: React.FC = () => {
                       <button
                         key={item.key}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => switchMode(item.key)}
                         className={`relative rounded-md py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                           active ? 'text-[#0B1F3A]' : 'text-slate-600 hover:text-slate-900'
@@ -414,6 +415,7 @@ export const AuthPage: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.16 }}
+                    role="alert"
                     className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800"
                   >
                     {error || authError}
@@ -436,6 +438,7 @@ export const AuthPage: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.16 }}
+                    role="status"
                     className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900"
                   >
                     {message}
@@ -449,6 +452,7 @@ export const AuthPage: React.FC = () => {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.16 }}
+                    role="status"
                     className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900"
                   >
                     You have signed out.

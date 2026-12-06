@@ -3,8 +3,8 @@ import type { Request, Response, Router } from 'express';
 import { ensurePrivateStorageBucket, getAdminClient, PRIVATE_BUCKET } from './supabase.ts';
 
 /**
- * Every public table created by supabase/migrations 001 + 002
- * (003 only adds columns). This mirrors PUBLIC_TABLES in
+ * Every public table created by supabase/migrations 001 + 002 + 005
+ * (003/004 only add columns/rows). This mirrors PUBLIC_TABLES in
  * scripts/platform-backup.mjs; tests/cron_backup.test.ts cross-checks
  * both lists against the migration SQL so they cannot silently drift.
  */
@@ -49,6 +49,8 @@ export const PUBLIC_BACKUP_TABLES = [
   'schedule_events',
   'inventory_items',
   'inventory_reservations',
+  // 005_abn_trial_guard.sql
+  'trial_claims',
 ] as const;
 
 export const BACKUP_RETENTION_DAYS = 30;

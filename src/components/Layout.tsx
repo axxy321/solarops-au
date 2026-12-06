@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -29,6 +29,7 @@ import { prefetchListForRoute } from '../lib/api.ts';
 import { InstallerBottomNav } from './InstallerBottomNav.tsx';
 import { Logo } from './Logo.tsx';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAInstall.tsx';
+import { formatStatusLabel } from './UI.tsx';
 
 interface NavGroup {
   label: string;
@@ -145,6 +146,15 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
       ]
     : baseGroups;
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   const currentSection =
     location.pathname.startsWith('/jobs/')
       ? 'Job Record'
@@ -246,7 +256,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-5">
+              <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-5" aria-label="Mobile navigation">
                 {visibleGroups.map((group) => (
                   <div key={group.label}>
                     <p className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400">
@@ -292,6 +302,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
               onClick={() => setMobileMenuOpen(true)}
               className="lg:hidden rounded-md p-2 text-slate-600 hover:bg-slate-100 shrink-0"
               aria-label="Open menu"
+              aria-expanded={mobileMenuOpen}
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -307,6 +318,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-md">
               <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
+                aria-label="Search jobs by job number, customer, or address"
                 type="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
@@ -342,7 +354,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
                 <p className="text-xs font-semibold text-slate-900 leading-tight">
                   {activeMembership?.full_name}
                 </p>
-                <p className="text-[11px] text-slate-500 leading-tight">{activeMembership?.role}</p>
+                <p className="text-[11px] text-slate-500 leading-tight">{activeMembership?.role ? formatStatusLabel(activeMembership.role) : ''}</p>
               </div>
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B1F3A] text-xs font-bold text-amber-400 shrink-0">
                 {(activeMembership?.full_name || 'U')

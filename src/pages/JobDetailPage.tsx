@@ -405,6 +405,7 @@ export const JobDetailPage: React.FC = () => {
                 <button
                   key={t.key}
                   type="button"
+                  aria-pressed={isActive}
                   onClick={() => setActiveTab(t.key as TabKey)}
                   className={`relative rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                     isActive ? 'text-[#0B1F3A]' : 'text-slate-600 hover:text-slate-900'

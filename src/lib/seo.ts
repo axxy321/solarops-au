@@ -11,17 +11,17 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   '/': {
     title: 'SolarOps AU — Battery-Job Compliance Evidence Packs for Australian Installers',
     description:
-      'Battery-job compliance evidence pack for Australian solar and battery installers, built and operated from India. Track quoting, DNSP status, install evidence, STC readiness, handovers and invoicing in one job record. DNSP and STC submission remain manual.',
+      'Battery-job compliance evidence pack for Australian solar and battery installers, built and operated from India. DNSP and STC submission remain manual.',
   },
   '/manual': {
     title: 'How SolarOps AU Works — Step-by-Step Manual',
     description:
-      'Step-by-step manual for SolarOps AU: customers, survey, design, quotes, contract and DNSP tracking, install evidence, STC pack, handover, invoices and service for Australian solar and battery installers.',
+      'Step-by-step manual for SolarOps AU: customers, survey, quotes, DNSP tracking, install evidence, STC pack, handover and invoices for Australian installers.',
   },
   '/stc-trust': {
     title: 'STC Maths, Worked Examples — SolarOps AU',
     description:
-      'Transparent solar and battery STC worked examples: CER zone ratings, deeming years and battery factors shown with the formula. Verify postcode zone exceptions and current rules before relying on a count.',
+      'Transparent solar and battery STC worked examples with CER zone ratings, deeming years and battery factors. Verify current rules before relying on a count.',
   },
   '/guides': {
     title: 'Solar and Battery Installer Guides — SolarOps AU',
@@ -47,7 +47,7 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   '/terms': {
     title: 'Terms of Service — SolarOps AU',
     description:
-      'Terms for SolarOps AU, operated from India for Australian solar and battery installers. Pricing in AUD; DNSP and STC submissions remain manual and the installer or retailer remains responsible.',
+      'Terms for SolarOps AU, operated from India for Australian installers. Pricing in AUD; DNSP and STC submissions remain manual.',
   },
 };
 
@@ -98,4 +98,7 @@ export function applySeo(pathname: string): void {
     document.head.appendChild(canonical);
   }
   canonical.href = meta.canonical;
+  document.head.querySelectorAll<HTMLLinkElement>('link[rel="alternate"][hreflang]').forEach((el) => {
+    el.href = meta.canonical;
+  });
 }

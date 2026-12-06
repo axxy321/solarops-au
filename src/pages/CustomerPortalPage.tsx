@@ -59,7 +59,7 @@ export const CustomerPortalPage: React.FC = () => {
             {error}
           </div>
         )}
-        {!data && !error && <p className="mt-5 text-sm text-slate-600">Loading your job status…</p>}
+        {!data && !error && <p role="status" className="mt-5 text-sm text-slate-600">Loading your job status…</p>}
 
         {data && (
           <>

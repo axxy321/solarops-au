@@ -13,7 +13,7 @@ import type {
   PriceBookItem,
   TeamInvite,
 } from '../shared/types.ts';
-import { ErrorState, PageHeader, TableSkeleton } from '../components/UI.tsx';
+import { ConfirmModal, ErrorState, PageHeader, TableSkeleton, formatStatusLabel } from '../components/UI.tsx';
 
 interface SettingsPayload {
   company: Company;
@@ -170,6 +170,30 @@ export const SettingsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    path: string;
+    title: string;
+    description: string;
+    confirmLabel: string;
+    successNotice: string;
+  } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const confirmPendingDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleteBusy(true);
+    setError(null);
+    try {
+      await apiFetch(pendingDelete.path, { method: 'DELETE' });
+      setPendingDelete(null);
+      await load();
+      setNotice(pendingDelete.successNotice);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed. Please try again.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
 
   // Forms
   const [profileForm, setProfileForm] = useState(() => {
@@ -572,7 +596,7 @@ export const SettingsPage: React.FC = () => {
 
       {error && <ErrorState message={error} onRetry={load} />}
       {notice && (
-        <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+        <div role="status" className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
           {notice}
         </div>
       )}
@@ -594,6 +618,7 @@ export const SettingsPage: React.FC = () => {
           <button
             key={k}
             type="button"
+            aria-pressed={tab === k}
             onClick={() => setTab(k)}
             className={`rounded-md px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
               tab === k ? 'bg-white text-[#0B1F3A] shadow-sm' : 'text-slate-600 hover:text-slate-900'
@@ -761,7 +786,7 @@ export const SettingsPage: React.FC = () => {
                   <li key={factor.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
                     <span>
                       <span className="font-semibold text-slate-900">{factor.friendly_name || 'Authenticator app'}</span>{' '}
-                      <span className="text-xs text-slate-500">{factor.factor_type} · {factor.status}</span>
+                      <span className="text-xs text-slate-500">{formatStatusLabel(factor.factor_type)} · {formatStatusLabel(factor.status)}</span>
                     </span>
                     <button type="button" disabled={mfaBusy} onClick={() => void handleMfaUnenroll(factor.id)} className="text-xs font-semibold text-red-700 hover:underline disabled:opacity-50">
                       Remove factor
@@ -817,6 +842,7 @@ export const SettingsPage: React.FC = () => {
                 required
                 value={inviteForm.email}
                 onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+                aria-label="Invite team member email"
                 placeholder="Team member email address"
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
@@ -824,6 +850,7 @@ export const SettingsPage: React.FC = () => {
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
               <select
+                aria-label="Invite role"
                 value={inviteForm.role}
                 onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
                 className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -880,7 +907,7 @@ export const SettingsPage: React.FC = () => {
                     className="rounded-md border border-slate-300 px-2 py-1.5 text-xs bg-white"
                   >
                     {['OWNER', 'ADMIN', 'SALES', 'DESIGNER', 'INSTALLER', 'OFFICE', 'VIEWER'].map((role) => (
-                      <option key={role} value={role}>{role}</option>
+                      <option key={role} value={role}>{formatStatusLabel(role)}</option>
                     ))}
                   </select>
                   <button
@@ -906,15 +933,15 @@ export const SettingsPage: React.FC = () => {
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={async () => {
-                        try {
-                          await apiFetch(`/settings/members/${m.id}`, { method: 'DELETE' });
-                          await load();
-                          setNotice('Member removed.');
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : 'Member removal failed.');
-                        }
-                      }}
+                      onClick={() =>
+                        setPendingDelete({
+                          path: `/settings/members/${m.id}`,
+                          title: 'Remove team member',
+                          description: `Remove ${m.full_name} (${m.email}) from this workspace? This cannot be undone.`,
+                          confirmLabel: 'Remove member',
+                          successNotice: 'Member removed.',
+                        })
+                      }
                       className="text-xs font-semibold text-red-700 hover:underline"
                     >
                       Remove
@@ -933,16 +960,21 @@ export const SettingsPage: React.FC = () => {
                   <div>
                     <span className="font-medium">{inv.email}</span>
                     <span className="text-xs text-slate-500 ml-2">
-                      {inv.role} · {inv.status}
+                      {formatStatusLabel(inv.role)} · {formatStatusLabel(inv.status)}
                     </span>
                   </div>
                   {inv.status === 'PENDING' && (
                     <button
                       type="button"
-                      onClick={async () => {
-                        await apiFetch(`/settings/invites/${inv.id}`, { method: 'DELETE' });
-                        await load();
-                      }}
+                      onClick={() =>
+                        setPendingDelete({
+                          path: `/settings/invites/${inv.id}`,
+                          title: 'Revoke invitation',
+                          description: `Revoke the pending invitation for ${inv.email}? They will no longer be able to accept it.`,
+                          confirmLabel: 'Revoke invitation',
+                          successNotice: 'Invitation revoked.',
+                        })
+                      }
                       className="text-xs font-semibold text-red-700 hover:underline"
                     >
                       Revoke
@@ -961,6 +993,7 @@ export const SettingsPage: React.FC = () => {
           <form onSubmit={handleAddAcc} className="rounded-lg border border-slate-200 bg-white p-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
               required
+              aria-label="Accredited person full name"
               placeholder="Full Name *"
               value={accForm.full_name}
               onChange={(e) => setAccForm({ ...accForm, full_name: e.target.value })}
@@ -968,12 +1001,14 @@ export const SettingsPage: React.FC = () => {
             />
             <input
               required
+              aria-label="SAA accreditation number"
               placeholder="SAA Accreditation No. *"
               value={accForm.saa_accreditation_no}
               onChange={(e) => setAccForm({ ...accForm, saa_accreditation_no: e.target.value })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
             <select
+              aria-label="Accreditation type"
               value={accForm.accreditation_type}
               onChange={(e) => setAccForm({ ...accForm, accreditation_type: e.target.value })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -983,9 +1018,10 @@ export const SettingsPage: React.FC = () => {
               <option value="BATTERY">Battery</option>
               <option value="DESIGN_INSTALL">Design + Install</option>
             </select>
-            <AuDateInput required value={accForm.expiry_date} onChange={(v) => setAccForm({ ...accForm, expiry_date: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <AuDateInput aria-label="Accreditation expiry date" required value={accForm.expiry_date} onChange={(v) => setAccForm({ ...accForm, expiry_date: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             <input
               required
+              aria-label="Electrical licence number"
               placeholder="Electrical Licence No. *"
               value={accForm.licence_number}
               onChange={(e) => setAccForm({ ...accForm, licence_number: e.target.value })}
@@ -1009,7 +1045,7 @@ export const SettingsPage: React.FC = () => {
                         {a.full_name} · <span className="font-mono">{a.saa_accreditation_no}</span>
                       </p>
                       <p className="text-xs text-slate-500">
-                        {a.accreditation_type} · Licence {a.licence_number} · Expires {formatDateAU(a.expiry_date)}
+                        {formatStatusLabel(a.accreditation_type)} · Licence {a.licence_number} · Expires {formatDateAU(a.expiry_date)}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -1021,11 +1057,18 @@ export const SettingsPage: React.FC = () => {
                       )}
                       <button
                         type="button"
-                        onClick={async () => {
-                          await apiFetch(`/settings/accreditations/${a.id}`, { method: 'DELETE' });
-                          await load();
-                        }}
-                        className="text-slate-400 hover:text-red-700"
+                        aria-label={`Remove accreditation for ${a.full_name}`}
+                        title="Remove accreditation"
+                        onClick={() =>
+                          setPendingDelete({
+                            path: `/settings/accreditations/${a.id}`,
+                            title: 'Remove accreditation',
+                            description: `Remove the accreditation record for ${a.full_name}? Jobs that reference it keep their saved details.`,
+                            confirmLabel: 'Remove accreditation',
+                            successNotice: 'Accreditation removed.',
+                          })
+                        }
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -1043,6 +1086,7 @@ export const SettingsPage: React.FC = () => {
         <div className="space-y-6">
           <form onSubmit={handleAddEquipment} className="rounded-lg border border-slate-200 bg-white p-5 grid grid-cols-1 sm:grid-cols-4 gap-3">
             <select
+              aria-label="Equipment type"
               value={eqForm.type}
               onChange={(e) => setEqForm({ ...eqForm, type: e.target.value })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -1054,6 +1098,7 @@ export const SettingsPage: React.FC = () => {
             </select>
             <input
               required
+              aria-label="Equipment brand"
               placeholder="Brand *"
               value={eqForm.brand}
               onChange={(e) => setEqForm({ ...eqForm, brand: e.target.value })}
@@ -1061,6 +1106,7 @@ export const SettingsPage: React.FC = () => {
             />
             <input
               required
+              aria-label="Equipment model"
               placeholder="Model *"
               value={eqForm.model}
               onChange={(e) => setEqForm({ ...eqForm, model: e.target.value })}
@@ -1069,12 +1115,14 @@ export const SettingsPage: React.FC = () => {
             <input
               type="number"
               step="0.01"
+              aria-label="Capacity in kW or kWh"
               placeholder="kW or kWh"
               value={eqForm.capacity_value}
               onChange={(e) => setEqForm({ ...eqForm, capacity_value: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
             <input
+              aria-label="CEC listing reference"
               placeholder="CEC Listing Ref"
               value={eqForm.cec_listing_ref}
               onChange={(e) => setEqForm({ ...eqForm, cec_listing_ref: e.target.value })}
@@ -1083,6 +1131,7 @@ export const SettingsPage: React.FC = () => {
             <input
               type="number"
               step="0.01"
+              aria-label="Unit cost in AUD"
               placeholder="Unit Cost AUD"
               value={eqForm.unit_cost_aud}
               onChange={(e) => setEqForm({ ...eqForm, unit_cost_aud: Number(e.target.value) })}
@@ -1109,18 +1158,25 @@ export const SettingsPage: React.FC = () => {
               data.equipmentLibrary.map((eq) => (
                 <div key={eq.id} className="px-5 py-3 flex items-center justify-between text-sm">
                   <div>
-                    <span className="font-semibold">{eq.type}</span> · {eq.brand} {eq.model} ({eq.capacity_value})
+                    <span className="font-semibold">{formatStatusLabel(eq.type)}</span> · {eq.brand} {eq.model} ({eq.capacity_value})
                     <span className="text-xs text-slate-500 ml-2">
                       {eq.cec_approved ? 'CEC Approved' : 'Unverified'} · {formatAud(eq.unit_cost_aud)}
                     </span>
                   </div>
                   <button
                     type="button"
-                    onClick={async () => {
-                      await apiFetch(`/settings/equipment-library/${eq.id}`, { method: 'DELETE' });
-                      await load();
-                    }}
-                    className="text-slate-400 hover:text-red-700"
+                    aria-label={`Remove equipment ${eq.brand} ${eq.model}`}
+                    title="Remove equipment"
+                    onClick={() =>
+                      setPendingDelete({
+                        path: `/settings/equipment-library/${eq.id}`,
+                        title: 'Remove equipment model',
+                        description: `Remove ${eq.brand} ${eq.model} from the equipment library? Existing jobs keep their saved details.`,
+                        confirmLabel: 'Remove model',
+                        successNotice: 'Equipment model removed.',
+                      })
+                    }
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1136,6 +1192,7 @@ export const SettingsPage: React.FC = () => {
         <div className="space-y-6">
           <form onSubmit={handleAddPriceBook} className="rounded-lg border border-slate-200 bg-white p-5 grid grid-cols-1 sm:grid-cols-5 gap-3">
             <select
+              aria-label="Price book category"
               value={priceForm.category}
               onChange={(e) => setPriceForm({ ...priceForm, category: e.target.value })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -1147,6 +1204,7 @@ export const SettingsPage: React.FC = () => {
             </select>
             <input
               required
+              aria-label="Price book line item name"
               placeholder="Line Item Name *"
               value={priceForm.name}
               onChange={(e) => setPriceForm({ ...priceForm, name: e.target.value })}
@@ -1155,6 +1213,7 @@ export const SettingsPage: React.FC = () => {
             <input
               type="number"
               step="0.01"
+              aria-label="Price in AUD"
               placeholder="Price AUD"
               value={priceForm.unit_price_aud}
               onChange={(e) => setPriceForm({ ...priceForm, unit_price_aud: Number(e.target.value) })}
@@ -1174,18 +1233,25 @@ export const SettingsPage: React.FC = () => {
                   <div>
                     <span className="font-semibold">{item.name}</span>
                     <span className="text-xs text-slate-500 ml-2">
-                      {item.category} · per {item.unit}
+                      {formatStatusLabel(item.category)} · per {item.unit}
                     </span>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-semibold">{formatAud(item.unit_price_aud)}</span>
                     <button
                       type="button"
-                      onClick={async () => {
-                        await apiFetch(`/settings/price-book/${item.id}`, { method: 'DELETE' });
-                        await load();
-                      }}
-                      className="text-slate-400 hover:text-red-700"
+                      aria-label={`Remove price book item ${item.name}`}
+                      title="Remove price book item"
+                      onClick={() =>
+                        setPendingDelete({
+                          path: `/settings/price-book/${item.id}`,
+                          title: 'Remove price book item',
+                          description: `Remove "${item.name}" from the price book? Existing quotes keep their saved prices.`,
+                          confirmLabel: 'Remove item',
+                          successNotice: 'Price book item removed.',
+                        })
+                      }
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-500 hover:bg-red-50 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1413,7 +1479,7 @@ export const SettingsPage: React.FC = () => {
             <div>
               <p className="text-xs text-slate-500">Current Subscription Plan</p>
               <p className="text-lg font-bold text-[#0B1F3A] mt-0.5">
-                {data.company.subscription_plan} · <span className="font-mono text-sm">{data.company.subscription_status}</span>
+                {formatStatusLabel(data.company.subscription_plan || '')} · <span className="text-sm">{formatStatusLabel(data.company.subscription_status || '')}</span>
               </p>
               {data.billing && (
                 <p className="mt-1 text-xs text-slate-600">
@@ -1466,6 +1532,16 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={pendingDelete !== null}
+        title={pendingDelete?.title || 'Confirm'}
+        description={pendingDelete?.description || ''}
+        confirmLabel={pendingDelete?.confirmLabel || 'Confirm'}
+        busy={deleteBusy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={confirmPendingDelete}
+      />
     </div>
   );
 };

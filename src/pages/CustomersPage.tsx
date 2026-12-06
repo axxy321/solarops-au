@@ -12,7 +12,7 @@ import {
   type CsvPreview,
   type CustomerImportData,
 } from '../shared/csvImport.ts';
-import { ConfirmModal, EmptyState, ErrorState, Modal, PageHeader, TableSkeleton } from '../components/UI.tsx';
+import { ConfirmModal, EmptyState, ErrorState, Modal, PageHeader, TableSkeleton, formatStatusLabel } from '../components/UI.tsx';
 
 const AU_STATES = ['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT'] as const;
 
@@ -374,7 +374,7 @@ export const CustomersPage: React.FC = () => {
                     <p className="mt-2 text-sm text-slate-700 [overflow-wrap:anywhere]">{c.email}</p>
                     <p className="text-xs text-slate-500 font-mono tabular-nums break-all">{c.phone}</p>
                     <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      {c.property_type}
+                      {formatStatusLabel(c.property_type)}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col gap-2">
@@ -438,13 +438,14 @@ export const CustomersPage: React.FC = () => {
                         postcode: c.postcode,
                       })}
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-600 hidden lg:table-cell">{c.property_type}</td>
+                    <td className="py-3 px-4 text-xs text-slate-600 hidden lg:table-cell">{formatStatusLabel(c.property_type)}</td>
                     <td className="py-3 px-4 text-right">
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(c)}
                         title="Archive customer"
-                        className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                        aria-label={`Archive customer ${c.first_name} ${c.last_name}`}
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

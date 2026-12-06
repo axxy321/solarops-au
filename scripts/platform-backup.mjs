@@ -66,8 +66,8 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /**
- * Every public table created by supabase/migrations 001 + 002
- * (003 only adds columns). Keep in sync when a migration adds a table;
+ * Every public table created by supabase/migrations 001 + 002 + 005
+ * (003/004 only add columns/rows). Keep in sync when a migration adds a table;
  * tests/platform_backup.test.ts cross-checks this list against the SQL.
  */
 export const PUBLIC_TABLES = [
@@ -111,6 +111,8 @@ export const PUBLIC_TABLES = [
   'schedule_events',
   'inventory_items',
   'inventory_reservations',
+  // 005_abn_trial_guard.sql
+  'trial_claims',
 ];
 
 export const DEFAULT_BUCKET = 'solarops-private';

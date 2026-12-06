@@ -33,7 +33,7 @@ describe('platform-backup table list', () => {
   it('matches every public table created by the migrations', async () => {
     const sql = (
       await Promise.all(
-        ['001_initial_schema.sql', '002_gap_closure.sql', '003_xero_account_codes.sql'].map(
+        ['001_initial_schema.sql', '002_gap_closure.sql', '003_xero_account_codes.sql', '004_stc_accuracy.sql', '005_abn_trial_guard.sql'].map(
           (file) => readFile(path.join(root, 'supabase/migrations', file), 'utf8'),
         ),
       )

@@ -4,6 +4,7 @@ import { apiFetch } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { createCompanySchema } from '../shared/validators.ts';
 import { LogoMark } from '../components/Logo.tsx';
+import { formatStatusLabel } from '../components/UI.tsx';
 
 const AU_STATES = ['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT'] as const;
 
@@ -172,7 +173,7 @@ export const OnboardingPage: React.FC = () => {
                           {inv.company?.name || 'Solar Installation Company'}
                         </p>
                         <p className="text-xs text-slate-600">
-                          Invited as {inv.role} · {inv.company?.state}
+                          Invited as {formatStatusLabel(inv.role)} · {inv.company?.state}
                         </p>
                       </div>
                       <button

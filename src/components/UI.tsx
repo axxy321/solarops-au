@@ -137,14 +137,54 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   IN_PROGRESS: { label: 'In Progress', color: 'text-sky-700' },
   RESOLVED: { label: 'Resolved', color: 'text-emerald-700' },
   DONE: { label: 'Completed', color: 'text-emerald-700' },
+  PENDING: { label: 'Pending', color: 'text-amber-700' },
+  OWNER: { label: 'Owner', color: 'text-slate-700' },
+  ADMIN: { label: 'Admin', color: 'text-slate-700' },
+  SALES: { label: 'Sales', color: 'text-slate-700' },
+  DESIGNER: { label: 'Designer', color: 'text-slate-700' },
+  INSTALLER: { label: 'Installer', color: 'text-slate-700' },
+  OFFICE: { label: 'Office', color: 'text-slate-700' },
+  VIEWER: { label: 'Viewer', color: 'text-slate-700' },
+  INSTALL: { label: 'Install', color: 'text-slate-700' },
+  DESIGN: { label: 'Design', color: 'text-slate-700' },
+  BATTERY: { label: 'Battery', color: 'text-slate-700' },
+  DESIGN_INSTALL: { label: 'Design + Install', color: 'text-slate-700' },
+  PANEL: { label: 'Panel', color: 'text-slate-700' },
+  INVERTER: { label: 'Inverter', color: 'text-slate-700' },
+  LABOUR: { label: 'Labour', color: 'text-slate-700' },
+  TRAVEL: { label: 'Travel', color: 'text-slate-700' },
+  ADDER: { label: 'Site Adder', color: 'text-slate-700' },
+  OTHER: { label: 'Other', color: 'text-slate-700' },
+  RESIDENTIAL: { label: 'Residential', color: 'text-slate-700' },
+  COMMERCIAL: { label: 'Commercial', color: 'text-slate-700' },
+  STRATA: { label: 'Strata', color: 'text-slate-700' },
+  RURAL: { label: 'Rural', color: 'text-slate-700' },
+  FREE_TRIAL: { label: 'Free Trial', color: 'text-slate-700' },
+  SOLO: { label: 'Solo', color: 'text-slate-700' },
+  TEAM: { label: 'Team', color: 'text-slate-700' },
+  BUSINESS: { label: 'Business', color: 'text-slate-700' },
+  PAY_PER_JOB: { label: 'Pay Per Job', color: 'text-slate-700' },
+  TRIALING: { label: 'Trialing', color: 'text-amber-700' },
+  ACTIVE: { label: 'Active', color: 'text-emerald-700' },
+  INACTIVE: { label: 'Inactive', color: 'text-slate-600' },
+  PAST_DUE: { label: 'Past Due', color: 'text-red-700' },
+  CANCELED: { label: 'Cancelled', color: 'text-red-700' },
+  totp: { label: 'TOTP', color: 'text-slate-700' },
+  verified: { label: 'Verified', color: 'text-emerald-700' },
+  unverified: { label: 'Unverified', color: 'text-amber-700' },
 };
 
 export function formatStatusLabel(status: string): string {
-  return STATUS_LABELS[status]?.label || status.replace(/_/g, ' ');
+  if (STATUS_LABELS[status]) return STATUS_LABELS[status].label;
+  // Never show a raw SCREAMING_SNAKE enum to users.
+  return status
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export const StatusText: React.FC<{ status: JobStatus | string }> = ({ status }) => {
-  const meta = STATUS_LABELS[status] || { label: status.replace(/_/g, ' '), color: 'text-slate-700' };
+  const meta = STATUS_LABELS[status] || { label: formatStatusLabel(status), color: 'text-slate-700' };
   return (
     <span className={`font-semibold text-xs whitespace-nowrap ${meta.color}`}>
       {meta.label}
@@ -161,6 +201,7 @@ export const Modal: React.FC<{
 }> = ({ open, title, onClose, children, maxWidth = 'max-w-xl' }) => {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -169,6 +210,23 @@ export const Modal: React.FC<{
     closeRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      // Keep keyboard focus inside the dialog while it is open.
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
@@ -197,6 +255,7 @@ export const Modal: React.FC<{
           aria-labelledby={titleId}
         >
           <motion.div
+            ref={panelRef}
             initial={{ opacity: 0, scale: 0.97, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
@@ -248,8 +307,9 @@ export const ConfirmModal: React.FC<{
     <div className="mt-6 flex items-center justify-end gap-3">
       <button
         type="button"
+        disabled={busy}
         onClick={onCancel}
-        className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] transition-all duration-150"
+        className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 active:scale-[0.98] transition-all duration-150"
       >
         Cancel
       </button>

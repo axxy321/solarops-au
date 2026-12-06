@@ -57,9 +57,9 @@ export const AcceptancePage: React.FC = () => {
       <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">SolarOps AU customer acceptance</p>
         <h1 className="mt-2 text-2xl font-bold text-[#0B1F3A]">Review and accept</h1>
-        {error && <div className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
-        {notice && <div className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div>}
-        {!data && !error && <p className="mt-5 text-sm text-slate-600">Loading your document…</p>}
+        {error && <div role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+        {notice && <div role="status" className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</div>}
+        {!data && !error && <p role="status" className="mt-5 text-sm text-slate-600">Loading your document…</p>}
         {data && (
           <>
             <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-2">

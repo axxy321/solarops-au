@@ -6,7 +6,7 @@ import { AlertCircle, CheckCircle2, Plus, Wrench } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import type { ComplaintRecord, Job, ServiceRecord } from '../shared/types.ts';
 import { formatAddressLine } from '../shared/format.ts';
-import { EmptyState, ErrorState, Modal, PageHeader, StatusText, TableSkeleton } from '../components/UI.tsx';
+import { EmptyState, ErrorState, Modal, PageHeader, StatusText, TableSkeleton, formatStatusLabel } from '../components/UI.tsx';
 
 export const ServicePage: React.FC = () => {
   const [services, setServices] = useState<Array<ServiceRecord & { job?: Job }>>([]);
@@ -134,7 +134,7 @@ export const ServicePage: React.FC = () => {
                       {s.job?.job_number || s.job_id.slice(0, 8)}
                     </Link>
                   </td>
-                  <td className="py-3 px-4 font-medium">{s.service_type.replace(/_/g, ' ')}</td>
+                  <td className="py-3 px-4 font-medium">{formatStatusLabel(s.service_type)}</td>
                   <td className="py-3 px-4 font-mono text-xs">{formatDateAU(s.due_date)}</td>
                   <td className="py-3 px-4 text-xs text-slate-600">
                     {formatDateTimeAU(s.scheduled_at, 'Not scheduled')}
@@ -372,7 +372,7 @@ export const ComplaintsPage: React.FC = () => {
                 return (
                   <tr key={c.id} className={isOverdue ? 'bg-red-50/70' : 'hover:bg-slate-50'}>
                     <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">{c.category}</div>
+                      <div className="font-semibold text-slate-900">{formatStatusLabel(c.category)}</div>
                       {c.job && (
                         <Link to={`/jobs/${c.job.id}`} className="font-mono text-xs text-[#0B1F3A] hover:underline">
                           {c.job.job_number}

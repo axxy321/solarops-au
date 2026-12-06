@@ -51,6 +51,7 @@ export const InstallerBottomNav: React.FC = () => {
         <button
           key={k}
           type="button"
+          aria-current={activeTab === k ? 'page' : undefined}
           onClick={() => {
             const jobId = searchParams.get('jobId');
             navigate(jobId ? `/installs?tab=${k}&jobId=${encodeURIComponent(jobId)}` : `/installs?tab=${k}`);

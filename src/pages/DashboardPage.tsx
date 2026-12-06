@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowUpRight, Briefcase, Plus } from 'lucide-react';
 import { apiFetch, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import type { Accreditation, Job } from '../shared/types.ts';
 import { formatAddressLine } from '../shared/format.ts';
-import { EmptyState, ErrorState, PageHeader, StatusText, TableSkeleton } from '../components/UI.tsx';
+import { EmptyState, ErrorState, PageHeader, StatusText, TableSkeleton, formatStatusLabel } from '../components/UI.tsx';
 
 interface DashboardData {
   kpis: {
@@ -207,7 +207,7 @@ export const DashboardPage: React.FC = () => {
                 {data.expiringAccreditations.map((acc) => (
                   <div key={acc.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium text-red-950">
-                      {acc.full_name} · SAA {acc.saa_accreditation_no} · {acc.accreditation_type}
+                      {acc.full_name} · SAA {acc.saa_accreditation_no} · {formatStatusLabel(acc.accreditation_type)}
                     </span>
                     <span className="font-mono text-xs font-semibold text-red-800 tabular-nums">
                       {acc.expiryInfo.status === 'EXPIRED'

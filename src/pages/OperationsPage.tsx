@@ -134,7 +134,7 @@ export const OperationsPage: React.FC = () => {
 
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-bold text-[#0B1F3A]">DNSP / STC / scheme deadline queue</h2>
-        {data.deadlines.length === 0 ? <p className="mt-3 text-sm text-slate-600">No open deadline items.</p> : <ul className="mt-4 space-y-2 text-sm">{data.deadlines.map((d, i) => <li key={`${d.type}-${d.jobId}-${i}`} className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2"><span className="min-w-0 break-words"><strong>{d.type}</strong> {d.jobNumber} — {d.label}</span><span className="text-slate-500">{d.dueDate ? formatDateAU(d.dueDate) : 'No date'} · {formatStatusLabel(String(d.status ?? ''))}</span></li>)}</ul>}
+        {data.deadlines.length === 0 ? <p className="mt-3 text-sm text-slate-600">No open deadline items.</p> : <ul className="mt-4 space-y-2 text-sm">{data.deadlines.map((d, i) => <li key={`${d.type}-${d.jobId}-${i}`} className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2"><span className="min-w-0 break-words"><strong>{formatStatusLabel(String(d.type))}</strong> {d.jobNumber} — {d.label}</span><span className="text-slate-500">{d.dueDate ? formatDateAU(d.dueDate) : 'No date'} · {formatStatusLabel(String(d.status ?? ''))}</span></li>)}</ul>}
       </section>
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-bold text-[#0B1F3A]">Design checks needing attention</h2>

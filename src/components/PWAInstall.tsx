@@ -103,7 +103,7 @@ export const PWAInstallButton: React.FC = () => {
           // Portal to body: this button lives in the backdrop-blur header,
           // which would otherwise become the containing block for `fixed`
           // and push the modal above the viewport on iPhone.
-          <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/60 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-label="Install SolarOps AU on iPhone or iPad">
+          <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/60 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-label="Install SolarOps AU on iPhone or iPad" onClick={(e) => { if (e.target === e.currentTarget) setShowIOSGuide(false); }}>
             <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-lg border border-slate-200 bg-white p-6 shadow-xl">
               <h3 className="text-base font-bold text-slate-900">Install SolarOps AU on iPhone / iPad</h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">
@@ -111,6 +111,7 @@ export const PWAInstallButton: React.FC = () => {
                 2. Scroll down and select <strong>Add to Home Screen</strong> for offline field access.
               </p>
               <button
+                autoFocus
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
                 className="mt-5 w-full rounded-md bg-[#0B1F3A] py-2.5 text-sm font-semibold text-white hover:bg-[#132C4E]"
@@ -159,6 +160,9 @@ export const OfflineSyncBanner: React.FC<{ onSynced?: () => void }> = ({ onSynce
           setPendingCount(res.remaining);
           if (res.synced > 0) onSynced?.();
         })
+        .catch(() => {
+          // Keep the pending banner visible; a later check retries.
+        })
         .finally(() => setSyncing(false));
     }
   }, [isOnline, pendingCount, syncing, onSynced]);
@@ -166,7 +170,7 @@ export const OfflineSyncBanner: React.FC<{ onSynced?: () => void }> = ({ onSynce
   if (isOnline && pendingCount === 0) return null;
 
   return (
-    <div className="fixed bottom-[calc(var(--bottom-nav-height)+0.75rem)] md:bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-950 shadow-md">
+    <div role="status" className="fixed bottom-[calc(var(--bottom-nav-height)+0.75rem)] md:bottom-4 right-4 z-50 flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-950 shadow-md">
       {!isOnline ? (
         <>
           <WifiOff className="h-4 w-4 text-amber-700 shrink-0" />
@@ -181,10 +185,15 @@ export const OfflineSyncBanner: React.FC<{ onSynced?: () => void }> = ({ onSynce
             disabled={syncing}
             onClick={async () => {
               setSyncing(true);
-              const res = await syncOfflineQueue();
-              setPendingCount(res.remaining);
-              if (res.synced > 0) onSynced?.();
-              setSyncing(false);
+              try {
+                const res = await syncOfflineQueue();
+                setPendingCount(res.remaining);
+                if (res.synced > 0) onSynced?.();
+              } catch {
+                // Keep the pending banner visible; the next auto-sync retries.
+              } finally {
+                setSyncing(false);
+              }
             }}
             className="rounded bg-[#0B1F3A] px-2.5 py-1 text-white hover:bg-[#132C4E] disabled:opacity-50"
           >

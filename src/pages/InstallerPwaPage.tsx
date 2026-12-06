@@ -29,7 +29,7 @@ import {
   type JobBundle,
   type PhotoCategory,
 } from '../shared/types.ts';
-import { EmptyState, ErrorState, PageHeader, StatusText } from '../components/UI.tsx';
+import { EmptyState, ErrorState, PageHeader, StatusText, formatStatusLabel } from '../components/UI.tsx';
 
 type MobileTab = 'today' | 'job' | 'photos' | 'serials';
 
@@ -756,7 +756,7 @@ export const InstallerPwaPage: React.FC = () => {
               bundle.equipment.map((eq) => (
                 <div key={eq.id} className="px-5 py-3.5 flex items-center justify-between text-sm">
                   <div>
-                    <span className="font-semibold text-slate-900">{eq.type}</span>
+                    <span className="font-semibold text-slate-900">{formatStatusLabel(eq.type)}</span>
                     <span className="text-slate-400 mx-1.5">·</span>
                     <span className="text-slate-600">
                       {eq.brand} {eq.model}
