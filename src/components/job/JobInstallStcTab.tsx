@@ -1,8 +1,11 @@
+import { formatDateAU, formatDateTimeAU } from '../../lib/formatDate.ts';
+import { AuDateInput } from '../AuDateInput.tsx';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Download, HardHat, ShieldCheck, Smartphone, XCircle } from 'lucide-react';
-import { apiFetch, downloadProtectedPdf, formatAud } from '../../lib/api.ts';
+import { apiFetch, downloadProtectedPdf as downloadProtectedFile, formatAud } from '../../lib/api.ts';
 import { getAccreditationExpiryStatus } from '../../shared/compliance.ts';
+import { evaluateEvidenceReadiness, photoEvidenceStatus } from '../../shared/evidence.ts';
 import type { Accreditation, JobBundle, StcValidationItem } from '../../shared/types.ts';
 import { StatusText } from '../UI.tsx';
 
@@ -36,6 +39,21 @@ export const JobInstallStcTab: React.FC<{
   const [notice, setNotice] = useState<string | null>(null);
 
   const failedChecks = stcValidation.filter((v) => v.status === 'FAIL');
+  const evidence = evaluateEvidenceReadiness({
+    photos: bundle.photos,
+    equipment: bundle.equipment,
+    design: bundle.design,
+    install: bundle.install,
+  });
+
+  const handleDownload = async (path: string, filename: string) => {
+    setError(null);
+    try {
+      await downloadProtectedFile(path, filename);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Download failed.');
+    }
+  };
 
   const handleSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,7 +143,7 @@ export const JobInstallStcTab: React.FC<{
                 return (
                   <option key={inst.id} value={inst.id} disabled={exp.status === 'EXPIRED'}>
                     {inst.full_name} (SAA {inst.saa_accreditation_no}) —{' '}
-                    {exp.status === 'EXPIRED' ? `EXPIRED ${inst.expiry_date}` : `Exp ${inst.expiry_date}`}
+                    {exp.status === 'EXPIRED' ? `EXPIRED ${formatDateAU(inst.expiry_date)}` : `Exp ${formatDateAU(inst.expiry_date)}`}
                   </option>
                 );
               })}
@@ -133,13 +151,7 @@ export const JobInstallStcTab: React.FC<{
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Scheduled Install Date *</label>
-            <input
-              type="date"
-              required
-              value={schedDate}
-              onChange={(e) => setSchedDate(e.target.value)}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput required value={schedDate} onChange={(v) => setSchedDate(v)} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <button
             type="submit"
@@ -174,9 +186,23 @@ export const JobInstallStcTab: React.FC<{
                     )}
                     <div className="p-2 text-[11px]">
                       <p className="font-semibold text-slate-800">{p.category}</p>
-                      <p className={p.has_gps ? 'text-emerald-700 font-mono' : 'text-amber-700 font-semibold'}>
-                        {p.has_gps ? `${p.gps_lat?.toFixed(4)}, ${p.gps_lng?.toFixed(4)}` : 'GPS missing'}
-                      </p>
+                      {(() => {
+                        const status = photoEvidenceStatus(p);
+                        return (
+                          <>
+                            <p className={status.hasTimestamp ? 'text-emerald-700' : 'text-amber-700 font-semibold'}>
+                              {status.hasTimestamp
+                                ? `Timestamp: ${formatDateTimeAU(p.taken_at)}`
+                                : 'Timestamp missing'}
+                            </p>
+                            <p className={status.hasGeotag ? 'text-emerald-700 font-mono' : 'text-amber-700 font-semibold'}>
+                              {status.hasGeotag
+                                ? `Geotag: ${p.gps_lat?.toFixed(4)}, ${p.gps_lng?.toFixed(4)}`
+                                : 'Geotag missing'}
+                            </p>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
                 ))}
@@ -204,7 +230,47 @@ export const JobInstallStcTab: React.FC<{
                 ))}
               </div>
             )}
+            <div className="mt-3 space-y-1 text-xs">
+              {evidence.serialCoverage.map((row) => (
+                <p key={row.type} className={row.ok ? 'text-emerald-700' : 'text-red-700 font-semibold'}>
+                  {row.type} serials: {row.captured}/{row.expected} expected
+                </p>
+              ))}
+              <p className={evidence.serialLabelPhotos > 0 ? 'text-slate-600' : 'text-amber-700 font-semibold'}>
+                Serial-label photos: {evidence.serialLabelPhotos} for {evidence.totalSerials} serial number(s)
+              </p>
+            </div>
           </div>
+        </div>
+
+        {/* Missing-evidence blockers / warnings before handover or STC pack */}
+        <div className="mt-6 border-t border-slate-200 pt-5">
+          <h4 className="text-xs font-bold text-slate-700 mb-2">
+            Evidence Readiness — Before Handover / STC Pack
+          </h4>
+          {evidence.blockers.length === 0 ? (
+            <p className="text-xs text-emerald-700 font-semibold">
+              No missing-evidence blockers. Handover pack: {bundle.handover?.generated_at ? 'generated' : 'not generated yet'}.
+            </p>
+          ) : (
+            <ul className="rounded-md border border-red-200 bg-red-50 px-4 py-3 space-y-1">
+              {evidence.blockers.map((blocker) => (
+                <li key={blocker} className="text-xs text-red-800 flex items-start gap-1.5">
+                  <XCircle className="h-3.5 w-3.5 shrink-0 mt-px" />
+                  {blocker}
+                </li>
+              ))}
+            </ul>
+          )}
+          {evidence.warnings.length > 0 && (
+            <ul className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 space-y-1">
+              {evidence.warnings.map((warning) => (
+                <li key={warning} className="text-xs text-amber-800">
+                  Warning (does not block): {warning}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 
@@ -220,19 +286,34 @@ export const JobInstallStcTab: React.FC<{
               Every compliance check must PASS before STC claim can be marked Ready or Submitted.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              downloadProtectedPdf(
-                `/jobs/${bundle.job.id}/stc/pack.pdf`,
-                `STC-Evidence-Pack-${bundle.job.job_number}.pdf`
-              )
-            }
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Download STC Pack PDF
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                handleDownload(
+                  `/jobs/${bundle.job.id}/stc/pack.pdf`,
+                  `STC-Evidence-Pack-${bundle.job.job_number}.pdf`
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download STC Pack PDF
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                handleDownload(
+                  `/jobs/${bundle.job.id}/stc/pack.zip`,
+                  `STC-Agent-Pack-${bundle.job.job_number}.zip`
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#132C4E]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download STC Agent Pack (ZIP)
+            </button>
+          </div>
         </div>
 
         {/* Validation Checklist */}

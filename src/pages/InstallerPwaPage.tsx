@@ -1,3 +1,4 @@
+import { formatDateAU, formatDateTimeAU } from '../lib/formatDate.ts';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -458,7 +459,7 @@ export const InstallerPwaPage: React.FC = () => {
                     {j.customer ? `${j.customer.first_name} ${j.customer.last_name} · ${j.customer.phone}` : ''}
                   </p>
                   <p className="mt-1 text-xs font-mono text-slate-500">
-                    Scheduled: {j.scheduled_date || 'Not scheduled'}
+                    Scheduled: {formatDateAU(j.scheduled_date, 'Not scheduled')}
                   </p>
                 </button>
               ))}
@@ -562,7 +563,7 @@ export const InstallerPwaPage: React.FC = () => {
               />
               {bundle.install?.installer_signed_at && (
                 <p className="mt-1.5 text-xs font-mono text-emerald-700">
-                  Signed at {bundle.install.installer_signed_at}
+                  Signed at {formatDateTimeAU(bundle.install.installer_signed_at)}
                 </p>
               )}
             </div>

@@ -1,10 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { Download, Pencil, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
 import { apiFetch, exportToCsv, getListCache, setListCache } from '../lib/api.ts';
 import { applyCustomerCreate, applyCustomerDelete, applyCustomerUpdate } from '../lib/customerList.ts';
 import type { Customer } from '../shared/types.ts';
 import { formatAddressLine } from '../shared/format.ts';
 import { customerSchema } from '../shared/validators.ts';
+import {
+  customerCsvTemplate,
+  validateCustomerCsv,
+  type CsvImportResult,
+  type CsvPreview,
+  type CustomerImportData,
+} from '../shared/csvImport.ts';
 import { ConfirmModal, EmptyState, ErrorState, Modal, PageHeader, TableSkeleton } from '../components/UI.tsx';
 
 const AU_STATES = ['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT'] as const;
@@ -22,6 +29,13 @@ export const CustomersPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsv, setImportCsv] = useState('');
+  const [importFileName, setImportFileName] = useState('');
+  const [importPreview, setImportPreview] = useState<CsvPreview<CustomerImportData> | null>(null);
+  const [importResult, setImportResult] = useState<CsvImportResult | null>(null);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importErr, setImportErr] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     first_name: '',
@@ -185,6 +199,61 @@ export const CustomersPage: React.FC = () => {
     }
   };
 
+  const downloadCustomerTemplate = () => {
+    const blob = new Blob([customerCsvTemplate()], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'solarops-customers-template.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+
+  const handleImportFile = async (file: File | undefined) => {
+    if (!file) return;
+    setImportErr(null);
+    setImportResult(null);
+    try {
+      const text = await file.text();
+      setImportCsv(text);
+      setImportFileName(file.name);
+      // Preview only: nothing is created until Import is clicked, and the
+      // server re-validates the same CSV text before inserting.
+      setImportPreview(validateCustomerCsv(text, { existingEmails: customers.map((c) => c.email) }));
+    } catch {
+      setImportErr('Could not read that file. Choose a .csv file and try again.');
+    }
+  };
+
+  const handleImportCommit = async () => {
+    if (!importCsv || !importPreview || importPreview.valid.length === 0) return;
+    setImportBusy(true);
+    setImportErr(null);
+    try {
+      const result = await apiFetch<CsvImportResult>('/import/customers', {
+        method: 'POST',
+        body: JSON.stringify({ csv: importCsv }),
+      });
+      setImportResult(result);
+      await load();
+    } catch (err) {
+      setImportErr(err instanceof Error ? err.message : 'Customer import failed. Nothing was imported by this request.');
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const closeImport = () => {
+    setImportOpen(false);
+    setImportCsv('');
+    setImportFileName('');
+    setImportPreview(null);
+    setImportResult(null);
+    setImportErr(null);
+  };
+
   return (
     <div>
       <PageHeader
@@ -217,6 +286,14 @@ export const CustomersPage: React.FC = () => {
                 Export CSV
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Import CSV
+            </button>
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
@@ -524,6 +601,78 @@ export const CustomersPage: React.FC = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={importOpen} title="Import Customers from CSV" onClose={closeImport}>
+        <div className="space-y-4 text-sm text-slate-700">
+          <p>
+            Download the template, fill in one customer per row, then choose the file to preview it.
+            Nothing is created until you click Import. Rows with errors, and rows whose email already
+            exists in your company or earlier in the file, are skipped and reported — existing
+            customers are never overwritten.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={downloadCustomerTemplate} className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <Download className="h-3.5 w-3.5" /> Download template
+            </button>
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <Upload className="h-3.5 w-3.5" /> Choose CSV file
+              <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void handleImportFile(e.target.files?.[0])} />
+            </label>
+            {importFileName && <span className="self-center text-xs text-slate-500">{importFileName}</span>}
+          </div>
+          {importErr && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{importErr}</div>}
+          {importPreview && !importResult && (
+            <div className="space-y-3">
+              {importPreview.headerErrors.map((msg) => (
+                <div key={msg} className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{msg}</div>
+              ))}
+              <p className="text-xs font-semibold text-slate-700">
+                Preview: {importPreview.totalRows} row(s) — {importPreview.valid.length} ready to import,{' '}
+                {importPreview.issues.filter((i) => i.kind === 'duplicate').length} duplicate(s) to skip,{' '}
+                {new Set(importPreview.issues.filter((i) => i.kind === 'error').map((i) => i.row)).size} row(s) with errors.
+              </p>
+              {importPreview.valid.length > 0 && (
+                <div className="max-h-48 overflow-auto rounded-md border border-slate-200">
+                  <table className="w-full text-left text-xs">
+                    <thead><tr className="bg-slate-50"><th className="px-3 py-2">Row</th><th className="px-3 py-2">Name</th><th className="px-3 py-2">Email</th><th className="px-3 py-2">Suburb</th></tr></thead>
+                    <tbody>
+                      {importPreview.valid.slice(0, 20).map(({ row, data }) => (
+                        <tr key={row} className="border-t border-slate-100"><td className="px-3 py-1.5">{row}</td><td className="px-3 py-1.5">{data.first_name} {data.last_name}</td><td className="px-3 py-1.5">{data.email}</td><td className="px-3 py-1.5">{data.suburb} {data.state} {data.postcode}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {importPreview.valid.length > 20 && <p className="px-3 py-2 text-xs text-slate-500">Showing first 20 of {importPreview.valid.length} ready rows.</p>}
+                </div>
+              )}
+              {importPreview.issues.length > 0 && (
+                <ul className="max-h-40 space-y-1 overflow-auto rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  {importPreview.issues.slice(0, 50).map((issue, i) => (
+                    <li key={i}>Row {issue.row}: {issue.message}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {importResult && (
+            <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+              <p>Import finished: {importResult.created} created, {importResult.skippedDuplicates} duplicate(s) skipped, {importResult.rejected} row(s) rejected, out of {importResult.totalRows}.</p>
+              {importResult.issues.length > 0 && (
+                <ul className="max-h-40 space-y-1 overflow-auto">
+                  {importResult.issues.slice(0, 50).map((issue, i) => <li key={i}>Row {issue.row}: {issue.message}</li>)}
+                </ul>
+              )}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={closeImport} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">{importResult ? 'Done' : 'Cancel'}</button>
+            {!importResult && (
+              <button type="button" disabled={importBusy || !importPreview || importPreview.valid.length === 0} onClick={() => void handleImportCommit()} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50">
+                {importBusy ? 'Importing...' : `Import ${importPreview?.valid.length ?? 0} customer(s)`}
+              </button>
+            )}
+          </div>
+        </div>
       </Modal>
 
       <ConfirmModal

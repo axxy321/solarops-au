@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
+import { AuDateInput } from '../AuDateInput.tsx';
 import { Camera, CheckCircle2 } from 'lucide-react';
 import { apiFetch } from '../../lib/api.ts';
 import type { JobBundle } from '../../shared/types.ts';
-import { siteSurveySchema } from '../../shared/validators.ts';
+import { siteSurveySchema, surveyCompletionBlockers } from '../../shared/validators.ts';
 
 export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<void> }> = ({
   bundle,
   onSaved,
 }) => {
   const s = bundle.survey;
-  const [form, setForm] = useState({
+  const initialForm = {
     roof_type: s?.roof_type || 'Colorbond Metal',
     roof_pitch: s?.roof_pitch ?? 22,
     roof_azimuth: s?.roof_azimuth || 'North (0 deg)',
@@ -18,12 +19,20 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
     meter_number: s?.meter_number || '',
     phase_type: (s?.phase_type || bundle.job.phase_type || 'SINGLE') as 'SINGLE' | 'THREE',
     survey_date: s?.survey_date || new Date().toISOString().slice(0, 10),
-    is_complete: s?.is_complete ?? true,
-  });
+    is_complete: false,
+  };
+  const [form, setForm] = useState(() => ({
+    ...initialForm,
+    is_complete:
+      Boolean(s?.is_complete) &&
+      surveyCompletionBlockers(initialForm, Boolean(bundle.design)).length === 0,
+  }));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const completionBlockers = surveyCompletionBlockers(form, Boolean(bundle.design));
+  const surveyIsComplete = Boolean(s?.is_complete) && completionBlockers.length === 0 && form.is_complete;
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,6 +41,7 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
     const parsed = siteSurveySchema.safeParse({
       ...form,
       roof_pitch: Number(form.roof_pitch),
+      is_complete: form.is_complete && completionBlockers.length === 0,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message || 'Check required survey fields.');
@@ -43,7 +53,7 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         method: 'PUT',
         body: JSON.stringify(parsed.data),
       });
-      setSavedMsg('Site survey saved to database.');
+      setSavedMsg(completionBlockers.length ? 'Partial site survey saved. It is not marked complete yet.' : 'Site survey saved to database.');
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save site survey.');
@@ -98,7 +108,7 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
             Site survey must be marked complete before a Quote can be sent to the customer.
           </p>
         </div>
-        {s?.is_complete && (
+        {surveyIsComplete && (
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
             <CheckCircle2 className="h-4 w-4" />
             Completed
@@ -112,6 +122,16 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
       {savedMsg && (
         <div className="mb-4 rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
           {savedMsg}
+        </div>
+      )}
+
+      {completionBlockers.length > 0 && (
+        <div className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs text-amber-950" role="status">
+          <p className="font-bold">Survey incomplete — not marked complete</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {completionBlockers.map((reason) => <li key={reason}>{reason}</li>)}
+          </ul>
+          <p className="mt-1">You can save a partial survey now and finish these items later.</p>
         </div>
       )}
 
@@ -138,7 +158,6 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
             min={0}
             max={85}
             step="0.5"
-            required
             value={form.roof_pitch}
             onChange={(e) => setForm({ ...form, roof_pitch: Number(e.target.value) })}
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
@@ -148,7 +167,6 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Roof Azimuth / Orientation *</label>
           <input
-            required
             value={form.roof_azimuth}
             onChange={(e) => setForm({ ...form, roof_azimuth: e.target.value })}
             placeholder="Roof orientation and tilt"
@@ -159,7 +177,6 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Meter / NMI Number *</label>
           <input
-            required
             value={form.meter_number}
             onChange={(e) => setForm({ ...form, meter_number: e.target.value })}
             placeholder="10–11 digit NMI"
@@ -181,13 +198,7 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
 
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Survey Date *</label>
-          <input
-            type="date"
-            required
-            value={form.survey_date}
-            onChange={(e) => setForm({ ...form, survey_date: e.target.value })}
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-          />
+          <AuDateInput value={form.survey_date} onChange={(v) => setForm({ ...form, survey_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
         </div>
 
         <div className="sm:col-span-2">
@@ -229,11 +240,12 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
           <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
             <input
               type="checkbox"
-              checked={form.is_complete}
+              checked={form.is_complete && completionBlockers.length === 0}
+              disabled={completionBlockers.length > 0}
               onChange={(e) => setForm({ ...form, is_complete: e.target.checked })}
               className="h-4 w-4 rounded border-slate-300 accent-[#0B1F3A]"
             />
-            Mark Site Survey Complete (unlocks Quote stage)
+            Mark Site Survey Complete (unlocks Quote stage){completionBlockers.length > 0 ? ' — finish the items above first' : ''}
           </label>
 
           <button
@@ -241,7 +253,7 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
             disabled={busy}
             className="rounded-md bg-[#0B1F3A] px-5 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50"
           >
-            {busy ? 'Saving...' : 'Save Site Survey'}
+            {busy ? 'Saving...' : completionBlockers.length > 0 ? 'Save Partial Survey' : 'Save Site Survey'}
           </button>
         </div>
       </form>

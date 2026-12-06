@@ -9,6 +9,7 @@ import {
   canTransitionJobStatus,
   evaluateDnspExportLimit,
   evaluateStcEvidencePack,
+  getQuotePriceBlocker,
   getAccreditationExpiryStatus,
   isDuplicateSerial,
   round2,
@@ -51,6 +52,7 @@ import {
   serviceCreateSchema,
   signContractSchema,
   siteSurveySchema,
+  surveyCompletionBlockers,
   stateSchemeUpsertSchema,
   stcUpdateSchema,
   updateCompanySchema,
@@ -73,6 +75,7 @@ import {
   verifyOAuthState,
 } from './integrationLifecycle.ts';
 import { registerGapRoutes } from './gapRoutes.ts';
+import { registerCsvImportRoutes } from './csvImport.ts';
 import {
   MIGRATION_REQUIRED_MESSAGE,
   billingAccessForCompany,
@@ -111,6 +114,9 @@ import {
 } from './supabase.ts';
 import { seedOfficialReferenceDataIfEmpty } from './referenceSeed.ts';
 import { sanitizeHandoverRecord, serializeMonitoringPortalDetails } from '../src/shared/monitoring.ts';
+import { parseJpegExif } from '../src/shared/exif.ts';
+import { resolvePhotoUploadEvidence } from '../src/shared/evidence.ts';
+import { buildEvidencePack, type PackPhotoFile } from './evidencePack.ts';
 import { clearOtp, getOtpHmacSecret, issueOtp, verifyOtp } from './authOtp.ts';
 import {
   buildHandoverEmail,
@@ -1772,6 +1778,19 @@ export function createApiRouter(): Router {
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
+    if (parsed.data.is_complete) {
+      const { data: design } = await admin
+        .from('designs')
+        .select('id')
+        .eq('company_id', req.companyId!)
+        .eq('job_id', req.params.id)
+        .maybeSingle();
+      if (!design) {
+        return res.status(422).json({
+          error: 'Survey cannot be marked complete: System design is not saved yet — save the design first.',
+        });
+      }
+    }
 
     const { data, error } = await admin
       .from('site_surveys')
@@ -1905,6 +1924,9 @@ export function createApiRouter(): Router {
       batteryFactorRows: (batRes.data || []) as ReferenceBatteryFactor[],
     });
 
+    const priceBlocker = getQuotePriceBlocker(calc);
+    if (priceBlocker) return res.status(422).json({ error: priceBlocker });
+
     const nextVersion = (bundle.quotes[0]?.version ?? 0) + 1;
 
     const { data: quote, error } = await admin
@@ -1975,11 +1997,11 @@ export function createApiRouter(): Router {
     if (status === 'SENT') {
       const { data: survey } = await admin
         .from('site_surveys')
-        .select('is_complete')
+        .select('*')
         .eq('company_id', req.companyId!)
         .eq('job_id', existing.job_id)
         .maybeSingle();
-      if (!survey?.is_complete) {
+      if (!survey?.is_complete || surveyCompletionBlockers(survey).length > 0) {
         return res.status(422).json({ error: 'Site Survey must be completed before sending a Quote.' });
       }
     }
@@ -2096,7 +2118,7 @@ export function createApiRouter(): Router {
     if (!bundle.customer?.email) {
       return res.status(404).json({ error: 'Customer email is required before emailing a quote.' });
     }
-    if (!bundle.survey?.is_complete) {
+    if (!bundle.survey?.is_complete || surveyCompletionBlockers(bundle.survey).length > 0) {
       return res.status(422).json({ error: 'Site Survey must be completed before sending a Quote.' });
     }
 
@@ -2558,10 +2580,18 @@ export function createApiRouter(): Router {
         return res.status(400).json({ error: 'Invalid photo category.' });
       }
 
-      const { gpsLat, gpsLng, hasGps } = parsePhotoGps(req.body);
-      const takenAt = req.body?.taken_at ? String(req.body.taken_at) : new Date().toISOString();
-
       if (!(await requireAccessibleJob(req, res, req.params.id))) return;
+
+      // Evidence integrity: parse EXIF from the original bytes server-side.
+      // EXIF GPS/timestamp win over client claims; missing EXIF warns, never
+      // blocks. The original buffer is uploaded untouched below (multer
+      // memory storage -> storage upload, no recompression anywhere).
+      const exif = parseJpegExif(req.file.buffer);
+      const evidence = resolvePhotoUploadEvidence({
+        exif,
+        clientGps: parsePhotoGps(req.body),
+        clientTakenAt: req.body?.taken_at,
+      });
       const ext = req.file.mimetype === 'application/pdf' ? 'pdf' : req.file.mimetype.split('/')[1] || 'jpg';
       const storagePath = `${req.companyId}/${req.params.id}/${category}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${ext}`;
       const admin = getAdminClient();
@@ -2584,19 +2614,34 @@ export function createApiRouter(): Router {
           job_id: req.params.id,
           category,
           storage_path: storagePath,
-          gps_lat: hasGps ? gpsLat : null,
-          gps_lng: hasGps ? gpsLng : null,
-          taken_at: takenAt,
+          gps_lat: evidence.hasGps ? evidence.gpsLat : null,
+          gps_lng: evidence.hasGps ? evidence.gpsLng : null,
+          taken_at: evidence.takenAt,
           uploaded_by: req.companyUser!.id,
-          has_gps: hasGps,
-          has_timestamp: Boolean(takenAt),
+          has_gps: evidence.hasGps,
+          has_timestamp: evidence.hasTimestamp,
         })
         .select('*')
         .single();
       if (error) return res.status(500).json({ error: error.message });
 
       const { data: signed } = await admin.storage.from(PRIVATE_BUCKET).createSignedUrl(storagePath, 3600);
-      return res.status(201).json({ photo: { ...photo, signed_url: signed?.signedUrl } });
+      return res.status(201).json({
+        photo: { ...photo, signed_url: signed?.signedUrl },
+        exif: {
+          isJpeg: exif.isJpeg,
+          hasExif: exif.hasExif,
+          dateTimeOriginal: exif.dateTimeOriginalIso,
+          gps: exif.gps,
+        },
+        evidence: {
+          hasGps: evidence.hasGps,
+          hasTimestamp: evidence.hasTimestamp,
+          gpsSource: evidence.gpsSource,
+          timestampSource: evidence.timestampSource,
+          warnings: evidence.warnings,
+        },
+      });
     }
   );
 
@@ -2709,6 +2754,60 @@ export function createApiRouter(): Router {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="STC-Evidence-Pack-${bundle.job.job_number}.pdf"`);
     return res.send(Buffer.from(pdfBytes));
+  });
+
+  // One-click STC-agent bundle: summary, quote/contract, serials, original
+  // photo files + manifest, checklist and handover status as a ZIP.
+  // Same guard as pack.pdf (read:all + tenant/accessible-job check via
+  // loadAuthorizedJobBundle; INSTALLERs lack read:all and never see it).
+  router.get('/jobs/:id/stc/pack.zip', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
+    const validation = evaluateStcEvidencePack(bundle);
+    const admin = getAdminClient();
+
+    const photoFiles: PackPhotoFile[] = await Promise.all(
+      bundle.photos.map(async (photo) => {
+        try {
+          const { data, error } = await admin.storage.from(PRIVATE_BUCKET).download(photo.storage_path);
+          if (error || !data) {
+            return { photo, data: null, error: error?.message || 'Storage returned no file.' };
+          }
+          return { photo, data: new Uint8Array(await data.arrayBuffer()) };
+        } catch (err) {
+          return {
+            photo,
+            data: null,
+            error: err instanceof Error ? err.message : 'Photo download failed.',
+          };
+        }
+      })
+    );
+
+    const { zip, manifest } = buildEvidencePack({
+      bundle,
+      companyName: req.company?.name ?? null,
+      validation,
+      photoFiles,
+    });
+
+    await writeAuditLog({
+      companyId: req.companyId!,
+      jobId: req.params.id,
+      userId: req.companyUser!.id,
+      userName: req.companyUser!.full_name,
+      action: 'STC_EVIDENCE_PACK_EXPORTED',
+      newValue: {
+        photosIncluded: manifest.photos.filter((p) => p.included).length,
+        photosMissing: manifest.photos.filter((p) => !p.included).length,
+        blockers: manifest.blockers.length,
+      },
+    });
+
+    const safeJobNumber = String(bundle.job.job_number).replace(/[^a-zA-Z0-9_-]/g, '_');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="STC-Agent-Pack-${safeJobNumber}.zip"`);
+    return res.send(zip);
   });
 
   // =========================================================================
@@ -2904,7 +3003,7 @@ export function createApiRouter(): Router {
       return redirect(
         'xero=error&reason=' +
           encodeURIComponent(
-            'Xero token storage is not configured (INTEGRATION_TOKEN_ENCRYPTION_KEY / OAUTH_STATE_SECRET), so the connection was not saved.'
+            'Xero connection setup is not complete yet, so the connection was not saved.'
           )
       );
     }
@@ -3562,6 +3661,7 @@ export function createApiRouter(): Router {
     requireAccessibleJob: requireAccessibleJob as never,
     loadAuthorizedJobBundle,
   });
+  registerCsvImportRoutes(router);
 
   return router;
 }

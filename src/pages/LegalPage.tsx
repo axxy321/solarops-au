@@ -6,11 +6,10 @@ import type { PublicAppConfig } from '../shared/types.ts';
 /**
  * Operator-configured legal pages.
  *
- * SolarOps AU is built and operated from India for Australian solar and
- * battery installers. No legal entity, ABN, address or contact is asserted
- * in code: public operator details come from OPERATOR_* server environment
- * variables via /api/config/public. Unconfigured values are shown honestly
- * as not yet published, never as invented details.
+ * SolarOps AU is operated by Ankur Vishwakarma, an individual based in
+ * India, trading as SolarOps AU for Australian solar and battery
+ * installers. Optional public details may be supplied through the server
+ * configuration; absent optional details are omitted from the page.
  */
 
 const DEFAULT_OPERATOR = operatorPublicConfig({});
@@ -34,12 +33,8 @@ function useOperatorConfig(): OperatorPublicConfig {
   return operator;
 }
 
-function shown(value: string | null, label: string): string {
-  return value || `${label} not yet published by the operator`;
-}
-
 function operatorLabel(operator: OperatorPublicConfig): string {
-  const name = shown(operator.legalName, 'Operator legal name');
+  const name = operator.legalName || 'Ankur Vishwakarma, trading as SolarOps AU';
   return operator.abn ? `${name} (ABN ${operator.abn})` : name;
 }
 
@@ -49,20 +44,14 @@ function OperatorNotice({ operator }: { operator: OperatorPublicConfig }) {
       role="note"
       className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900"
     >
-      <strong>About the operator:</strong> SolarOps AU is built and operated
-      from India for Australian solar and battery installers, with support
-      provided from India and subscription pricing in AUD.
-      {!operator.configured && (
-        <>
-          {' '}
-          Some operator legal details are not yet published (missing public
-          configuration: {operator.missing.join(', ')}). The operator must
-          publish its real legal name, contact details and other missing
-          details, and have the completed text reviewed for its circumstances,
-          before relying on this page.
-        </>
-      )}{' '}
-      This page is general information, not legal advice.
+      <strong>About the operator:</strong> SolarOps AU is operated by{' '}
+      {operatorLabel(operator)}
+      {!operator.abn && ', an individual based in India'}, for Australian
+      solar and battery installers. Support is provided from India and
+      subscription pricing is in AUD.
+      {!operator.abn && ' SolarOps AU is not an Australian company and'} does
+      not claim NETCC approval; NETCC obligations remain with the relevant
+      retailer or Approved Seller.
     </div>
   );
 }
@@ -87,9 +76,11 @@ function LegalShell({
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#0B1F3A]">
           {title}
         </h1>
-        <p className="mt-3 text-sm text-slate-500">
-          Effective date: {shown(operator.effectiveDate, 'Effective date')}
-        </p>
+        {operator.effectiveDate && (
+          <p className="mt-3 text-sm text-slate-500">
+            Effective date: {operator.effectiveDate}
+          </p>
+        )}
         <p className="mt-5 leading-relaxed">{intro}</p>
         <div className="mt-6">
           <OperatorNotice operator={operator} />
@@ -109,6 +100,9 @@ function LegalShell({
           </Link>
           <Link className="underline underline-offset-4" to="/terms">
             Terms of Service
+          </Link>
+          <Link className="underline underline-offset-4" to="/stc-trust">
+            STC Worked Examples
           </Link>
         </nav>
       </article>
@@ -220,16 +214,15 @@ export function PrivacyPage() {
           payment and, where a customer business connects it, accounting
           providers (for example Supabase, Vercel, Resend, Paddle and Xero) —
           only as needed for them to provide their services.
-          {operator.serviceProviders
-            ? ` Current provider/sub-processor details published by the operator: ${operator.serviceProviders}`
-            : ' The operator has not yet published its full provider/sub-processor list and processing locations.'}
+          {operator.serviceProviders &&
+            ` Current provider and sub-processor details: ${operator.serviceProviders}`}
         </p>
         <p>
           This means personal information may be disclosed to, stored in, or
           accessed from India and other countries where those providers
-          operate, outside Australia. The operator must publish the relevant
-          countries and take the steps required by Australian privacy law
-          before disclosing personal information overseas.
+          operate, outside Australia. The operator takes reasonable steps
+          required by applicable Australian privacy law in relation to
+          overseas disclosure.
         </p>
         <p>
           Information may also be disclosed where required or authorised by
@@ -261,9 +254,12 @@ export function PrivacyPage() {
           Information is kept while an account is active and afterwards only
           for as long as reasonably needed for the purposes in this policy,
           including legal, tax, accounting, dispute and compliance record
-          obligations. Backup copies are retained for {shown(operator.backupRetention, 'Backup retention period')}{' '}
-          and then deleted or overwritten in the ordinary backup cycle,
-          subject to any legal hold.
+          obligations. Backup copies
+          {operator.backupRetention
+            ? ` are retained for ${operator.backupRetention} and then`
+            : ' are'}{' '}
+          deleted or overwritten in the ordinary backup cycle, subject to any
+          legal hold.
         </p>
       </section>
 
@@ -273,7 +269,14 @@ export function PrivacyPage() {
           You may request access to, or correction of, personal information
           held about you. A workspace administrator may also request an
           export of the customer business&rsquo;s data, or deletion of an
-          account or workspace, by emailing {shown(operator.privacyEmail, 'Privacy contact email')}.
+          account or workspace
+          {operator.privacyEmail ? (
+            <>
+              {' '}by emailing {operator.privacyEmail}
+            </>
+          ) : (
+            ' by contacting the operator'
+          )}.
         </p>
         <ul>
           <li>
@@ -314,10 +317,21 @@ export function PrivacyPage() {
           </li>
         </ul>
         <p>
-          Export before cancelling is strongly recommended. After
-          cancellation, workspace data remains available for export only for{' '}
-          {shown(operator.exportWindow, 'Data export window after cancellation')}, unless a longer period is required by law
-          or agreed in writing.
+          <strong>Data exit:</strong> the company owner can download a tenant
+          data export from Settings (&ldquo;Export My Data (Owner)&rdquo;) as
+          structured JSON, and can request deletion from Settings or by
+          contacting the operator. Integration tokens and invite/acceptance
+          secrets are never included in an export. The JSON export is a
+          structured-data export; keep your own copies of job PDFs, photos
+          and other files you must retain, and ask the operator if you need
+          help exporting records that are not in the JSON. A deletion request
+          is not actioned immediately: identity, authority and any retention
+          obligations are verified first, as described above.
+        </p>
+        <p>
+          Export before cancelling is strongly recommended.
+          {operator.exportWindow &&
+            ` After cancellation, workspace data remains available for export for ${operator.exportWindow}, unless a longer period is required by law or agreed in writing.`}
         </p>
       </section>
 
@@ -326,12 +340,10 @@ export function PrivacyPage() {
         <p>
           SolarOps AU may use cookies or browser local storage that are
           necessary for sign-in, security, preferences and offline field
-          features. If the operator enables analytics or advertising
-          technologies, it must describe them here and obtain any consent
-          required by law.
+          features.
           {operator.analytics
-            ? ` Published analytics/non-essential cookie details: ${operator.analytics}`
-            : ' No analytics or non-essential cookie details have been published by the operator.'}
+            ? ` Analytics and non-essential cookie details: ${operator.analytics}`
+            : ' SolarOps AU does not use analytics or advertising cookies.'}
         </p>
       </section>
 
@@ -358,11 +370,13 @@ export function PrivacyPage() {
 
       <section>
         <h2>11. Contact and complaints</h2>
-        <p>
-          Privacy contact: {shown(operator.privacyEmail, 'Privacy contact email')}
-          <br />
-          Postal address: {shown(operator.postalAddress, 'Postal address')}
-        </p>
+        {(operator.privacyEmail || operator.postalAddress) && (
+          <p>
+            {operator.privacyEmail && <>Privacy contact: {operator.privacyEmail}</>}
+            {operator.privacyEmail && operator.postalAddress && <br />}
+            {operator.postalAddress && <>Postal address: {operator.postalAddress}</>}
+          </p>
+        )}
         <p>
           If you believe your privacy has been interfered with, contact the
           operator first so the concern can be investigated. If you are not
@@ -402,7 +416,16 @@ export function TermsPage() {
           your accounting, stock, dispatch or other business systems.
           Submissions remain with the relevant Australian bodies and portals,
           and you remain responsible for checking requirements and making
-          those submissions.
+          those submissions manually. In particular, the installer or
+          retailer is responsible for eligibility, the accuracy and
+          completeness of evidence, submission deadlines, and any further
+          information a DNSP, registry, scheme administrator or STC trader
+          requests. An evidence pack, readiness check or STC calculation in
+          SolarOps AU is a preparation and record tool only: it is not an
+          approval, and it does not guarantee that STCs will be created,
+          accepted or paid for, or that any application will succeed. SolarOps AU is not a NETCC Approved Seller and
+          does not claim NETCC approval; any NETCC obligations remain with
+          the relevant retailer or Approved Seller.
         </p>
       </section>
 
@@ -422,7 +445,8 @@ export function TermsPage() {
             assigning roles and removing access when it is no longer needed.
           </li>
           <li>
-            Notify the operator promptly at {shown(operator.supportEmail, 'Support contact email')} if you
+            Notify the operator promptly
+            {operator.supportEmail ? ` at ${operator.supportEmail}` : ''} if you
             suspect unauthorised access.
           </li>
         </ul>
@@ -444,8 +468,10 @@ export function TermsPage() {
             including customer consents and privacy notices;
           </li>
           <li>
-            checking quotes, calculations, contracts, compliance records and
-            invoices before relying on or issuing them;
+            checking quotes, calculations (including STC counts, zone
+            ratings, deeming years and battery factors against current
+            Clean Energy Regulator requirements), contracts, compliance
+            records and invoices before relying on or issuing them;
           </li>
           <li>
             holding the licences, accreditations and insurance required for
@@ -487,21 +513,25 @@ export function TermsPage() {
         <p>
           Plan features, prices, billing periods, trial terms and any usage
           limits are those shown when you subscribe.
-          {operator.planTerms
-            ? ` Published plan/billing terms: ${operator.planTerms}`
-            : ' Additional plan/billing terms have not yet been published by the operator.'}{' '}
+          {operator.planTerms && ` Plan and billing terms: ${operator.planTerms}`}{' '}
           Subscription prices are in Australian dollars (AUD) and, unless
           stated otherwise, exclusive of GST. If GST applies, it will be
           added and shown as required by law.
         </p>
         <p>
-          Subscriptions renew and may be cancelled as described in the
-          configured plan terms. Cancellation stops future renewal; it does
-          not by itself delete workspace data. Export your data before
-          cancelling: after cancellation, data remains available for export
-          only for {shown(operator.exportWindow, 'Data export window after cancellation')}, unless a longer period is
-          required by law or agreed in writing. Data export and deletion
-          requests are handled as described in the Privacy Policy.
+          Subscriptions renew and may be cancelled as described at checkout
+          and in your billing settings. Cancellation stops future renewal; it
+          does not by itself delete workspace data. Data exit: before
+          cancelling, the company owner can download the tenant data export
+          (structured JSON) from Settings and should keep copies of job
+          PDFs, photos and other files the business must retain. After
+          cancellation, an authorised administrator may request an export or
+          deletion as described in the Privacy Policy, subject to identity
+          and authority verification and any legal retention obligations.
+          {operator.exportWindow &&
+            ` After cancellation, data remains available for export for ${operator.exportWindow}, unless a longer period is required by law or agreed in writing.`}{' '}
+          Data export and deletion requests are handled as described in the
+          Privacy Policy.
         </p>
         <p>
           Fees already paid are non-refundable except where required by law,
@@ -523,7 +553,18 @@ export function TermsPage() {
           materially reduce core functionality for a paid plan, the operator
           will give reasonable notice where practicable.
         </p>
-        <p>Support contact: {shown(operator.supportEmail, 'Support contact email')}</p>
+        <p>
+          Support is provided from India. The operator&rsquo;s target is a
+          first response by the end of the next Australian business day
+          (Monday to Friday, excluding Australian public holidays) for
+          support requests sent to the operator&rsquo;s published support
+          contact. That is a response target only — not a guarantee,
+          service-level agreement or service credit — and resolution may
+          take longer where a request is complex or depends on a third-party
+          provider. Do not rely on support response times for DNSP, STC or
+          other regulatory deadlines, which remain your responsibility.
+        </p>
+        {operator.supportEmail && <p>Support contact: {operator.supportEmail}</p>}
       </section>
 
       <section>
@@ -533,9 +574,8 @@ export function TermsPage() {
           Those services are provided by their own operators under their own
           terms, and the operator is not responsible for them except to the
           extent required by law.
-          {operator.serviceProviders
-            ? ` Current material third-party services published by the operator: ${operator.serviceProviders}`
-            : ' The operator has not yet published its full material third-party services list.'}
+          {operator.serviceProviders &&
+            ` Current material third-party services: ${operator.serviceProviders}`}
         </p>
       </section>
 
@@ -576,16 +616,20 @@ export function TermsPage() {
           To the maximum extent permitted by law, the service is provided
           without warranties beyond those that cannot be excluded, and the
           operator is not liable for indirect or consequential loss, loss of
-          profit, or loss arising from inaccurate data entered by users or
-          from submissions you make (or fail to make) to third-party portals.
-        </p>
-        <p>
-          Subject to the paragraph above and to law, the operator&rsquo;s
-          total liability arising from the service is limited to:{' '}
-          {shown(operator.liabilityCap, 'Liability cap')}. Any limitation is
-          reduced to the extent the operator
+          profit, or loss arising from inaccurate data entered by users,
+          from reference data or calculations you did not verify against
+          current requirements, or from submissions you make (or fail to
+          make) to third-party portals, except to the extent the operator
           caused or contributed to the loss.
         </p>
+        {operator.liabilityCap && (
+          <p>
+            Subject to the paragraph above and to law, the operator&rsquo;s
+            total liability arising from the service is limited to{' '}
+            {operator.liabilityCap}. Any limitation is reduced to the extent
+            the operator caused or contributed to the loss.
+          </p>
+        )}
       </section>
 
       <section>
@@ -612,13 +656,21 @@ export function TermsPage() {
 
       <section>
         <h2>13. General</h2>
-        <p>
-          {operator.governingLaw
-            ? `These terms are governed by the law of ${operator.governingLaw}, Australia.`
-            : 'The governing law for these terms has not yet been published by the operator and must be configured before these terms are relied on.'}{' '}
-          Notices to the operator may be sent to{' '}
-          {shown(operator.supportEmail, 'Support contact email')} or {shown(operator.postalAddress, 'Postal address')}.
-        </p>
+        {(operator.governingLaw || operator.supportEmail || operator.postalAddress) && (
+          <p>
+            {operator.governingLaw &&
+              `These terms are governed by the law of ${operator.governingLaw}, Australia. `}
+            {(operator.supportEmail || operator.postalAddress) && (
+              <>
+                Notices to the operator may be sent to{' '}
+                {[operator.supportEmail, operator.postalAddress]
+                  .filter(Boolean)
+                  .join(' or ')}
+                .
+              </>
+            )}
+          </p>
+        )}
         <p>
           If part of these terms is unenforceable, the rest continues in
           effect. A failure to enforce a provision is not a waiver. You may

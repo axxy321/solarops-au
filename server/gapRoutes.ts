@@ -681,7 +681,7 @@ ${paymentLines.length ? `<p>${paymentLines.map(escapeHtml).join('<br>')}</p>` : 
         status: 503,
         code: 'XERO_NOT_CONFIGURED',
         error:
-          'Xero is not connected. Configure Xero OAuth, INTEGRATION_TOKEN_ENCRYPTION_KEY and OAUTH_STATE_SECRET, then connect Xero in Settings. Nothing was sent.',
+          'Xero is not connected. Connect Xero in Settings before syncing. Nothing was sent.',
       };
     }
     const admin = getAdminClient();

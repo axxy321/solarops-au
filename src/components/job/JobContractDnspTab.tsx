@@ -1,3 +1,4 @@
+import { formatDateTimeAU } from '../../lib/formatDate.ts';
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, Download, ExternalLink, FileSignature, Zap } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf, formatAud } from '../../lib/api.ts';
@@ -248,7 +249,7 @@ export const JobContractDnspTab: React.FC<{
 
               {c?.signed_at && (
                 <p className="text-xs font-mono text-emerald-700">
-                  Signed by {c.signer_name} at {c.signed_at}
+                  Signed by {c.signer_name} at {formatDateTimeAU(c.signed_at)}
                   {c.accepted_via
                     ? ` · ${c.accepted_via === 'CUSTOMER_LINK' ? 'Customer link' : 'Staff-recorded'}`
                     : ''}

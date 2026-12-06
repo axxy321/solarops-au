@@ -84,9 +84,17 @@ export function operatorPublicConfig(env: EnvLike): OperatorPublicConfig {
   const values = Object.fromEntries(
     OPERATOR_FIELDS.map(([field, envName]) => [field, clean(env[envName])]),
   ) as Record<(typeof OPERATOR_FIELDS)[number][0], string | null>;
-  const missing = OPERATOR_FIELDS.filter(([field]) => !values[field]).map(([, envName]) => envName);
+  // Legal name has a known default below; ABN and postal address are
+  // optional and are omitted unless actually configured.
+  const optionalFields = new Set(['legalName', 'abn', 'postalAddress']);
+  const missing = OPERATOR_FIELDS.filter(
+    ([field]) => !optionalFields.has(field) && !values[field],
+  ).map(([, envName]) => envName);
   return {
     ...values,
+    // Known operator identity; configured values above still take precedence.
+    // ABN and postal address remain null unless actually configured.
+    legalName: values.legalName || 'Ankur Vishwakarma, trading as SolarOps AU',
     configured: missing.length === 0,
     missing,
     builtAndOperatedFrom: 'India',
@@ -115,11 +123,11 @@ export function emailSenderStatus(env: EnvLike): EmailSenderStatus {
   const ownerOnly = senderDomain === 'resend.dev';
   const validSender = Boolean(address);
   let warning: string | null = null;
-  if (!configured) warning = 'RESEND_API_KEY is not configured, so email cannot send.';
-  else if (!validSender) warning = 'RESEND_FROM_EMAIL is not a valid sender address. Fix it before sending email.';
+  if (!configured) warning = 'Email delivery is not configured yet.';
+  else if (!validSender) warning = 'The configured email sender address is not valid.';
   else if (ownerOnly) {
     warning =
-      'onboarding@resend.dev is owner-only: Resend delivers it only to the Resend account owner. Verify a domain you own in Resend and set RESEND_FROM_EMAIL to an address on that domain before emailing customers.';
+      'Customer email is not ready yet: the current sender can deliver only to the account owner. A verified sending domain is required before emailing customers.';
   }
   return {
     configured,

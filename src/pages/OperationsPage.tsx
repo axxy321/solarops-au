@@ -1,3 +1,5 @@
+import { formatDateAU, formatDateTimeAU } from '../lib/formatDate.ts';
+import { AuDateTimeInput } from '../components/AuDateInput.tsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiFetch, formatAud } from '../lib/api.ts';
 import { ErrorState, PageHeader, TableSkeleton } from '../components/UI.tsx';
@@ -59,11 +61,11 @@ export const OperationsPage: React.FC = () => {
           <h2 className="font-bold text-[#0B1F3A]">Lead tasks & follow-ups</h2>
           <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void post('/operations/tasks', { ...task, due_at: new Date(task.due_at).toISOString() }, 'Task saved.'); }}>
             <input required className={input} placeholder="Follow up quote / call customer" value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} />
-            <input required type="datetime-local" className={input} value={task.due_at} onChange={(e) => setTask({ ...task, due_at: e.target.value })} />
+            <AuDateTimeInput required value={task.due_at} onChange={(v) => setTask({ ...task, due_at: v })} className={input} />
             <textarea className={input} placeholder="Notes" value={task.notes} onChange={(e) => setTask({ ...task, notes: e.target.value })} />
             <button className={btn}>Add task</button>
           </form>
-          <ul className="mt-5 space-y-2 text-sm">{data.tasks.map((t) => <li key={t.id} className="flex justify-between gap-3 border-t border-slate-100 pt-2"><span>{t.title}</span><span className="text-slate-500">{t.status} · {new Date(t.due_at).toLocaleString('en-AU')}</span></li>)}</ul>
+          <ul className="mt-5 space-y-2 text-sm">{data.tasks.map((t) => <li key={t.id} className="flex justify-between gap-3 border-t border-slate-100 pt-2"><span>{t.title}</span><span className="text-slate-500">{t.status} · {formatDateTimeAU(t.due_at)}</span></li>)}</ul>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -83,11 +85,11 @@ export const OperationsPage: React.FC = () => {
           <h2 className="font-bold text-[#0B1F3A]">Calendar & crew schedule</h2>
           <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void post('/operations/schedule-events', { ...event, starts_at: new Date(event.starts_at).toISOString(), ends_at: new Date(event.ends_at).toISOString(), crew_user_ids: [] }, 'Schedule event saved.'); }}>
             <input required className={input} placeholder="Install / site visit" value={event.title} onChange={(e) => setEvent({ ...event, title: e.target.value })} />
-            <div className="grid gap-3 sm:grid-cols-2"><input required type="datetime-local" className={input} value={event.starts_at} onChange={(e) => setEvent({ ...event, starts_at: e.target.value })} /><input required type="datetime-local" className={input} value={event.ends_at} onChange={(e) => setEvent({ ...event, ends_at: e.target.value })} /></div>
+            <div className="grid gap-3 sm:grid-cols-2"><AuDateTimeInput required value={event.starts_at} onChange={(v) => setEvent({ ...event, starts_at: v })} className={input} /><AuDateTimeInput required value={event.ends_at} onChange={(v) => setEvent({ ...event, ends_at: v })} className={input} /></div>
             <input className={input} placeholder="Location" value={event.location} onChange={(e) => setEvent({ ...event, location: e.target.value })} />
             <button className={btn}>Add event</button>
           </form>
-          <ul className="mt-5 space-y-2 text-sm">{data.scheduleEvents.map((e) => <li key={e.id} className="border-t border-slate-100 pt-2">{e.title} · {new Date(e.starts_at).toLocaleString('en-AU')}</li>)}</ul>
+          <ul className="mt-5 space-y-2 text-sm">{data.scheduleEvents.map((e) => <li key={e.id} className="border-t border-slate-100 pt-2">{e.title} · {formatDateTimeAU(e.starts_at)}</li>)}</ul>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -104,7 +106,7 @@ export const OperationsPage: React.FC = () => {
 
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-bold text-[#0B1F3A]">DNSP / STC / scheme deadline queue</h2>
-        {data.deadlines.length === 0 ? <p className="mt-3 text-sm text-slate-600">No open deadline items.</p> : <ul className="mt-4 space-y-2 text-sm">{data.deadlines.map((d, i) => <li key={`${d.type}-${d.jobId}-${i}`} className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2"><span><strong>{d.type}</strong> {d.jobNumber} — {d.label}</span><span className="text-slate-500">{d.dueDate || 'No date'} · {d.status}</span></li>)}</ul>}
+        {data.deadlines.length === 0 ? <p className="mt-3 text-sm text-slate-600">No open deadline items.</p> : <ul className="mt-4 space-y-2 text-sm">{data.deadlines.map((d, i) => <li key={`${d.type}-${d.jobId}-${i}`} className="flex flex-wrap justify-between gap-2 border-t border-slate-100 pt-2"><span><strong>{d.type}</strong> {d.jobNumber} — {d.label}</span><span className="text-slate-500">{d.dueDate ? formatDateAU(d.dueDate) : 'No date'} · {d.status}</span></li>)}</ul>}
       </section>
       <section className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-bold text-[#0B1F3A]">Design checks needing attention</h2>

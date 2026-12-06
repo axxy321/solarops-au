@@ -4,7 +4,7 @@ import { hasPermission, PermissionAction } from '../src/shared/compliance.ts';
 import type { Company, CompanyUser } from '../src/shared/types.ts';
 
 export interface AuthedRequest extends Request {
-  authUser?: { authId: string; email: string };
+  authUser?: { authId: string; email: string; aal?: string };
   companyUser?: CompanyUser;
   company?: Company;
   companyId?: string;
@@ -31,6 +31,47 @@ export function rateLimit(maxRequests: number, windowMs: number) {
   };
 }
 
+// --- MFA (AAL2) enforcement -------------------------------------------------
+// A password/email-code sign-in yields an AAL1 token even when the account
+// has a verified TOTP factor. The client gates the UI on the challenge,
+// but the API must not trust that: an AAL1 token belonging to an account
+// with a verified TOTP factor is rejected here until the client completes
+// challengeAndVerify and presents an AAL2 token.
+//
+// Factor presence is cached per user for 60 s so AAL1 (no-factor) users do
+// not pay an Auth-admin round-trip on every request. Trade-off: a newly
+// verified factor can take up to 60 s to start being enforced server-side
+// (the client gate applies immediately), and a removed factor can take up
+// to 60 s to stop being enforced.
+//
+// If factor status cannot be determined (Auth admin API unreachable), the
+// request is allowed: locking out every no-factor user during an Auth
+// outage would be worse, and the client challenge gate still applies.
+// This is a deliberate, documented fail-open on *unknown* status only —
+// a confirmed verified factor + AAL1 token is always rejected.
+const MFA_FACTOR_CACHE_TTL_MS = 60_000;
+const mfaFactorCache = new Map<string, { hasVerifiedTotp: boolean; expiresAt: number }>();
+
+export function clearMfaFactorCache(): void {
+  mfaFactorCache.clear();
+}
+
+async function hasVerifiedTotpFactor(authId: string): Promise<boolean | null> {
+  const cached = mfaFactorCache.get(authId);
+  if (cached && cached.expiresAt > Date.now()) return cached.hasVerifiedTotp;
+  try {
+    const admin = getAdminClient();
+    const { data, error } = await admin.auth.admin.getUserById(authId);
+    if (error || !data?.user) return null;
+    const factors = (data.user as { factors?: Array<{ factor_type?: string; status?: string }> }).factors ?? [];
+    const hasVerifiedTotp = factors.some((f) => f.factor_type === 'totp' && f.status === 'verified');
+    mfaFactorCache.set(authId, { hasVerifiedTotp, expiresAt: Date.now() + MFA_FACTOR_CACHE_TTL_MS });
+    return hasVerifiedTotp;
+  } catch {
+    return null;
+  }
+}
+
 export async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -40,6 +81,15 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
   const verified = await verifySupabaseToken(token);
   if (!verified) {
     return res.status(401).json({ code: 'INVALID_TOKEN', error: 'Session expired or invalid. Please sign in again.' });
+  }
+  if (verified.aal === 'aal1') {
+    const hasFactor = await hasVerifiedTotpFactor(verified.authId);
+    if (hasFactor === true) {
+      return res.status(403).json({
+        code: 'MFA_REQUIRED',
+        error: 'Two-factor verification required. Enter the code from your authenticator app to continue.',
+      });
+    }
   }
   req.authUser = verified;
   return next();

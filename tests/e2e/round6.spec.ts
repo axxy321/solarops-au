@@ -217,10 +217,24 @@ async function mockApi(
     if (path === '/api/dashboard') return json(route, dashboard);
     if (path === '/api/customers') return json(route, { customers: [customer] });
     if (path === '/api/reference') return json(route, reference, options.supportDelayMs ?? 0);
+    if (path === '/api/jobs') return json(route, { jobs: [{ ...jobBundle.job, customer }] });
     if (path === '/api/settings/company') {
       return json(
         route,
-        { accreditations: [], equipmentLibrary: [] },
+        {
+          company,
+          team: [],
+          invites: [],
+          accreditations: [],
+          equipmentLibrary: [],
+          priceBook: [],
+          billingUsage: { seatsUsed: 1, jobsThisMonth: 0, plans: [] },
+          integrations: {
+            xero: { connected: false, oauth: { configured: false } },
+            paddle: { configured: false, environment: 'sandbox' },
+            resend: { configured: false },
+          },
+        },
         options.supportDelayMs ?? 0
       );
     }
@@ -274,7 +288,7 @@ test.describe('Round 6 — sign-in landing race', () => {
     await page.getByLabel('Password').fill('password123');
     await page.locator('form').getByRole('button', { name: 'Sign In', exact: true }).click();
 
-    await expect(page.getByText('Signing you in…')).toBeVisible();
+    await expect(page.getByText('Checking your workspace…')).toBeVisible();
     await expect(page.getByText('Register Your Solar Installation Company')).toHaveCount(0);
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(page.getByText('Operations Dashboard')).toBeVisible();
@@ -287,7 +301,7 @@ test.describe('Round 6 — sign-in landing race', () => {
     await page.getByLabel('Password').fill('password123');
     await page.locator('form').getByRole('button', { name: 'Sign In', exact: true }).click();
 
-    await expect(page.getByText('Signing you in…')).toBeVisible();
+    await expect(page.getByText('Checking your workspace…')).toBeVisible();
     await expect(page).toHaveURL(/\/onboarding$/);
     await expect(page.getByText('Register Your Solar Installation Company')).toBeVisible();
   });
@@ -320,6 +334,19 @@ for (const width of [375, 540]) {
       await expectNoHorizontalOverflow(page, width);
       await expectButtonInsideViewport(page, 'Edit', width);
       await expectButtonInsideViewport(page, 'Archive', width);
+    });
+
+    test('dashboard, jobs, customers and settings have no horizontal overflow', async ({ page }) => {
+      for (const [path, text] of [
+        ['/dashboard', 'Operations Dashboard'],
+        ['/jobs', 'SO-1001'],
+        ['/customers', 'Alexandria Longcustomername'],
+        ['/settings', 'Company Profile'],
+      ] as const) {
+        await page.goto(`${BASE_URL}${path}`);
+        await expect(page.getByText(text).first()).toBeVisible();
+        await expectNoHorizontalOverflow(page, width);
+      }
     });
 
     test('reference DNSP card keeps Save inside the viewport', async ({ page }) => {

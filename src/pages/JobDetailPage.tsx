@@ -1,3 +1,4 @@
+import { formatDateTimeAU } from '../lib/formatDate.ts';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -377,7 +378,7 @@ export const JobDetailPage: React.FC = () => {
                   <li key={log.id} className="border-b border-slate-100 pb-2.5 last:border-0 text-xs">
                     <p className="font-semibold text-slate-900">{log.action.replace(/_/g, ' ')}</p>
                     <p className="text-slate-500 mt-0.5">
-                      {log.user_name} · <span className="font-mono">{log.created_at.slice(0, 16).replace('T', ' ')}</span>
+                      {log.user_name} · <span className="font-mono">{formatDateTimeAU(log.created_at)}</span>
                     </p>
                   </li>
                 ))}

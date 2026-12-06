@@ -8,6 +8,7 @@ import {
   writeAuthSnapshot,
   type MembershipWithCompany,
 } from './authSnapshot.ts';
+import { decideMfaGate, pickVerifiedTotpFactor, rememberMfaRequired } from './mfaGate.ts';
 
 export type { MembershipWithCompany };
 
@@ -18,6 +19,7 @@ export interface InviteWithCompany extends TeamInvite {
 interface AuthContextValue {
   loading: boolean;
   profileLoading: boolean;
+  profileResolved: boolean;
   profileError: string | null;
   config: PublicAppConfig | null;
   supabase: SupabaseClient | null;
@@ -28,6 +30,11 @@ interface AuthContextValue {
   activeCompany: Company | null;
   schemaNotInitialized: boolean;
   authError: string | null;
+  /** Session is AAL1 but a verified TOTP factor exists: challenge first. */
+  mfaRequired: boolean;
+  /** Non-blocking warning when the MFA status check itself failed. */
+  mfaCheckError: string | null;
+  verifyMfaChallenge: (code: string) => Promise<void>;
   switchCompany: (companyId: string) => void;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -48,6 +55,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // not mistake "company not loaded yet" for "company-less user" and
   // route an onboarded user to /onboarding after sign-in.
   const [profileLoading, setProfileLoading] = useState(() => !optimistic?.memberships.length);
+  const [profileResolvedUserId, setProfileResolvedUserId] = useState<string | null>(
+    optimistic?.memberships.length ? optimistic.session.user.id : null
+  );
   const profileRequestRef = useRef(0);
   const sessionUserIdRef = useRef<string | null>(optimistic?.session.user.id ?? null);
   const [config, setConfig] = useState<PublicAppConfig | null>(null);
@@ -59,10 +69,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [schemaNotInitialized, setSchemaNotInitialized] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  // MFA gate: true only when Supabase says this AAL1 session can step up
+  // to AAL2 (a verified TOTP factor exists). No-factor accounts never
+  // see this. While true, /me is not loaded and routing shows only the
+  // challenge screen.
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCheckError, setMfaCheckError] = useState<string | null>(null);
+  const supabaseRef = useRef<SupabaseClient | null>(null);
 
-  const loadMe = useCallback(async (accessToken: string, preferredCompanyId?: string | null) => {
+  const loadMe = useCallback(async (accessToken: string, preferredCompanyId?: string | null, userId?: string | null) => {
     const requestId = ++profileRequestRef.current;
     setProfileLoading(true);
+    if (userId) setProfileResolvedUserId((prev) => (prev === userId ? prev : null));
     setProfileError(null);
     setAuthContext(accessToken, preferredCompanyId ?? null);
     try {
@@ -77,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSchemaNotInitialized(false);
       setAuthError(null);
       setProfileError(null);
+      if (userId) setProfileResolvedUserId(userId);
       setMemberships(data.memberships);
       setPendingInvites(data.pendingInvites);
 
@@ -91,6 +111,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err) {
       if (requestId !== profileRequestRef.current) return;
       if (err instanceof ApiError && err.code === 'SCHEMA_NOT_INITIALIZED') {
+        if (userId) setProfileResolvedUserId(userId);
         setSchemaNotInitialized(true);
         setProfileError(null);
         setAuthError(err.message);
@@ -98,6 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // The token is dead (revoked/expired server-side): the optimistic
         // snapshot must not keep showing a workspace for it.
         clearAuthSnapshot();
+        setProfileResolvedUserId(null);
         setAuthContext(null, null);
         sessionUserIdRef.current = null;
         setSession(null);
@@ -116,6 +138,61 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  /**
+   * Ask Supabase whether this session owes a TOTP step-up. Returns true
+   * when the challenge is required (caller must not load the profile).
+   *
+   * If the check itself fails (network, MFA not enabled on the project),
+   * we do not lock the user out: no-factor users must be unaffected, and
+   * a broken status check must not brick sign-in for everyone. The
+   * failure is surfaced via mfaCheckError instead of being hidden, and
+   * the server independently rejects AAL1 API calls for accounts it can
+   * confirm have a verified factor.
+   */
+  const checkMfaGate = useCallback(async (sb: SupabaseClient, nextSession: Session): Promise<boolean> => {
+    try {
+      if (!sb.auth.mfa?.getAuthenticatorAssuranceLevel) {
+        setMfaRequired(false);
+        setMfaFactorId(null);
+        return false;
+      }
+      const { data, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (error) throw error;
+      if (decideMfaGate(data ?? {}) !== 'challenge') {
+        setMfaRequired(false);
+        setMfaFactorId(null);
+        setMfaCheckError(null);
+        rememberMfaRequired(nextSession.user.id, false);
+        return false;
+      }
+      // Challenge owed: find the verified factor to challenge against.
+      const { data: factorData, error: factorError } = await sb.auth.mfa.listFactors();
+      if (factorError) throw factorError;
+      const factor = pickVerifiedTotpFactor(factorData?.all ?? []);
+      if (!factor) {
+        // AAL says step-up is possible but no verified TOTP factor is
+        // listed (e.g. another factor type): do not invent a challenge
+        // we cannot complete.
+        setMfaRequired(false);
+        setMfaFactorId(null);
+        setMfaCheckError('Your account reports a second factor, but no verified authenticator factor could be found. Contact support if sign-in behaves unexpectedly.');
+        return false;
+      }
+      rememberMfaRequired(nextSession.user.id, true);
+      setMfaFactorId(factor.id);
+      setMfaCheckError(null);
+      setMfaRequired(true);
+      return true;
+    } catch (err) {
+      setMfaRequired(false);
+      setMfaFactorId(null);
+      setMfaCheckError(
+        `Could not confirm multi-factor status: ${err instanceof Error ? err.message : 'unknown error'}.`
+      );
+      return false;
+    }
+  }, []);
+
   useEffect(() => {
     let mounted = true;
     let unsub: (() => void) | null = null;
@@ -126,6 +203,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!mounted) return;
         setConfig(cfg);
         const sb = getBrowserSupabase(cfg);
+        supabaseRef.current = sb;
         setSupabase(sb);
 
         if (!sb) {
@@ -140,11 +218,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (data.session) setProfileLoading(true);
         setSession(data.session);
         if (data.session?.access_token) {
-          await loadMe(data.session.access_token);
+          const challengeOwed = await checkMfaGate(sb, data.session);
+          if (!mounted) return;
+          if (challengeOwed) {
+            // No profile/workspace until the TOTP challenge passes.
+            clearAuthSnapshot();
+            setProfileResolvedUserId(null);
+            setMemberships([]);
+            setPendingInvites([]);
+            setActiveCompanyId(null);
+            setProfileLoading(false);
+          } else {
+            await loadMe(data.session.access_token, null, data.session.user.id);
+          }
         } else {
           // No live session: an optimistic snapshot must not linger.
           profileRequestRef.current += 1;
           clearAuthSnapshot();
+          setProfileResolvedUserId(null);
           setAuthContext(null, null);
           setProfileLoading(false);
           setProfileError(null);
@@ -163,6 +254,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               // profile resolves.
               profileRequestRef.current += 1;
               clearAuthSnapshot();
+              setProfileResolvedUserId(null);
               setMemberships([]);
               setPendingInvites([]);
               setActiveCompanyId(null);
@@ -175,14 +267,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             // not "signed in with no company", until /me returns.
             setProfileLoading(true);
             setSession(nextSession);
-            await loadMe(nextSession.access_token);
+            const challengeOwed = await checkMfaGate(sb, nextSession);
+            if (!mounted) return;
+            if (challengeOwed) {
+              clearAuthSnapshot();
+              setProfileResolvedUserId(null);
+              setMemberships([]);
+              setPendingInvites([]);
+              setActiveCompanyId(null);
+              setProfileLoading(false);
+            } else {
+              await loadMe(nextSession.access_token, null, nextSession.user.id);
+            }
           } else {
             profileRequestRef.current += 1;
             sessionUserIdRef.current = null;
             clearAuthSnapshot();
+            setProfileResolvedUserId(null);
             setAuthContext(null, null);
             setProfileLoading(false);
             setProfileError(null);
+            setMfaRequired(false);
+            setMfaFactorId(null);
             setSession(null);
             setMemberships([]);
             setPendingInvites([]);
@@ -213,7 +319,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       mounted = false;
       unsub?.();
     };
-  }, [loadMe]);
+  }, [loadMe, checkMfaGate]);
 
   const switchCompany = useCallback(
     (companyId: string) => {
@@ -228,9 +334,36 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshProfile = useCallback(async () => {
     if (session?.access_token) {
-      await loadMe(session.access_token, activeCompanyId);
+      await loadMe(session.access_token, activeCompanyId, session.user.id);
     }
   }, [session, activeCompanyId, loadMe]);
+
+  const verifyMfaChallenge = useCallback(
+    async (code: string) => {
+      const sb = supabaseRef.current ?? supabase;
+      if (!sb) throw new Error('Sign-in is not ready yet. Please try again.');
+      if (!mfaFactorId) throw new Error('No authenticator factor is available to verify against. Sign out and try again.');
+      const { error } = await sb.auth.mfa.challengeAndVerify({
+        factorId: mfaFactorId,
+        code: code.trim(),
+      });
+      if (error) throw error;
+      // challengeAndVerify replaces the session with an AAL2 one; fetch it
+      // explicitly rather than relying on the auth-state listener timing,
+      // then load the profile that was held back by the gate.
+      const { data } = await sb.auth.getSession();
+      setMfaRequired(false);
+      setMfaFactorId(null);
+      setMfaCheckError(null);
+      if (data.session) {
+        sessionUserIdRef.current = data.session.user.id;
+        setSession(data.session);
+        setProfileLoading(true);
+        await loadMe(data.session.access_token, null, data.session.user.id);
+      }
+    },
+    [supabase, mfaFactorId, loadMe]
+  );
 
   const signOut = useCallback(async () => {
     // Sign out must feel instant: clear local state first so the app
@@ -241,9 +374,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     profileRequestRef.current += 1;
     sessionUserIdRef.current = null;
     clearAuthSnapshot();
+    setProfileResolvedUserId(null);
     setAuthContext(null, null);
     setProfileLoading(false);
     setProfileError(null);
+    setMfaRequired(false);
+    setMfaFactorId(null);
     setSession(null);
     setMemberships([]);
     setPendingInvites([]);
@@ -263,7 +399,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider
       value={{
         loading,
-        profileLoading,
+        profileLoading: profileLoading || Boolean(session && profileResolvedUserId !== session.user.id && !profileError && !schemaNotInitialized),
+        profileResolved: Boolean(session && profileResolvedUserId === session.user.id),
         profileError,
         config,
         supabase,
@@ -274,6 +411,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         activeCompany: activeMembership?.company ?? null,
         schemaNotInitialized,
         authError,
+        mfaRequired,
+        mfaCheckError,
+        verifyMfaChallenge,
         switchCompany,
         refreshProfile,
         signOut,

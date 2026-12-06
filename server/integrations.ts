@@ -82,7 +82,7 @@ export async function createPaddleTransaction(params: {
     return {
       ok: false,
       configured: false,
-      error: 'Paddle Billing is not connected. Set PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, and plan Price IDs in server secrets.',
+      error: 'Paddle Billing is not connected yet.',
     };
   }
 
@@ -91,7 +91,7 @@ export async function createPaddleTransaction(params: {
     return {
       ok: false,
       configured: false,
-      error: `Paddle Price ID (${plan?.priceIdEnvVar ?? 'PADDLE_PRICE_ID_*'}) is not configured for plan ${params.planId}.`,
+      error: `Billing is not available for the ${plan?.name ?? params.planId} plan yet.`,
     };
   }
 
@@ -182,7 +182,7 @@ export async function sendTransactionalEmail(params: {
     return {
       sent: false,
       configured: false,
-      reason: 'Email delivery is not configured yet. Add RESEND_API_KEY in Secrets to enable emails.',
+      reason: 'Email delivery is not configured yet.',
     };
   }
 
@@ -241,7 +241,7 @@ export function getXeroOAuthConnectUrl(companyId: string): {
       configured: false,
       missing,
       reason:
-        'Xero is not connected. Configure XERO_CLIENT_ID, XERO_CLIENT_SECRET, XERO_REDIRECT_URI (or APP_URL), INTEGRATION_TOKEN_ENCRYPTION_KEY and OAUTH_STATE_SECRET in server secrets, then connect your Xero organisation. Tokens are stored encrypted; without that storage the connection cannot sync invoices.',
+        'Xero connection setup is not complete yet. Once it is ready, connect your Xero organisation here. Tokens are stored encrypted.' ,
     };
   }
   let state: string;
@@ -255,7 +255,7 @@ export function getXeroOAuthConnectUrl(companyId: string): {
     return {
       configured: false,
       missing: ['OAUTH_STATE_SECRET'],
-      reason: 'Xero is not connected. OAUTH_STATE_SECRET must be at least 32 bytes.',
+      reason: 'Xero connection setup is not complete yet.',
     };
   }
   const scopes = encodeURIComponent('openid profile email accounting.transactions accounting.contacts offline_access');

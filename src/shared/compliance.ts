@@ -12,6 +12,7 @@ import {
   StcValidationItem,
   UserRole,
 } from './types.ts';
+import { surveyCompletionBlockers } from './validators.ts';
 
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -170,6 +171,21 @@ export interface QuoteCalcOutput {
   deemingYears: number | null;
   solarFormula: string;
   batteryFormula: string;
+}
+
+/**
+ * A quote version must never be saved at $0.00. Returns the blocker
+ * message when the system price (subtotal) or Total Payable after
+ * STC/scheme discounts is zero or negative, else null.
+ */
+export function getQuotePriceBlocker(calc: { subtotal: number; totalPayable: number }): string | null {
+  if (!(calc.subtotal > 0)) {
+    return 'Enter a positive system price before creating a quote — add panel, inverter, battery, labour or other costs so the quote is not $0.00.';
+  }
+  if (!(calc.totalPayable > 0)) {
+    return 'Total Payable is $0.00 after STC/scheme discounts — increase the system price or reduce the discounts before creating a quote.';
+  }
+  return null;
 }
 
 export function calculateQuote(input: QuoteCalcInput): QuoteCalcOutput {
@@ -535,8 +551,13 @@ export function validateJobStageTransition(
   const acceptedQuote = bundle.quotes.find((q) => q.status === 'ACCEPTED');
 
   if (targetStatus === 'QUOTE') {
-    if (!bundle.survey || !bundle.survey.is_complete) {
-      reasons.push('Site Survey must be completed before moving to Quote.');
+    const surveyBlockers = bundle.survey
+      ? surveyCompletionBlockers(bundle.survey)
+      : ['Site survey has not been saved'];
+    if (!bundle.survey || !bundle.survey.is_complete || surveyBlockers.length > 0) {
+      reasons.push(
+        `Site Survey must be completed before moving to Quote.${surveyBlockers.length ? ` Incomplete: ${surveyBlockers.join('; ')}.` : ''}`
+      );
     }
   }
 

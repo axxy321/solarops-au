@@ -1,3 +1,4 @@
+import { formatDateAU } from '../lib/formatDate.ts';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Download, FileCheck2, FileSpreadsheet, Receipt, ShieldCheck, Zap } from 'lucide-react';
@@ -379,8 +380,8 @@ export const HandoversListPage: React.FC = () => {
                   </td>
                   <td className="py-3 px-4 font-mono text-xs">{String(h.warranty_years)} Years</td>
                   <td className="py-3 px-4 font-mono text-xs text-slate-600">
-                    {h.generated_at ? String(h.generated_at).slice(0, 10) : '—'} ·{' '}
-                    {h.sent_at ? `Sent ${String(h.sent_at).slice(0, 10)}` : 'Not emailed'}
+                    {formatDateAU(h.generated_at ? String(h.generated_at) : null)} ·{' '}
+                    {h.sent_at ? `Sent ${formatDateAU(String(h.sent_at))}` : 'Not emailed'}
                   </td>
                   <td className="py-3 px-4 text-right">
                     <button

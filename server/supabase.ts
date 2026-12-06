@@ -108,6 +108,24 @@ export async function ensurePrivateStorageBucket(): Promise<void> {
 export interface VerifiedAuthUser {
   authId: string;
   email: string;
+  /**
+   * Authenticator Assurance Level claim from the verified token
+   * ('aal1' = password/email code only, 'aal2' = TOTP challenge passed).
+   * Undefined only for tokens that carry no aal claim.
+   */
+  aal?: string;
+}
+
+/** Decode (not verify) the aal claim; only used on already-verified tokens. */
+function decodeAalClaim(token: string): string | undefined {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return undefined;
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { aal?: unknown };
+    return typeof parsed.aal === 'string' ? parsed.aal : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function verifySupabaseToken(token: string): Promise<VerifiedAuthUser | null> {
@@ -136,6 +154,7 @@ export async function verifySupabaseToken(token: string): Promise<VerifiedAuthUs
         return {
           authId: payload.sub,
           email: typeof payload.email === 'string' ? payload.email : '',
+          aal: typeof payload.aal === 'string' ? payload.aal : undefined,
         };
       }
     } catch {
@@ -155,6 +174,9 @@ export async function verifySupabaseToken(token: string): Promise<VerifiedAuthUs
       return {
         authId: data.user.id,
         email: data.user.email || '',
+        // Token was just verified by the Auth server, so reading its aal
+        // claim here is safe.
+        aal: decodeAalClaim(token),
       };
     }
   } catch {

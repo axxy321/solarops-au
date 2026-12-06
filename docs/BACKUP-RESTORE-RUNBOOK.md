@@ -289,3 +289,36 @@ The drill writes one JSON file per table plus `drill-report.json` and
 checks restored row counts. It proves the export file is readable and
 internally consistent; it does not prove a Supabase database/storage
 restore — that still requires the isolated provider restore in section 5.
+
+## 12. Free platform backup script (operator-run)
+
+`scripts/platform-backup.mjs` exports every public table via PostgREST
+(paginated) plus the private storage bucket into a timestamped
+directory with a `manifest.json` that `scripts/verify-backup.mjs`
+accepts. Credentials come from `SUPABASE_URL` +
+`SUPABASE_SECRET_KEY` (or legacy `SUPABASE_SERVICE_ROLE_KEY`) in the
+environment or `.env`; secret values are never printed or written to
+the backup.
+
+```bash
+# Plan only — no network, writes, or deletes
+node scripts/platform-backup.mjs --out /path/to/backups --dry-run
+
+# Real backup, pruning complete backups older than 30 days afterwards
+node scripts/platform-backup.mjs --out /path/to/backups --retention-days 30
+
+# Always verify the result
+node scripts/verify-backup.mjs --dir /path/to/backups/solarops-backup-<timestamp>
+```
+
+Limits, stated plainly: this is a logical export, not a provider
+snapshot. It does not include Supabase Auth users/passwords, RLS
+policies, extensions, or schema DDL (schema is in
+`supabase/migrations`), and a restore means re-importing rows/files
+into a schema that already exists. It complements Supabase daily
+backups/PITR (section 10); it does not replace them. The backup
+contains sensitive platform data for all tenants — keep it encrypted,
+access-controlled, and in a location production credentials alone
+cannot delete. Retention pruning only runs after a complete backup
+and only removes `solarops-backup-*` directories with a readable
+manifest older than the retention window.

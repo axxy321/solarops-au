@@ -1,3 +1,4 @@
+import { formatDateAU } from '../lib/formatDate.ts';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowUpRight, Briefcase, Plus } from 'lucide-react';
@@ -195,8 +196,8 @@ export const DashboardPage: React.FC = () => {
                     </span>
                     <span className="font-mono text-xs font-semibold text-red-800 tabular-nums">
                       {acc.expiryInfo.status === 'EXPIRED'
-                        ? `EXPIRED (${acc.expiry_date})`
-                        : `Expires in ${acc.expiryInfo.daysRemaining} days (${acc.expiry_date})`}
+                        ? `EXPIRED (${formatDateAU(acc.expiry_date)})`
+                        : `Expires in ${acc.expiryInfo.daysRemaining} days (${formatDateAU(acc.expiry_date)})`}
                     </span>
                   </div>
                 ))}
@@ -274,7 +275,7 @@ export const DashboardPage: React.FC = () => {
                           <StatusText status={job.status} />
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap hidden lg:table-cell">
-                          {job.created_at.slice(0, 10)}
+                          {formatDateAU(job.created_at)}
                         </td>
                       </tr>
                     ))}

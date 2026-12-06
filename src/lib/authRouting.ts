@@ -13,6 +13,7 @@
 export type AuthRouteState =
   | 'loading'
   | 'signed-out'
+  | 'mfa-challenge'
   | 'resolving-profile'
   | 'profile-error'
   | 'onboarding'
@@ -25,13 +26,28 @@ export interface AuthRouteInput {
   schemaNotInitialized: boolean;
   profileLoading: boolean;
   profileError: boolean;
+  /** True only after /me has completed for the current session user. */
+  profileResolved?: boolean;
+  /**
+   * True when the session is AAL1 but the account has a verified TOTP
+   * factor (nextLevel 'aal2'): the TOTP challenge must be completed
+   * before any workspace/onboarding route is shown.
+   */
+  mfaRequired?: boolean;
 }
 
 export function resolveAuthRouteState(input: AuthRouteInput): AuthRouteState {
   if (input.loading) return 'loading';
   if (!input.hasSession) return 'signed-out';
-  if (!input.hasActiveCompany && input.profileLoading) return 'resolving-profile';
+  // MFA step-up outranks profile/company routing: no workspace data and
+  // no onboarding until the TOTP challenge raises the session to AAL2.
+  if (input.mfaRequired) return 'mfa-challenge';
+  // Never infer "company-less" from a not-yet-resolved profile, even if a
+  // loading flag toggles early during sign-in state transitions.
   if (!input.hasActiveCompany && input.profileError) return 'profile-error';
+  if (!input.hasActiveCompany && (input.profileLoading || input.profileResolved === false)) {
+    return 'resolving-profile';
+  }
   if (input.schemaNotInitialized || !input.hasActiveCompany) return 'onboarding';
   return 'workspace';
 }

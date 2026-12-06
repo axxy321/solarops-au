@@ -1,3 +1,4 @@
+import { formatDateTimeAU } from '../lib/formatDate.ts';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 
@@ -65,7 +66,7 @@ export const AcceptancePage: React.FC = () => {
               <div><dt className="font-semibold text-slate-500">Company</dt><dd>{data.companyName}</dd></div>
               <div><dt className="font-semibold text-slate-500">Job</dt><dd>{data.jobNumber}</dd></div>
               <div><dt className="font-semibold text-slate-500">Document</dt><dd>{data.purpose === 'QUOTE' ? 'Quote' : 'Contract'}</dd></div>
-              <div><dt className="font-semibold text-slate-500">Link expires</dt><dd>{new Date(data.expiresAt).toLocaleString('en-AU')}</dd></div>
+              <div><dt className="font-semibold text-slate-500">Link expires</dt><dd>{formatDateTimeAU(data.expiresAt)}</dd></div>
             </dl>
             <section className="mt-6 rounded-xl bg-slate-50 p-4">
               <h2 className="text-sm font-bold text-[#0B1F3A]">Exact snapshot you are accepting</h2>

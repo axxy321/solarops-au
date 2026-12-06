@@ -118,17 +118,57 @@ export const createJobSchema = z.object({
   notes: z.string().optional().default(''),
 });
 
-export const siteSurveySchema = z.object({
-  roof_type: z.string().trim().min(2, 'Roof type is required'),
-  roof_pitch: z.number().min(0).max(85),
-  roof_azimuth: z.string().trim().min(1, 'Roof azimuth is required'),
-  shading_notes: z.string().optional().default(''),
-  switchboard_photo_url: z.string().optional().default(''),
-  meter_number: z.string().trim().min(3, 'Meter / NMI number is required'),
-  phase_type: z.enum(['SINGLE', 'THREE']),
-  survey_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  is_complete: z.boolean().default(true),
-});
+export interface SurveyCompletionInput {
+  roof_type?: string | null;
+  roof_pitch?: number | null;
+  roof_azimuth?: string | null;
+  meter_number?: string | null;
+  phase_type?: string | null;
+  survey_date?: string | null;
+}
+
+/** Reasons a survey cannot yet be marked complete. Partial saving is allowed. */
+export function surveyCompletionBlockers(
+  input: SurveyCompletionInput,
+  hasSavedDesign?: boolean
+): string[] {
+  const blockers: string[] = [];
+  if (!input.roof_type?.trim() || input.roof_type.trim().length < 2) blockers.push('Roof type is required');
+  if (input.roof_pitch === null || input.roof_pitch === undefined || !Number.isFinite(Number(input.roof_pitch)) || Number(input.roof_pitch) < 0 || Number(input.roof_pitch) > 85) {
+    blockers.push('Roof pitch (0–85 degrees) is required');
+  }
+  if (!input.roof_azimuth?.trim()) blockers.push('Roof azimuth / orientation is required');
+  if (!input.meter_number?.trim() || input.meter_number.trim().length < 3) {
+    blockers.push('Meter / NMI number is required');
+  }
+  if (input.phase_type !== 'SINGLE' && input.phase_type !== 'THREE') blockers.push('Supply phase is required');
+  if (!input.survey_date || !/^\d{4}-\d{2}-\d{2}$/.test(input.survey_date)) blockers.push('Survey date is required');
+  if (hasSavedDesign === false) blockers.push('System design is not saved yet — save the design first');
+  return blockers;
+}
+
+export const siteSurveySchema = z
+  .object({
+    roof_type: z.string().trim().optional().default(''),
+    roof_pitch: z.number().min(0).max(85).nullable().optional().default(null),
+    roof_azimuth: z.string().trim().optional().default(''),
+    shading_notes: z.string().optional().default(''),
+    switchboard_photo_url: z.string().optional().default(''),
+    meter_number: z.string().trim().optional().default(''),
+    phase_type: z.enum(['SINGLE', 'THREE']).default('SINGLE'),
+    survey_date: z
+      .union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.literal(''), z.null()])
+      .optional()
+      .default(null)
+      .transform((v) => v || null),
+    is_complete: z.boolean().default(false),
+  })
+  .superRefine((value, ctx) => {
+    if (!value.is_complete) return;
+    for (const message of surveyCompletionBlockers(value)) {
+      ctx.addIssue({ code: 'custom', message: `Survey cannot be marked complete: ${message}.` });
+    }
+  });
 
 export const designSchema = z.object({
   panel_model: z.string().trim().min(2, 'Panel model is required'),

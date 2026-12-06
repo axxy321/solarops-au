@@ -91,7 +91,7 @@ const COMPLIANCE_SPECS = [
   },
   {
     area: 'NETCC Consumer Protection',
-    scope: 'Logs customer complaints with automatic 15-business-day response due dates, resolution records, and audit history.',
+    scope: 'Logs customer complaints with response due dates, resolution records, and audit history. NETCC obligations remain with the retailer or Approved Seller; SolarOps AU is a record-keeping tool, not a NETCC approval.',
   },
   {
     area: 'Role-Based Access & Audit Trail',
@@ -101,6 +101,16 @@ const COMPLIANCE_SPECS = [
 
 const PRICING_PLANS = [
   {
+    name: 'Pay Per Job',
+    audience: 'Founding pilot — start with one battery job at a time',
+    price: '$19',
+    unit: 'AUD / job',
+    seats: 'Unlimited seats',
+    jobs: 'Billed per active job',
+    featured: true,
+    badge: 'Founding pilot — start here',
+  },
+  {
     name: 'Solo',
     audience: 'For owner-operator accredited installers',
     price: '$129',
@@ -108,6 +118,7 @@ const PRICING_PLANS = [
     seats: 'Up to 2 seats',
     jobs: '25 jobs per month',
     featured: false,
+    badge: '',
   },
   {
     name: 'Team',
@@ -116,7 +127,8 @@ const PRICING_PLANS = [
     unit: 'AUD / month',
     seats: 'Up to 8 seats',
     jobs: '100 jobs per month',
-    featured: true,
+    featured: false,
+    badge: '',
   },
   {
     name: 'Business',
@@ -126,15 +138,7 @@ const PRICING_PLANS = [
     seats: 'Up to 20 seats',
     jobs: 'Unlimited jobs',
     featured: false,
-  },
-  {
-    name: 'Pay Per Job',
-    audience: 'For seasonal or low-volume compliance packs',
-    price: '$19',
-    unit: 'AUD / job',
-    seats: 'Unlimited seats',
-    jobs: 'Billed per active job',
-    featured: false,
+    badge: '',
   },
 ];
 
@@ -212,6 +216,12 @@ export const LandingPage: React.FC = () => {
             >
               Pricing
             </a>
+            <Link
+              to="/stc-trust"
+              className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              STC Maths
+            </Link>
           </nav>
 
           <div className="flex items-center shrink-0">
@@ -246,11 +256,11 @@ export const LandingPage: React.FC = () => {
                   className="mt-4 font-bold tracking-tight text-[#0B1F3A] leading-[1.08]"
                   style={{ fontSize: 'clamp(2.35rem, 4.1vw, 3.75rem)' }}
                 >
-                  Run every solar job from first customer to handover in one place.
+                  The battery-job compliance evidence pack, without chasing photos.
                 </h1>
 
                 <p className="mt-5 text-base lg:text-lg text-slate-600 leading-relaxed max-w-xl">
-                  SolarOps AU is built and operated from India for Australian solar and battery installers. It helps small and growing installation teams replace spreadsheets and scattered folders: track the customer, survey, design, quote, contract, DNSP status, install photos and serials, STC evidence, handover, invoice, service, and complaints in one job record. Support is provided from India and subscription pricing is in AUD.
+                  Start from the accepted quote. SolarOps AU turns it into an STC-agent-ready evidence pack and customer handover — required photos, serials and commissioning sign-off captured on site, checked before the job moves on, instead of chased afterwards. Built and operated from India for Australian solar and battery installers, with support from India and pricing in AUD. You still submit DNSP and STC applications yourself; the installer or retailer remains responsible for them.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -258,16 +268,20 @@ export const LandingPage: React.FC = () => {
                     to="/login?mode=signup"
                     className="group inline-flex items-center gap-2 rounded-md bg-amber-600 px-6 py-3 text-sm font-semibold text-white hover:bg-amber-700 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
                   >
-                    Create Company Account
+                    Start the founding pilot — $19/job
                     <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                   </Link>
                   <Link
-                    to="/login"
+                    to="/stc-trust"
                     className="text-sm font-semibold text-[#0B1F3A] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
                   >
-                    Sign in to workspace
+                    Check our STC maths
                   </Link>
                 </div>
+                <p className="mt-4 text-xs text-slate-500">
+                  $19 AUD per active job for the founding pilot. Monthly plans are there if
+                  volume later makes them cheaper — start per job, not per month.
+                </p>
               </motion.div>
 
               <motion.div
@@ -293,9 +307,10 @@ export const LandingPage: React.FC = () => {
               className="mt-12 pt-8 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
             >
               <div>
-                <p className="text-sm font-bold text-[#0B1F3A]">CER STC Calculations</p>
+                <p className="text-sm font-bold text-[#0B1F3A]">Evidence Pack From Accepted Quote</p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Solar and battery STCs calculated from reference postcode zones and deeming years.
+                  Accepted quote to STC-agent-ready evidence and handover, with CER STCs
+                  calculated from reference postcode zones and deeming years.
                 </p>
               </div>
               <div>
@@ -324,16 +339,16 @@ export const LandingPage: React.FC = () => {
         <section className="py-16 bg-white border-b border-slate-200">
           <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
             <p className="text-xs font-semibold text-amber-700">What SolarOps AU does</p>
-            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">One clear record for the whole job.</h2>
-            <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">Owners and office staff manage customers, quotes, DNSP status, STC evidence, handovers, invoices, service and complaints. Designers record the system and quote. Installers see assigned jobs and capture photos, serials and commissioning sign-off on site.</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">Accepted quote in. Evidence pack and handover out.</h2>
+            <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">The wedge is the battery job: once a quote is accepted, the job record drives what evidence is still missing — DNSP status, photos, serials, commissioning sign-off — so the STC evidence pack and customer handover are assembled as the work happens, not reconstructed from camera rolls afterwards. The wider record (customers, invoices, service, complaints) is there when you need it.</p>
             <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">Before install</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Customer and job record, site survey, design, versioned quote with customer acceptance link, STC calculation, contract snapshot, deposit/progress invoicing and DNSP tracking.</p></div>
+              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">From the accepted quote</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Site survey, design, versioned quote with customer acceptance link, STC calculation, contract snapshot, deposit/progress invoicing and DNSP tracking — the accepted quote sets what the evidence pack must prove.</p></div>
               <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">On site</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Assigned-job field view, six required photo categories, equipment serials, commissioning checklist, installer sign-off and offline capture.</p></div>
               <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">After install</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">STC evidence pack, state-scheme records, handover PDF, deposit/progress/final GST invoices with partial payments and reminders, service records and complaint deadlines.</p></div>
             </div>
             <div className="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-6">
               <h3 className="font-bold text-[#0B1F3A]">What it does not replace yet</h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">SolarOps AU records and checks the job; DNSP, STC and state-scheme features are tracking and record tools only. It does not submit applications for you — submissions remain with the relevant Australian DNSP, Clean Energy Regulator, scheme administrator or trader — and it does not take customer card payments. Xero invoice/payment sync, basic stock reservations and crew scheduling work once configured, but external submissions and card payments still happen in your existing portals and tools.</p>
+              <p className="mt-2 text-sm text-slate-600 leading-relaxed">SolarOps AU records and checks the job; DNSP, STC and state-scheme features are tracking and record tools only. It does not auto-submit applications for you and does not claim NETCC approval — DNSP and STC submissions are made manually by the installer or retailer with the relevant Australian DNSP, Clean Energy Regulator, scheme administrator or trader, and the installer or retailer remains responsible for their accuracy, eligibility and deadlines. It also does not take customer card payments. Xero invoice/payment sync, basic stock reservations and crew scheduling work once configured, but external submissions and card payments still happen in your existing portals and tools.</p>
             </div>
           </div>
         </section>
@@ -528,6 +543,14 @@ export const LandingPage: React.FC = () => {
               <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
                 Compliance rules maintained in reference tables, never buried in spreadsheets.
               </h2>
+              <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
+                Don&rsquo;t take the STC count on faith:{' '}
+                <Link to="/stc-trust" className="font-semibold text-[#0B1F3A] underline underline-offset-4">
+                  see the worked examples
+                </Link>{' '}
+                — 6.6 kW in 2026 is 45 STCs in Zone 3 and 39 in Zone 4, with the formula,
+                zone ratings, deeming years and battery factor shown.
+              </p>
             </motion.div>
 
             <div className="mt-10 border-t border-slate-200 divide-y divide-slate-200">
@@ -560,12 +583,12 @@ export const LandingPage: React.FC = () => {
               transition={{ duration: 0.3, ease: EASE_OUT_EXPO }}
               className="max-w-2xl"
             >
-              <p className="text-xs font-semibold text-amber-700">Simple AUD Pricing</p>
+              <p className="text-xs font-semibold text-amber-700">Founding pilot pricing</p>
               <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
-                Plans sized for Australian installation teams.
+                Start at $19 a job. Monthly plans when volume earns it.
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600">
-                All subscription prices are in Australian dollars (AUD). SolarOps AU is operated from India for Australian installation businesses; create your company workspace, add your team and equipment, and confirm billing activation during setup.
+                The founding pilot is pay-per-job: $19 AUD per active job, so a battery crew can prove the evidence pack on real jobs before committing to a subscription. Monthly plans are secondary, for when job volume makes them cheaper. All prices are in Australian dollars (AUD), with GST treatment shown at checkout. SolarOps AU is operated from India for Australian installation businesses; create your company workspace, add your team and equipment, and confirm billing activation during setup.
               </p>
             </motion.div>
 
@@ -584,8 +607,8 @@ export const LandingPage: React.FC = () => {
                   <div>
                     <div className="flex items-baseline justify-between gap-2">
                       <h3 className="text-base font-bold text-[#0B1F3A]">{plan.name}</h3>
-                      {plan.featured && (
-                        <span className="text-xs font-semibold text-amber-700">Most common</span>
+                      {plan.badge && (
+                        <span className="text-xs font-semibold text-amber-700">{plan.badge}</span>
                       )}
                     </div>
                     <p className="mt-1.5 text-xs text-slate-500 min-h-[2rem]">{plan.audience}</p>
@@ -640,11 +663,11 @@ export const LandingPage: React.FC = () => {
           >
             <div className="max-w-2xl">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                Ready to manage your solar and battery jobs in one record?
+                Prove it on your next battery job — $19, not a subscription.
               </h2>
               <p className="mt-2.5 text-sm sm:text-base text-slate-300">
-                Set up your Australian company profile with ABN, SAA accreditations, and STC pricing
-                in minutes.
+                Set up your Australian company profile with ABN, SAA accreditations, and STC pricing,
+                then run one job from accepted quote to evidence pack and handover.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-4 shrink-0">
@@ -652,7 +675,7 @@ export const LandingPage: React.FC = () => {
                 to="/login?mode=signup"
                 className="group inline-flex items-center gap-2 rounded-md bg-amber-500 px-6 py-3 text-sm font-semibold text-[#0B1F3A] hover:bg-amber-400 active:scale-[0.98] transition-all duration-150 whitespace-nowrap"
               >
-                Create Company Account
+                Start the founding pilot — $19/job
                 <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
             </div>
@@ -682,6 +705,9 @@ export const LandingPage: React.FC = () => {
             <a href="#pricing" className="hover:text-[#0B1F3A] whitespace-nowrap">
               Pricing
             </a>
+            <Link to="/stc-trust" className="hover:text-[#0B1F3A] whitespace-nowrap">
+              STC Maths
+            </Link>
             <Link to="/privacy" className="hover:text-[#0B1F3A] whitespace-nowrap">
               Privacy
             </Link>

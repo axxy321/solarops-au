@@ -17,24 +17,29 @@ import { fixtureTenantExport, runRestoreDrill } from '../scripts/restore-drill.m
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
 describe('operator transparency config', () => {
-  it('defaults honestly: India-operated, AUD, legal details missing not invented', () => {
+  it('defaults cleanly: known India-based operator, AUD, no ABN/address claimed', () => {
     const config = operatorPublicConfig({});
     expect(config.builtAndOperatedFrom).toBe('India');
     expect(config.supportLocation).toBe('India');
     expect(config.pricingCurrency).toBe('AUD');
-    expect(config.legalName).toBeNull();
+    expect(config.legalName).toBe('Ankur Vishwakarma, trading as SolarOps AU');
     expect(config.abn).toBeNull();
-    expect(config.configured).toBe(false);
-    expect(config.missing).toContain('OPERATOR_LEGAL_NAME');
-    expect(config.missing).toContain('OPERATOR_GOVERNING_LAW');
+    expect(config.postalAddress).toBeNull();
+    expect(config.missing).not.toContain('OPERATOR_LEGAL_NAME');
+    expect(config.missing).not.toContain('OPERATOR_ABN');
+    expect(config.missing).not.toContain('OPERATOR_POSTAL_ADDRESS');
   });
 
   it('uses configured public operator details verbatim', () => {
     const config = operatorPublicConfig({
       OPERATOR_LEGAL_NAME: 'Example Operator',
+      OPERATOR_ABN: '12 345 678 901',
+      OPERATOR_POSTAL_ADDRESS: '1 Example Street, Sydney NSW 2000',
       OPERATOR_GOVERNING_LAW: 'New South Wales',
     });
     expect(config.legalName).toBe('Example Operator');
+    expect(config.abn).toBe('12 345 678 901');
+    expect(config.postalAddress).toBe('1 Example Street, Sydney NSW 2000');
     expect(config.governingLaw).toBe('New South Wales');
     expect(config.missing).not.toContain('OPERATOR_LEGAL_NAME');
   });
@@ -52,7 +57,15 @@ describe('operator transparency config', () => {
     expect(landing).toContain('tracking and record tools');
     expect(landing).toContain('Australian dollars (AUD)');
     expect(legal).toContain('accessed from India');
-    expect(legal).toContain('not yet published by the operator');
+    expect(legal).toContain('Ankur Vishwakarma');
+    expect(legal).toContain('does not claim NETCC approval');
+    expect(legal).toContain('Australian Consumer Law');
+    for (const source of [landing, legal, settings]) {
+      expect(source).not.toContain('not yet published');
+      expect(source).not.toContain('Missing public configuration');
+      expect(source).not.toContain('Missing/invalid configuration');
+      expect(source).not.toMatch(/OPERATOR_[A-Z_]+/);
+    }
     expect(legal).not.toMatch(/ABN \d/);
   });
 });
@@ -62,8 +75,8 @@ describe('email sender readiness', () => {
     const status = emailSenderStatus({ RESEND_API_KEY: 'test', RESEND_FROM_EMAIL: 'SolarOps AU <onboarding@resend.dev>' });
     expect(status.ownerOnly).toBe(true);
     expect(status.customerEmailReady).toBe(false);
-    expect(status.warning).toContain('owner-only');
-    expect(status.warning).toContain('Verify a domain');
+    expect(status.warning).toContain('only to the account owner');
+    expect(status.warning).toContain('verified sending domain');
   });
 
   it('accepts a custom-domain sender shape and rejects invalid senders', () => {

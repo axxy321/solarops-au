@@ -26,16 +26,20 @@ import { ReferenceAdminPage } from './pages/ReferenceAdminPage.tsx';
 import { OperationsPage } from './pages/OperationsPage.tsx';
 import { AcceptancePage } from './pages/AcceptancePage.tsx';
 import { PrivacyPage, TermsPage } from './pages/LegalPage.tsx';
+import { StcTrustPage } from './pages/StcTrustPage.tsx';
+import { MfaChallengePage } from './pages/MfaChallengePage.tsx';
 
 const AppRoutes: React.FC = () => {
   const {
     loading,
     profileLoading,
+    profileResolved,
     profileError,
     session,
     activeCompany,
     schemaNotInitialized,
     activeMembership,
+    mfaRequired,
     refreshProfile,
     signOut,
   } = useAuth();
@@ -45,7 +49,9 @@ const AppRoutes: React.FC = () => {
     hasActiveCompany: Boolean(activeCompany),
     schemaNotInitialized,
     profileLoading,
+    profileResolved,
     profileError: Boolean(profileError),
+    mfaRequired,
   });
 
   if (routeState === 'loading' || routeState === 'resolving-profile') {
@@ -60,26 +66,22 @@ const AppRoutes: React.FC = () => {
     // blank screen. Without a stored session the user is most likely
     // logged out, so keep the neutral splash — the login page follows
     // right after and the shell must not flash to a logged-out visitor.
-    if (session || readStoredSession()) {
-      return (
-        <AppLayout>
-          <div className="flex items-center justify-center py-16">
-            <div className="text-center space-y-2.5">
-              <div className="h-9 w-9 rounded-lg bg-[#0B1F3A] mx-auto animate-pulse" />
-              <p className="text-xs font-semibold text-slate-600">Signing you in…</p>
-            </div>
-          </div>
-        </AppLayout>
-      );
-    }
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50" role="status" aria-live="polite">
         <div className="text-center space-y-2.5">
           <div className="h-9 w-9 rounded-lg bg-[#0B1F3A] mx-auto animate-pulse" />
-          <p className="text-xs font-semibold text-slate-600">Loading SolarOps AU...</p>
+          <p className="text-xs font-semibold text-slate-600">
+            {session || readStoredSession() ? 'Checking your workspace…' : 'Loading SolarOps AU...'}
+          </p>
         </div>
       </div>
     );
+  }
+
+  if (routeState === 'mfa-challenge') {
+    // AAL1 session + verified TOTP factor: only the challenge screen,
+    // no workspace shell or data, until the code verifies (AAL2).
+    return <MfaChallengePage />;
   }
 
   if (routeState === 'profile-error') {
@@ -118,6 +120,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/login" element={<AuthPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
@@ -130,6 +133,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="*" element={<Navigate to="/onboarding" replace />} />
       </Routes>
@@ -156,6 +160,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/operations" element={<OperationsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin/reference" element={<ReferenceAdminPage />} />

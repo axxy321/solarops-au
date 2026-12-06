@@ -1,3 +1,5 @@
+import { formatDateAU } from '../lib/formatDate.ts';
+import { AuDateInput } from '../components/AuDateInput.tsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Database, Save } from 'lucide-react';
 import { apiFetch, getListCache, setListCache } from '../lib/api.ts';
@@ -252,12 +254,7 @@ export const ReferenceAdminPage: React.FC = () => {
               onChange={(e) => setZoneForm({ ...zoneForm, rating: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <input
-              type="date"
-              value={zoneForm.effective_from}
-              onChange={(e) => setZoneForm({ ...zoneForm, effective_from: e.target.value })}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput value={zoneForm.effective_from} onChange={(v) => setZoneForm({ ...zoneForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             <button type="submit" disabled={busy} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white">
               Add Zone Rule
             </button>
@@ -280,9 +277,9 @@ export const ReferenceAdminPage: React.FC = () => {
                     <td className="py-2.5 px-4 font-mono font-semibold">{z.postcode_prefix_or_state}</td>
                     <td className="py-2.5 px-4 font-mono">Zone {z.zone}</td>
                     <td className="py-2.5 px-4 font-mono font-bold text-[#0B1F3A]">{z.rating}</td>
-                    <td className="py-2.5 px-4 font-mono text-xs">{z.effective_from}</td>
+                    <td className="py-2.5 px-4 font-mono text-xs">{formatDateAU(z.effective_from)}</td>
                     <td className="py-2.5 px-4 text-xs text-slate-500">
-                      Last updated by {z.updated_by_name} on {z.updated_at.slice(0, 10)}
+                      Last updated by {z.updated_by_name} on {formatDateAU(z.updated_at)}
                     </td>
                   </tr>
                 ))}
@@ -314,12 +311,7 @@ export const ReferenceAdminPage: React.FC = () => {
               onChange={(e) => setDeemingForm({ ...deemingForm, deeming_years: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <input
-              type="date"
-              value={deemingForm.effective_from}
-              onChange={(e) => setDeemingForm({ ...deemingForm, effective_from: e.target.value })}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput value={deemingForm.effective_from} onChange={(v) => setDeemingForm({ ...deemingForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             <button type="submit" disabled={busy} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white">
               Add Deeming Year
             </button>
@@ -341,10 +333,10 @@ export const ReferenceAdminPage: React.FC = () => {
                     <td className="py-2.5 px-4 font-mono font-bold text-[#0B1F3A]">{d.install_year}</td>
                     <td className="py-2.5 px-4 font-mono">{formatYears(d.deeming_years)}</td>
                     <td className="py-2.5 px-4 font-mono text-xs">
-                      {d.effective_from} → {d.effective_to || 'Open'}
+                      {formatDateAU(d.effective_from)} → {d.effective_to ? formatDateAU(d.effective_to) : 'Open'}
                     </td>
                     <td className="py-2.5 px-4 text-xs text-slate-500">
-                      Last updated by {d.updated_by_name} on {d.updated_at.slice(0, 10)}
+                      Last updated by {d.updated_by_name} on {formatDateAU(d.updated_at)}
                     </td>
                   </tr>
                 ))}
@@ -364,13 +356,7 @@ export const ReferenceAdminPage: React.FC = () => {
       {tab === 'battery' && (
         <div className="space-y-4">
           {data.canEditReference && (<form onSubmit={handleAddBatteryFactor} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input
-              type="date"
-              required
-              value={batForm.effective_from}
-              onChange={(e) => setBatForm({ ...batForm, effective_from: e.target.value })}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput required value={batForm.effective_from} onChange={(v) => setBatForm({ ...batForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             <input
               type="number"
               step="0.1"
@@ -395,10 +381,10 @@ export const ReferenceAdminPage: React.FC = () => {
               <div key={b.id} className="p-4 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono font-bold text-[#0B1F3A]">
-                    {b.stc_per_kwh} STCs / kWh · Effective {b.effective_from}
+                    {b.stc_per_kwh} STCs / kWh · Effective {formatDateAU(b.effective_from)}
                   </span>
                   <span className="text-xs text-slate-500">
-                    Last updated by {b.updated_by_name} on {b.updated_at.slice(0, 10)}
+                    Last updated by {b.updated_by_name} on {formatDateAU(b.updated_at)}
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 mt-1">{b.notes}</p>
@@ -488,7 +474,7 @@ export const ReferenceAdminPage: React.FC = () => {
                 </div>
                 <p className="text-xs text-slate-600 mt-1">{s.description}</p>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Last updated by {s.updated_by_name} on {s.updated_at.slice(0, 10)}
+                  Last updated by {s.updated_by_name} on {formatDateAU(s.updated_at)}
                 </p>
               </div>
               {data.canEditReference && (
@@ -571,7 +557,7 @@ const DnspEditableCard: React.FC<DnspEditorProps> = ({ dnsp, busy, draft, onDraf
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <p className="min-w-0 text-xs text-slate-500 break-words">
-          {dnsp.updated_by_name} · {dnsp.updated_at.slice(0, 10)}
+          {dnsp.updated_by_name} · {formatDateAU(dnsp.updated_at)}
         </p>
         <button
           type="button"
@@ -614,7 +600,7 @@ const DnspEditableRow: React.FC<DnspEditorProps> = ({ dnsp, busy, draft, onDraft
         />
       </td>
       <td className="py-2.5 px-4 text-xs text-slate-500 hidden lg:table-cell">
-        {dnsp.updated_by_name} · {dnsp.updated_at.slice(0, 10)}
+        {dnsp.updated_by_name} · {formatDateAU(dnsp.updated_at)}
       </td>
       <td className="py-2.5 px-4 text-right">
         <button

@@ -1,3 +1,5 @@
+import { formatDateAU } from '../lib/formatDate.ts';
+import { AuDateInput } from '../components/AuDateInput.tsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf, formatAud, getListCache, setListCache } from '../lib/api.ts';
@@ -71,6 +73,8 @@ interface SettingsPayload {
       };
     };
     operator?: {
+      legalName?: string | null;
+      abn?: string | null;
       configured: boolean;
       missing: string[];
       builtAndOperatedFrom: string;
@@ -81,7 +85,7 @@ interface SettingsPayload {
   };
 }
 
-type SettingsTab = 'profile' | 'team' | 'accreditations' | 'equipment' | 'pricebook' | 'integrations' | 'billing';
+type SettingsTab = 'profile' | 'security' | 'team' | 'accreditations' | 'equipment' | 'pricebook' | 'integrations' | 'billing';
 
 // The profile form mirrors the company record; factored out so the form
 // can be seeded from the cached settings payload on revisit (round 4,
@@ -119,8 +123,36 @@ export function xeroCodesFormFromPayload(res: SettingsPayload) {
   };
 }
 
+// --- Security & data wording (wedge part C) -------------------------------
+// Exported so tests pin the honest wording: support hours are a target,
+// not a guarantee, and submissions/liability stay with the installer.
+export const SUPPORT_WORDING =
+  'Support is provided from India. We aim to respond during Australian business hours where possible, but response times are a target, not a guarantee, and support is not a 24/7 or emergency service.';
+export const DATA_EXIT_WORDING =
+  'The company owner can download a full JSON export of this company\'s SolarOps data at any time from this page — you do not need to ask us or wait for approval to take your data with you. Integration tokens and invite/acceptance secrets are never included in the export. A deletion request is recorded for the operator to verify identity, authority and retention obligations; data is not deleted immediately when the button is clicked.';
+export const INSTALLER_RESPONSIBILITY_WORDING =
+  'SolarOps AU is a tracking and record tool. It does not lodge anything for you: the installer/retailer remains responsible for checking every figure and document, and for lodging submissions with the relevant DNSP, the Clean Energy Regulator, scheme administrator or STC trader, and for meeting NETCC and other regulatory obligations.';
+export const MFA_SIGNIN_WORDING =
+  'Enrolling here adds a TOTP factor to your sign-in account. Once a factor is verified, SolarOps asks for the 6-digit authenticator code after password or email-code sign-in before the workspace opens, and the server rejects workspace requests until that step is completed. Keep the factor in your authenticator app — there is no self-service bypass if you lose it.';
+
+export interface MfaFactorSummary {
+  id: string;
+  friendly_name?: string;
+  factor_type: string;
+  status: string;
+}
+
+/** Honest one-line MFA status; never claims protection that is not set up. */
+export function mfaStatusLabel(available: boolean, factors: MfaFactorSummary[]): string {
+  if (!available) return 'MFA status unavailable in this session.';
+  const verified = factors.filter((f) => f.factor_type === 'totp' && f.status === 'verified');
+  if (verified.length > 0) return `TOTP factor enrolled and verified (${verified.length}) — code required at sign-in.`;
+  if (factors.length > 0) return 'TOTP enrollment started but not verified yet.';
+  return 'No TOTP factor enrolled for this account.';
+}
+
 export const SettingsPage: React.FC = () => {
-  const { refreshProfile } = useAuth();
+  const { refreshProfile, supabase, session } = useAuth();
   const [tab, setTab] = useState<SettingsTab>('profile');
   // Seed from the list cache so revisits render the last-known settings
   // instantly instead of a skeleton (round 4, bug 1) — same pattern as
@@ -187,6 +219,14 @@ export const SettingsPage: React.FC = () => {
     unit_price_aud: 0,
     gst_applicable: true,
   });
+
+  const [mfaFactors, setMfaFactors] = useState<MfaFactorSummary[]>([]);
+  const [mfaAvailable, setMfaAvailable] = useState(false);
+  const [mfaChecked, setMfaChecked] = useState(false);
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaError, setMfaError] = useState<string | null>(null);
+  const [mfaPending, setMfaPending] = useState<{ id: string; qrCode: string; secret: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
 
   const load = useCallback(async () => {
     setError(null);
@@ -376,6 +416,120 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
+  const handleExportData = async () => {
+    setError(null);
+    try {
+      await downloadProtectedPdf('/settings/data-export', 'solarops-export.json');
+      setNotice('Tenant data export downloaded.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Export failed.');
+    }
+  };
+
+  const handleDeleteRequest = async () => {
+    setError(null);
+    try {
+      const res = await apiFetch<{ message: string }>('/settings/data-requests', {
+        method: 'POST',
+        body: JSON.stringify({ kind: 'DELETE', notes: '' }),
+      });
+      setNotice(res.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete request failed.');
+    }
+  };
+
+  // MFA/TOTP via the browser Supabase client from useAuth(). Availability
+  // is only claimed after listFactors() actually answers for this
+  // session; any error (no session, MFA not enabled on the Supabase
+  // project, network) is shown as unavailable, never as "enabled".
+  const loadMfaFactors = useCallback(async () => {
+    if (!supabase || !session || !supabase.auth.mfa) {
+      setMfaAvailable(false);
+      setMfaChecked(true);
+      setMfaError('MFA is unavailable in this session (no Supabase sign-in session). Sign in again and retry.');
+      return;
+    }
+    try {
+      const { data: factorData, error: factorError } = await supabase.auth.mfa.listFactors();
+      if (factorError) throw factorError;
+      setMfaFactors((factorData?.all ?? []) as MfaFactorSummary[]);
+      setMfaAvailable(true);
+      setMfaError(null);
+    } catch (err) {
+      setMfaAvailable(false);
+      setMfaError(
+        `Could not confirm MFA status from Supabase: ${err instanceof Error ? err.message : 'unknown error'}. MFA may not be enabled for this project.`
+      );
+    } finally {
+      setMfaChecked(true);
+    }
+  }, [supabase, session]);
+
+  useEffect(() => {
+    if (tab === 'security') void loadMfaFactors();
+  }, [tab, loadMfaFactors]);
+
+  const handleMfaEnroll = async () => {
+    if (!supabase || !session) return;
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      const { data: enrollData, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'SolarOps AU',
+      });
+      if (enrollError) throw enrollError;
+      setMfaPending({ id: enrollData.id, qrCode: enrollData.totp.qr_code, secret: enrollData.totp.secret });
+      setMfaCode('');
+      await loadMfaFactors();
+    } catch (err) {
+      setMfaError(err instanceof Error ? err.message : 'TOTP enrollment failed.');
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleMfaVerify = async () => {
+    if (!supabase || !mfaPending) return;
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
+        factorId: mfaPending.id,
+        code: mfaCode.trim(),
+      });
+      if (verifyError) throw verifyError;
+      setMfaPending(null);
+      setMfaCode('');
+      setNotice('TOTP factor verified for your Supabase account.');
+      await loadMfaFactors();
+    } catch (err) {
+      setMfaError(err instanceof Error ? err.message : 'That code could not be verified. Check the authenticator app and try again.');
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleMfaUnenroll = async (factorId: string) => {
+    if (!supabase) return;
+    setMfaBusy(true);
+    setMfaError(null);
+    try {
+      const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId });
+      if (unenrollError) throw unenrollError;
+      if (mfaPending?.id === factorId) setMfaPending(null);
+      setNotice('TOTP factor removed from your Supabase account.');
+      await loadMfaFactors();
+    } catch (err) {
+      // Supabase can refuse to remove a verified factor without a fresh
+      // MFA-verified session; surface that instead of pretending it went.
+      setMfaError(err instanceof Error ? err.message : 'Could not remove that factor.');
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
   const handlePaddleCheckout = async (planId: 'SOLO' | 'TEAM' | 'BUSINESS' | 'PAY_PER_JOB') => {
     setBusy(true);
     setError(null);
@@ -420,6 +574,7 @@ export const SettingsPage: React.FC = () => {
         {(
           [
             ['profile', 'Company Profile'],
+            ['security', 'Security & Data'],
             ['team', 'Team & Invites'],
             ['accreditations', 'Installers & Designers'],
             ['equipment', 'Equipment Library'],
@@ -539,14 +694,7 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="button"
                 disabled={busy}
-                onClick={async () => {
-                  try {
-                    await downloadProtectedPdf('/settings/data-export', 'solarops-export.json');
-                    setNotice('Tenant data export downloaded.');
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Export failed.');
-                  }
-                }}
+                onClick={() => void handleExportData()}
                 className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
               >
                 Export My Data (Owner)
@@ -554,17 +702,7 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="button"
                 disabled={busy}
-                onClick={async () => {
-                  try {
-                    const res = await apiFetch<{ message: string }>('/settings/data-requests', {
-                      method: 'POST',
-                      body: JSON.stringify({ kind: 'DELETE', notes: '' }),
-                    });
-                    setNotice(res.message);
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Delete request failed.');
-                  }
-                }}
+                onClick={() => void handleDeleteRequest()}
                 className="rounded-md border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
               >
                 Request Data Deletion
@@ -579,6 +717,81 @@ export const SettingsPage: React.FC = () => {
             </button>
           </div>
         </form>
+      )}
+
+      {/* Security, data export/exit, support & responsibility */}
+      {tab === 'security' && (
+        <div className="space-y-4 max-w-3xl">
+          <section className="rounded-lg border border-slate-200 bg-white p-6">
+            <h3 className="text-base font-bold text-[#0B1F3A]">Your data — export and exit</h3>
+            <p className="mt-2 text-sm text-slate-700 leading-relaxed">{DATA_EXIT_WORDING}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" disabled={busy} onClick={() => void handleExportData()} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50">
+                Export My Data (Owner)
+              </button>
+              <button type="button" disabled={busy} onClick={() => void handleDeleteRequest()} className="rounded-md border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                Request Data Deletion
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">Only the company owner can download the full export or request deletion; other roles will be refused by the server.</p>
+          </section>
+
+          <section className="rounded-lg border border-slate-200 bg-white p-6">
+            <h3 className="text-base font-bold text-[#0B1F3A]">Multi-factor authentication (TOTP)</h3>
+            <p className="mt-2 text-sm font-semibold text-slate-800">
+              {!mfaChecked ? 'Checking MFA status with Supabase…' : mfaStatusLabel(mfaAvailable, mfaFactors)}
+            </p>
+            <p className="mt-2 text-sm text-slate-700 leading-relaxed">{MFA_SIGNIN_WORDING}</p>
+            {mfaError && <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">{mfaError}</div>}
+            {mfaAvailable && mfaFactors.length > 0 && (
+              <ul className="mt-4 divide-y divide-slate-100 rounded-md border border-slate-200">
+                {mfaFactors.map((factor) => (
+                  <li key={factor.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <span>
+                      <span className="font-semibold text-slate-900">{factor.friendly_name || 'Authenticator app'}</span>{' '}
+                      <span className="text-xs text-slate-500">{factor.factor_type} · {factor.status}</span>
+                    </span>
+                    <button type="button" disabled={mfaBusy} onClick={() => void handleMfaUnenroll(factor.id)} className="text-xs font-semibold text-red-700 hover:underline disabled:opacity-50">
+                      Remove factor
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {mfaPending ? (
+              <div className="mt-4 space-y-3">
+                <p className="text-sm text-slate-700">Scan this QR code with your authenticator app, then enter the 6-digit code it shows. Keep the secret private — anyone with it can generate your codes.</p>
+                {/* qr_code is an SVG data URI returned by Supabase for this enrollment only. */}
+                <img src={mfaPending.qrCode} alt="TOTP enrollment QR code" className="h-44 w-44 rounded-md border border-slate-200 bg-white p-2" />
+                <p className="text-xs text-slate-600">Manual entry secret: <span className="font-mono break-all">{mfaPending.secret}</span></p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div>
+                    <label htmlFor="mfa-code" className="block text-xs font-semibold text-slate-700 mb-1">6-digit code</label>
+                    <input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))} className="w-36 rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+                  </div>
+                  <button type="button" disabled={mfaBusy || mfaCode.length !== 6} onClick={() => void handleMfaVerify()} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50">
+                    {mfaBusy ? 'Verifying…' : 'Verify code'}
+                  </button>
+                  <button type="button" disabled={mfaBusy} onClick={() => void handleMfaUnenroll(mfaPending.id)} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">
+                    Cancel enrollment
+                  </button>
+                </div>
+              </div>
+            ) : (
+              mfaAvailable && (
+                <button type="button" disabled={mfaBusy} onClick={() => void handleMfaEnroll()} className="mt-4 rounded-md bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50">
+                  {mfaBusy ? 'Starting enrollment…' : 'Enroll authenticator app (TOTP)'}
+                </button>
+              )
+            )}
+          </section>
+
+          <section className="rounded-lg border border-slate-200 bg-slate-50 p-6 text-sm text-slate-700 leading-relaxed">
+            <h3 className="text-base font-bold text-[#0B1F3A]">Support and responsibility</h3>
+            <p className="mt-2">{SUPPORT_WORDING}</p>
+            <p className="mt-2">{INSTALLER_RESPONSIBILITY_WORDING}</p>
+          </section>
+        </div>
       )}
 
       {/* 2. Team & Invites */}
@@ -758,13 +971,7 @@ export const SettingsPage: React.FC = () => {
               <option value="BATTERY">Battery</option>
               <option value="DESIGN_INSTALL">Design + Install</option>
             </select>
-            <input
-              required
-              type="date"
-              value={accForm.expiry_date}
-              onChange={(e) => setAccForm({ ...accForm, expiry_date: e.target.value })}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput required value={accForm.expiry_date} onChange={(v) => setAccForm({ ...accForm, expiry_date: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             <input
               required
               placeholder="Electrical Licence No. *"
@@ -790,7 +997,7 @@ export const SettingsPage: React.FC = () => {
                         {a.full_name} · <span className="font-mono">{a.saa_accreditation_no}</span>
                       </p>
                       <p className="text-xs text-slate-500">
-                        {a.accreditation_type} · Licence {a.licence_number} · Expires {a.expiry_date}
+                        {a.accreditation_type} · Licence {a.licence_number} · Expires {formatDateAU(a.expiry_date)}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -985,17 +1192,18 @@ export const SettingsPage: React.FC = () => {
             <p className="font-bold text-[#0B1F3A]">Built and operated from India, for Australian installers</p>
             <p className="mt-1">
               SolarOps AU is built and operated from India for Australian solar and battery
-              installation businesses. Support is provided from India, subscription pricing is in
-              AUD, and DNSP, STC and state-scheme features are tracking and record tools —
-              submissions remain with the relevant Australian DNSP, Clean Energy Regulator,
-              scheme administrator or trader.
+              installation businesses, and subscription pricing is in AUD. {SUPPORT_WORDING}{' '}
+              {INSTALLER_RESPONSIBILITY_WORDING}
             </p>
-            {data.integrations.operator && !data.integrations.operator.configured && (
-              <p className="mt-2 text-xs text-amber-800">
-                Operator legal details are not fully published yet. Missing public configuration:{' '}
-                {data.integrations.operator.missing.join(', ')}.
-              </p>
-            )}
+            <p className="mt-2 text-xs text-slate-600">
+              Operated by{' '}
+              {data.integrations.operator?.legalName ||
+                'Ankur Vishwakarma, trading as SolarOps AU'}
+              {data.integrations.operator?.abn
+                ? ` (ABN ${data.integrations.operator.abn})`
+                : ', an individual based in India'}
+              .
+            </p>
           </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="rounded-lg border border-slate-200 bg-white p-6 flex flex-col justify-between">
@@ -1030,22 +1238,17 @@ export const SettingsPage: React.FC = () => {
                       ? 'configured for your company below'
                       : data.integrations.xero.readiness.accountCodesConfigured
                         ? 'using server fallback codes — save your own company codes below'
-                        : 'missing — add your company codes below before syncing'}
+                        : 'add your company codes below before syncing'}
                   </p>
                   {(data.integrations.xero.readiness.missing.length > 0 ||
                     data.integrations.xero.readiness.invalid.length > 0) && (
                     <p className="text-amber-800">
-                      Missing/invalid configuration:{' '}
-                      {[
-                        ...data.integrations.xero.readiness.missing,
-                        ...data.integrations.xero.readiness.invalid.map((name) => `${name} (invalid)`),
-                      ].join(', ')}
+                      Some Xero connection setup still needs attention before sync can run.
                     </p>
                   )}
                   {data.integrations.xero.connected && !data.integrations.xero.readiness.syncReady && (
                     <p className="text-amber-800">
-                      Xero is connected, but invoice/payment sync is not ready until the missing
-                      configuration above is completed. Nothing is sent to Xero until then.
+                      Xero is connected, but invoice/payment sync is not ready until the setup above is completed. Nothing is sent to Xero until then.
                     </p>
                   )}
                 </div>
@@ -1204,7 +1407,7 @@ export const SettingsPage: React.FC = () => {
                 <p className="mt-1 text-xs text-slate-600">
                   {data.billing.reason}
                   {data.billing.accessUntil
-                    ? ` Access until ${new Date(data.billing.accessUntil).toLocaleDateString('en-AU')}.`
+                    ? ` Access until ${formatDateAU(data.billing.accessUntil)}.`
                     : ''}
                   {!data.integrations.paddle.configured
                     ? ' Paddle is not configured on this server (sandbox/unconfigured), so checkout cannot complete yet.'

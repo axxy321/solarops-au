@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
+import { AuDateInput } from '../AuDateInput.tsx';
 import { Check, Download, FilePlus2, Mail, Send, X } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf, formatAud } from '../../lib/api.ts';
 import { useAuth } from '../../lib/authContext.tsx';
-import { calculateQuote, round2 } from '../../shared/compliance.ts';
+import { calculateQuote, getQuotePriceBlocker, round2 } from '../../shared/compliance.ts';
 import type {
   Accreditation,
   EquipmentLibraryItem,
@@ -13,6 +14,7 @@ import type {
 } from '../../shared/types.ts';
 import { createQuoteSchema, designSchema } from '../../shared/validators.ts';
 import { StatusText } from '../UI.tsx';
+import { formatDateAU } from '../../lib/formatDate.ts';
 
 interface ReferenceBundle {
   zoneRatings: ReferenceZoneRating[];
@@ -117,6 +119,8 @@ export const JobDesignQuoteTab: React.FC<{
     });
   }, [computedSystemKw, designForm.battery_kwh, quoteForm, activeCompany, bundle.job, reference]);
 
+  const quotePriceBlocker = getQuotePriceBlocker(liveCalc);
+
   const designers = accreditations.filter((a) => ['DESIGN', 'DESIGN_INSTALL'].includes(a.accreditation_type));
   const libraryPanels = equipmentLibrary.filter((e) => e.type === 'PANEL');
   const libraryInverters = equipmentLibrary.filter((e) => e.type === 'INVERTER');
@@ -130,6 +134,18 @@ export const JobDesignQuoteTab: React.FC<{
     inverterModel: designForm.inverter_model,
     designerAccreditationNo: designForm.designer_accreditation_no,
   });
+
+  const designDirty = Boolean(
+    bundle.design &&
+      (designForm.panel_model !== (bundle.design.panel_model || '') ||
+        Number(designForm.panel_qty) !== Number(bundle.design.panel_qty) ||
+        Number(designForm.panel_kw_each) !== Number(bundle.design.panel_kw_each) ||
+        designForm.inverter_model !== (bundle.design.inverter_model || '') ||
+        Number(designForm.inverter_kw) !== Number(bundle.design.inverter_kw) ||
+        designForm.battery_model !== (bundle.design.battery_model || '') ||
+        Number(designForm.battery_kwh) !== Number(bundle.design.battery_kwh) ||
+        designForm.designer_accreditation_no !== (bundle.design.designer_accreditation_no || ''))
+  );
 
   const saveDesign = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +194,10 @@ export const JobDesignQuoteTab: React.FC<{
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message || 'Check quote pricing inputs.');
+      return;
+    }
+    if (quotePriceBlocker) {
+      setError(quotePriceBlocker);
       return;
     }
     setBusy(true);
@@ -270,6 +290,17 @@ export const JobDesignQuoteTab: React.FC<{
             <p className="text-xl font-bold font-mono text-[#0B1F3A] tabular-nums">{computedSystemKw} kW</p>
           </div>
         </div>
+
+        {(!bundle.design || designDirty) && (
+          <div className="mb-5 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="alert">
+            <p className="font-bold">{bundle.design ? 'Unsaved design changes' : 'Design not saved — draft only'}</p>
+            <p className="mt-0.5 text-xs">
+              {bundle.design
+                ? 'Your edits are not saved yet. Press “Save System Design” before creating a quote or acceptance link.'
+                : 'The size and STC figures below are a draft. Press “Save System Design” first — then create a quote, then send the customer acceptance link.'}
+            </p>
+          </div>
+        )}
 
         <form onSubmit={saveDesign} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {libraryPanels.length > 0 && (
@@ -435,13 +466,7 @@ export const JobDesignQuoteTab: React.FC<{
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Design Date *</label>
-            <input
-              type="date"
-              required
-              value={designForm.design_date}
-              onChange={(e) => setDesignForm({ ...designForm, design_date: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput required value={designForm.design_date} onChange={(v) => setDesignForm({ ...designForm, design_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
 
           <div>
@@ -588,13 +613,7 @@ export const JobDesignQuoteTab: React.FC<{
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Quote Valid Until *</label>
-              <input
-                type="date"
-                required
-                value={quoteForm.valid_until}
-                onChange={(e) => setQuoteForm({ ...quoteForm, valid_until: e.target.value })}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-              />
+              <AuDateInput required value={quoteForm.valid_until} onChange={(v) => setQuoteForm({ ...quoteForm, valid_until: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             </div>
           </div>
 
@@ -648,6 +667,11 @@ export const JobDesignQuoteTab: React.FC<{
               )}
             </div>
 
+            {bundle.design && quotePriceBlocker && (
+              <p className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                {quotePriceBlocker}
+              </p>
+            )}
             {!bundle.design && (
               <p className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 Create Quote is disabled until the system design is saved — press “Save System Design”
@@ -659,11 +683,11 @@ export const JobDesignQuoteTab: React.FC<{
             )}
             <button
               type="submit"
-              disabled={busy || !bundle.design}
+              disabled={busy || !bundle.design || Boolean(quotePriceBlocker)}
               title={
                 !bundle.design
                   ? 'Save the system design first to create a quote.'
-                  : undefined
+                  : quotePriceBlocker ?? undefined
               }
               className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-md bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
             >
@@ -675,10 +699,21 @@ export const JobDesignQuoteTab: React.FC<{
 
         {/* Version History */}
         <div className="mt-8 border-t border-slate-200 pt-5">
-          <h4 className="text-sm font-bold text-[#0B1F3A] mb-3">Quote Versions ({bundle.quotes.length})</h4>
+          <h4 className="text-sm font-bold text-[#0B1F3A] mb-3">Quote Versions &amp; Customer Acceptance ({bundle.quotes.length})</h4>
           {bundle.quotes.length === 0 ? (
-            <p className="text-xs text-slate-500">No quote versions created for this job yet.</p>
+            <div className="rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
+              <p className="font-bold text-[#0B1F3A]">Customer acceptance link — next steps</p>
+              <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+                <li>{bundle.design ? 'System design saved ✓' : 'Save the system design above'}</li>
+                <li>Create a quote version</li>
+                <li>Use “Send Customer Acceptance Link” on that quote version</li>
+              </ol>
+            </div>
           ) : (
+            <>
+            <p className="mb-3 text-xs text-slate-600">
+              To get customer-signed acceptance, use <strong>Send Customer Acceptance Link</strong> on a quote version below.
+            </p>
             <div className="space-y-3">
               {bundle.quotes.map((q) => (
                 <div
@@ -694,7 +729,7 @@ export const JobDesignQuoteTab: React.FC<{
                       <span className="font-mono font-semibold tabular-nums">{formatAud(q.total_payable)}</span>
                     </div>
                     <p className="mt-1 text-xs font-mono text-slate-500">
-                      {q.calculation_breakdown_json?.solarFormula} · Valid until {q.valid_until || '—'}
+                      {q.calculation_breakdown_json?.solarFormula} · Valid until {formatDateAU(q.valid_until)}
                       {q.status === 'ACCEPTED' && q.accepted_via
                         ? ` · Accepted via ${q.accepted_via === 'CUSTOMER_LINK' ? 'customer link' : 'staff-recorded'}`
                         : ''}
@@ -740,7 +775,7 @@ export const JobDesignQuoteTab: React.FC<{
                           className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
                         >
                           <Send className="h-3.5 w-3.5" />
-                          Send Acceptance Link
+                          Send Customer Acceptance Link
                         </button>
                         <button
                           type="button"
@@ -768,6 +803,7 @@ export const JobDesignQuoteTab: React.FC<{
                 </div>
               ))}
             </div>
+            </>
           )}
         </div>
       </div>

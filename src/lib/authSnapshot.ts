@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import type { Company, CompanyUser } from '../shared/types.ts';
 import { setAuthContext } from './api.ts';
+import { decodeAalClaim, wasMfaRequired } from './mfaGate.ts';
 
 // --- Optimistic auth snapshot (round 4, bug 1) ----------------------------
 // Cold loads used to show a full-page "Loading SolarOps AU..." splash for
@@ -114,6 +115,12 @@ export function clearAuthSnapshot(): void {
 export function readOptimisticAuth(): OptimisticAuth | null {
   const session = readStoredSession();
   if (!session) return null;
+  // MFA: a device that knows this account has a verified TOTP factor must
+  // not flash the workspace snapshot for an AAL1 session that still owes
+  // a challenge. The live AAL check in authContext decides for real.
+  if (decodeAalClaim(session.access_token) !== 'aal2' && wasMfaRequired(session.user?.id)) {
+    return null;
+  }
   const snapshot = readSnapshot();
   if (!snapshot) return null;
   setAuthContext(session.access_token, snapshot.activeCompanyId);

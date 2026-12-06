@@ -1,3 +1,5 @@
+import { formatDateAU, formatDateTimeAU } from '../../lib/formatDate.ts';
+import { AuDateInput } from '../AuDateInput.tsx';
 import React, { useState } from 'react';
 import { CheckCircle2, Download, FileCheck2, Landmark, Mail, Receipt } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf, formatAud } from '../../lib/api.ts';
@@ -495,12 +497,7 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Next Service Due Date</label>
-            <input
-              type="date"
-              value={handoverForm.next_service_due}
-              onChange={(e) => setHandoverForm({ ...handoverForm, next_service_due: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput value={handoverForm.next_service_due} onChange={(v) => setHandoverForm({ ...handoverForm, next_service_due: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Platform / Portal</label>
@@ -542,8 +539,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
           </div>
           <div className="sm:col-span-2 flex items-center justify-between pt-2">
             <span className="text-xs text-slate-500 font-mono">
-              {h?.generated_at ? `Generated ${h.generated_at.slice(0, 16).replace('T', ' ')}` : 'Not generated yet'}
-              {h?.sent_at ? ` · Sent ${h.sent_at.slice(0, 10)}` : ''}
+              {h?.generated_at ? `Generated ${formatDateTimeAU(h.generated_at)}` : 'Not generated yet'}
+              {h?.sent_at ? ` · Sent ${formatDateAU(h.sent_at)}` : ''}
             </span>
             <button
               type="submit"
@@ -602,13 +599,7 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Invoice Due Date</label>
-            <input
-              type="date"
-              required
-              value={invoiceDue}
-              onChange={(e) => setInvoiceDue(e.target.value)}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput required value={invoiceDue} onChange={(v) => setInvoiceDue(v)} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pb-2">
             <input type="checkbox" checked={applyDeposit} onChange={(e) => setApplyDeposit(e.target.checked)} />
@@ -661,7 +652,7 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
                     <span className="font-mono font-bold tabular-nums">{formatAud(inv.total)}</span>
                   </div>
                   <p className="text-xs text-slate-500 font-mono mt-1">
-                    {inv.invoice_kind || 'FINAL'} · Ex GST {formatAud(inv.amount)} + GST {formatAud(inv.gst)} · Due {inv.due_date || '—'} ·{' '}
+                    {inv.invoice_kind || 'FINAL'} · Ex GST {formatAud(inv.amount)} + GST {formatAud(inv.gst)} · Due {formatDateAU(inv.due_date)} ·{' '}
                     {inv.xero_invoice_id ? `Xero #${inv.xero_invoice_id}` : 'Not synced to Xero'}
                   </p>
                   <p className="text-xs text-slate-600 font-mono mt-1">

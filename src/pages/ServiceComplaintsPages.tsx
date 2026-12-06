@@ -1,3 +1,5 @@
+import { formatDateAU, formatDateTimeAU } from '../lib/formatDate.ts';
+import { AuDateInput, AuDateTimeInput } from '../components/AuDateInput.tsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Plus, Wrench } from 'lucide-react';
@@ -133,9 +135,9 @@ export const ServicePage: React.FC = () => {
                     </Link>
                   </td>
                   <td className="py-3 px-4 font-medium">{s.service_type.replace(/_/g, ' ')}</td>
-                  <td className="py-3 px-4 font-mono text-xs">{s.due_date}</td>
+                  <td className="py-3 px-4 font-mono text-xs">{formatDateAU(s.due_date)}</td>
                   <td className="py-3 px-4 text-xs text-slate-600">
-                    {s.scheduled_at ? new Date(s.scheduled_at).toLocaleString('en-AU') : 'Not scheduled'}
+                    {formatDateTimeAU(s.scheduled_at, 'Not scheduled')}
                     {Number(s.estimated_cost_aud || 0) > 0 ? ` · Est $${Number(s.estimated_cost_aud).toFixed(2)}` : ''}
                     {Number(s.actual_cost_aud || 0) > 0 ? ` · Actual $${Number(s.actual_cost_aud).toFixed(2)}` : ''}
                     {s.warranty_claim_ref ? ` · Warranty ${s.warranty_claim_ref}` : ''}
@@ -214,18 +216,12 @@ export const ServicePage: React.FC = () => {
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Due Date *</label>
-            <input
-              type="date"
-              required
-              value={form.due_date}
-              onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
-            />
+            <AuDateInput required value={form.due_date} onChange={(v) => setForm({ ...form, due_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Visit Date/Time</label>
-              <input type="datetime-local" value={form.scheduled_at} onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+              <AuDateTimeInput value={form.scheduled_at} onChange={(v) => setForm({ ...form, scheduled_at: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Estimated Cost (AUD)</label>
@@ -390,9 +386,9 @@ export const ComplaintsPage: React.FC = () => {
                         isOverdue ? 'font-bold text-red-700' : 'text-slate-700'
                       }`}
                     >
-                      {c.response_due_date} {isOverdue ? '(OVERDUE)' : ''}
+                      {formatDateAU(c.response_due_date)} {isOverdue ? '(OVERDUE)' : ''}
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs tabular-nums">{c.final_due_date}</td>
+                    <td className="py-3 px-4 font-mono text-xs tabular-nums">{formatDateAU(c.final_due_date)}</td>
                     <td className="py-3 px-4">
                       <StatusText status={c.status} />
                     </td>

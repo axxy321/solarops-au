@@ -106,9 +106,10 @@ on a trial deliberately, an operator can set `trial_started_at`,
   decision and truthful Paddle configured/sandbox state.
 
 ### Privacy, export/delete, backup
-- `/privacy` and `/terms` pages (`src/pages/LegalPage.tsx`) with explicit
-  operator placeholders — no entity/ABN/address invented. **Operator must
-  complete placeholders and get legal review before relying on them.**
+- `/privacy` and `/terms` pages (`src/pages/LegalPage.tsx`) identify Ankur
+  Vishwakarma, an individual based in India, trading as SolarOps AU. No
+  Australian entity, ABN or postal address is claimed; optional details are
+  omitted unless configured. Legal review is still recommended.
 - Owner-only tenant JSON export (`GET /settings/data-export`, secrets
   stripped: auth IDs, invite tokens, acceptance token hashes, Paddle IDs;
   integration tokens never exported).
@@ -162,7 +163,7 @@ on a trial deliberately, an operator can set `trial_started_at`,
 - Resend setup + live email verification (separate browser task).
 - Real Paddle/Xero credentials, account codes, webhook configuration and
   live integration verification.
-- Completing legal placeholders + legal/NETCC review.
+- Legal review of the operator terms/privacy presentation.
 - Backup/PITR enablement and a real restore drill in a safe environment.
 - Secret rotations still owed from earlier rounds (Supabase secret pasted
   in chat; legacy monitoring-secret scrub; platform-admin allowlist if
@@ -229,13 +230,13 @@ Software-side only: no deploy, push, credentials, or live DB writes.
   AUD, and DNSP/STC/state-scheme features are tracking/record tools —
   submissions remain with the relevant Australian DNSP, Clean Energy
   Regulator, scheme administrator or trader.
-- **Operator legal config:** public details come from `OPERATOR_*` env vars
-  via `/api/config/public` (`src/shared/readiness.ts`). Unconfigured legal
-  name/ABN/address/contacts/governing law/etc. display as “not yet
-  published by the operator” with missing variable names; nothing is
-  invented. Privacy discloses India operator/support access plus provider
-  cross-border processing; full provider list/locations remain operator
-  configuration. Legal/NETCC review is still required.
+- **Operator legal config:** optional public details come from `OPERATOR_*`
+  env vars via `/api/config/public` (`src/shared/readiness.ts`). The known
+  operator identity is shown by default; absent ABN, postal address and
+  other optional details are omitted rather than shown as placeholders or
+  configuration warnings. Privacy discloses India operator/support access
+  plus provider cross-border processing. Legal review is still recommended;
+  NETCC obligations remain with the retailer/Approved Seller.
 - **Backup/export:** tenant export now carries `exportFormat`, `version`
   and `tableCounts`. `scripts/verify-export.mjs` read-only verifies tenant
   exports (secret-field and cross-company rejection) or a platform backup
@@ -259,9 +260,9 @@ Software-side only: no deploy, push, credentials, or live DB writes.
 
 ### Still blocked on user/operator accounts or decisions
 
-- Real operator legal entity/ABN/address/contacts, governing law, retention,
-  provider list/locations, liability cap and plan terms (`OPERATOR_*`),
-  plus legal/NETCC review.
+- Optional operator contacts, governing law, retention, provider
+  list/locations, liability cap and plan terms if the operator chooses to
+  publish them, plus legal review.
 - Xero app credentials, registered redirect URI, organisation connection,
   and real sales/bank account codes.
 - Owned email domain, Resend domain verification/DNS, and sender change.

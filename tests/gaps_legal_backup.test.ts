@@ -9,8 +9,8 @@ import { parseArgs, resolveInsideDir, validateManifest, verifyBackup } from '../
 
 /**
  * Gaps round: legal pages + backup verification.
- * - LegalPage must not invent an entity/ABN; operator placeholders stay
- *   explicit, and export/deletion requests are explained.
+ * - LegalPage identifies the India-based individual operator without
+ *   inventing an Australian entity/ABN/address or showing placeholders.
  * - verify-backup is read-only checksum verification of a local backup
  *   directory + manifest. It must pass intact sets and fail tampered,
  *   missing, escaping, or stale ones.
@@ -23,14 +23,16 @@ function sha256(content: string): string {
 }
 
 describe('LegalPage content', () => {
-  it('exports PrivacyPage and TermsPage with operator placeholders, no invented entity/ABN', async () => {
+  it('exports clean Privacy/Terms pages with no placeholder or env text', async () => {
     const source = await readFile(path.join(root, 'src/pages/LegalPage.tsx'), 'utf8');
     expect(source).toContain('export function PrivacyPage()');
     expect(source).toContain('export function TermsPage()');
-    // Unconfigured details are honest, never invented placeholders-as-real.
-    expect(source).toContain('not yet published by the operator');
-    expect(source).toContain('OPERATOR_*');
-    expect(source).toContain('built and operated from India');
+    expect(source).toContain('Ankur Vishwakarma');
+    expect(source).toContain('individual based in India');
+    expect(source).toContain('does not claim NETCC approval');
+    expect(source).not.toContain('not yet published');
+    expect(source).not.toMatch(/OPERATOR_[A-Z_]+/);
+    expect(source).not.toMatch(/\[[A-Z][^\]]*(?:OPERATOR|ABN|ADDRESS|EMAIL)[^\]]*\]/);
     // No invented 11-digit ABN anywhere in the page.
     expect(source).not.toMatch(/\b\d{2} \d{3} \d{3} \d{3}\b/);
     expect(source).not.toMatch(/ABN \d/);
