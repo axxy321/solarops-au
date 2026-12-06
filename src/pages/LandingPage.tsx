@@ -16,11 +16,11 @@ const WORKFLOW_CHAPTERS = [
     index: '01.',
     title: 'Site Survey & CER Quoting',
     description:
-      'Capture roof geometry, switchboard phase, NMI, and shading notes before generating versioned quotes with live CER postcode zone ratings, deeming periods, and battery STC calculations.',
+      'Capture roof geometry, switchboard phase, NMI, and shading notes before generating versioned quotes with reference CER postcode zone ratings, deeming periods, and battery STC calculations. Reference values are a maintained snapshot, not a live CER feed — verify postcode zone exceptions and current rules before relying on a count.',
     image: ROOF_IMAGE,
     imageAlt: 'Flush-mounted solar array panels on an Australian standing-seam steel roof',
     details: [
-      'Automatic postcode-to-CER zone and DNSP lookup',
+      'Postcode-based CER zone and DNSP suggestion — installer verifies exceptions',
       'Solar and battery STC breakdown shown transparently on PDF quotes',
       'Generate quote PDFs and record customer acceptance',
     ],
@@ -37,7 +37,7 @@ const WORKFLOW_CHAPTERS = [
     details: [
       'Contract PDF plus logged deposit or waiver tracking',
       'Inverter export limit checked against network single and three-phase rules',
-      'Blocks installation scheduling when DNSP approval or SAA accreditation is invalid',
+      'Flags missing DNSP approval and expired SAA accreditation before install',
     ],
   },
   {
@@ -52,7 +52,7 @@ const WORKFLOW_CHAPTERS = [
     details: [
       'Works on site without mobile reception and syncs automatically when back online',
       'Checks serial counts and duplicates within the job',
-      'Logs inverter, roof array, switchboard, isolator, compliance label, and installer proof photos',
+      'Logs installer setup/mid/commissioning, completion, serial-label and battery labelling photos',
     ],
   },
   {
@@ -75,7 +75,7 @@ const WORKFLOW_CHAPTERS = [
 const COMPLIANCE_SPECS = [
   {
     area: 'CER STC Engine',
-    scope: 'Editable postcode zone ratings, annual deeming periods (2026–2030), and battery usable capacity factors with effective dates.',
+    scope: 'Reference postcode zone ratings, annual deeming periods (2026–2030), and battery usable capacity factors with effective dates.',
   },
   {
     area: 'Australian DNSP Rules',
@@ -247,7 +247,7 @@ export const LandingPage: React.FC = () => {
                 className="lg:col-span-6 flex flex-col justify-center"
               >
                 <p className="text-xs font-semibold text-slate-500">
-                  Built and operated from India for Australian solar &amp; battery installers
+                  Ankur Vishwakarma, trading as SolarOps AU — built and operated from India for Australian solar &amp; battery installers
                   <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
                   NSW · QLD · VIC · SA · WA · TAS · ACT · NT
                 </p>
@@ -322,11 +322,11 @@ export const LandingPage: React.FC = () => {
               <div>
                 <p className="text-sm font-bold text-[#0B1F3A]">Offline Field Capture</p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Six required photo steps and serial entry saved on site without reception.
+                  Required CER photo categories and serial entry saved on site without reception.
                 </p>
               </div>
               <div>
-                <p className="text-sm font-bold text-[#0B1F3A]">Audit-Ready PDF Packs</p>
+                <p className="text-sm font-bold text-[#0B1F3A]">Evidence PDF &amp; ZIP Packs</p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
                   Generates Quote, Contract, STC Evidence, Handover, and 10% GST Invoice PDFs.
                 </p>
@@ -344,11 +344,11 @@ export const LandingPage: React.FC = () => {
             <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">From the accepted quote</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Site survey, design, versioned quote with customer acceptance link, STC calculation, contract snapshot, deposit/progress invoicing and DNSP tracking — the accepted quote sets what the evidence pack must prove.</p></div>
               <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">On site</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Assigned-job field view, CER installer/serial/labelling photo categories, equipment serials, commissioning checklist, installer sign-off and offline capture.</p></div>
-              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">After install</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">STC evidence pack, state-scheme records, handover PDF, deposit/progress/final GST invoices with partial payments and reminders, service records and complaint deadlines.</p></div>
+              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">After install</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">STC evidence pack, state-scheme records, handover PDF, deposit/progress/final GST invoices with partial-payment tracking, service records and complaint deadlines.</p></div>
             </div>
             <div className="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-6">
               <h3 className="font-bold text-[#0B1F3A]">What it does not replace yet</h3>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">SolarOps AU records and checks the job; DNSP, STC and state-scheme features are tracking and record tools only. It does not auto-submit applications for you and does not claim NETCC approval — DNSP and STC submissions are made manually by the installer or retailer with the relevant Australian DNSP, Clean Energy Regulator, scheme administrator or trader, and the installer or retailer remains responsible for their accuracy, eligibility and deadlines. It also does not take customer card payments. Xero invoice/payment sync, basic stock reservations and crew scheduling work once configured, but external submissions and card payments still happen in your existing portals and tools.</p>
+              <p className="mt-2 text-sm text-slate-600 leading-relaxed">SolarOps AU records and checks the job; DNSP, STC and state-scheme features are tracking and record tools only. It does not auto-submit applications for you and does not claim NETCC approval — DNSP and STC submissions are made manually by the installer or retailer with the relevant Australian DNSP, Clean Energy Regulator, scheme administrator or trader, and the installer or retailer remains responsible for their accuracy, eligibility and deadlines. It also does not take customer card payments. Basic stock reservations and crew scheduling are included. Customer email, Xero sync and card payments have setup limits explained below — external submissions still happen in your existing portals.</p>
             </div>
           </div>
         </section>
@@ -365,7 +365,7 @@ export const LandingPage: React.FC = () => {
             >
               <p className="text-xs font-semibold text-amber-700">End-to-End Job Lifecycle</p>
               <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
-                Every stage checked before a job moves forward.
+                Each stage shows what is still missing.
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
                 Installers lose margin when DNSP approvals, site photos, serial numbers, or handover
@@ -496,10 +496,11 @@ export const LandingPage: React.FC = () => {
 
                 <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5 border-t border-slate-200 pt-7">
                   <div>
-                    <h3 className="text-sm font-bold text-[#0B1F3A]">6 Mandatory Photo Categories</h3>
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">Required CER Photo Categories</h3>
                     <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                      Roof array, inverter serial plate, switchboard, AC/DC isolators, compliance
-                      labels, and installer on-site verification with GPS coordinates.
+                      Installer setup, mid-install and commissioning photos, completion and
+                      serial-label photos, plus battery labelling at the meter box, switchboard
+                      and battery. Missing timestamp or geolocation metadata blocks STC readiness.
                     </p>
                   </div>
                   <div>
@@ -541,7 +542,7 @@ export const LandingPage: React.FC = () => {
             >
               <p className="text-xs font-semibold text-amber-700">Australian Regulatory Coverage</p>
               <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
-                Compliance rules maintained in reference tables, never buried in spreadsheets.
+                Compliance reference values in one place — verify them against current rules.
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
                 Don&rsquo;t take the STC count on faith:{' '}
@@ -573,6 +574,88 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
 
+
+        {/* Transparency — straight answers before signup */}
+        <section id="transparency" className="py-20 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <p className="text-xs font-semibold text-amber-700">Transparency</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
+              Straight answers before you start.
+            </h2>
+            <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">
+              SolarOps AU is built and operated from India by Ankur Vishwakarma, trading as
+              SolarOps AU, for Australian solar and battery installers. It is a job-record and
+              evidence tool — not an Australian retailer, and it does not claim NETCC or Clean
+              Energy Regulator approval. Pricing is in AUD, starting with the $19/job founding pilot.
+            </p>
+            <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">Submissions stay manual</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  DNSP, STC and state-scheme features track status and assemble evidence. SolarOps
+                  AU does not auto-submit anything — you or your agent submit manually to the DNSP,
+                  Clean Energy Regulator / REC Registry, scheme administrator or trader.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">No 100% compliance guarantee</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  Checks flag missing photos, serials, documents and metadata, but no software can
+                  guarantee CER acceptance. The installer or retailer remains responsible for
+                  verifying zone, eligibility, approved products, documents and deadlines.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">Customer email needs setup</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  Emailing quotes, invoices and reminders to customers requires a verified sending
+                  domain to be configured first. Until that setup is complete, download PDFs and
+                  send them from your own email.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">Xero needs your connection</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  Xero sync requires each company to connect its own Xero organisation and enter
+                  its own sales and bank account codes. Verify your first invoice and payment sync
+                  in Xero before relying on it.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">Payments via Paddle</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  SolarOps AU subscriptions are billed in AUD through Paddle. SolarOps AU does not
+                  take your customers&rsquo; card payments — customer payments are recorded in the
+                  job record and collected through your existing methods.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">Your data, exportable</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  The company owner can export workspace data as structured JSON from Settings and
+                  request deletion. Keep your own copies of job PDFs and photos you must retain.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">Support from India</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  Support is provided from India. The target is a first response by the end of the
+                  next Australian business day — a target only, not a guarantee or SLA. Do not
+                  rely on it for regulatory deadlines.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 p-6">
+                <h3 className="font-bold text-[#0B1F3A]">What it does not replace</h3>
+                <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                  It does not replace your DNSP portal, STC agent or REC Registry account, state
+                  scheme portals, accounting judgement, or your own compliance checks. It keeps the
+                  evidence for those steps in one job record.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Pricing Section — Real Plans */}
         <section id="pricing" className="py-20 lg:py-24 bg-slate-50/70 border-b border-slate-200">
           <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
@@ -588,7 +671,7 @@ export const LandingPage: React.FC = () => {
                 Start at $19 a job. Monthly plans when volume earns it.
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600">
-                The founding pilot is pay-per-job: $19 AUD per active job, so a battery crew can prove the evidence pack on real jobs before committing to a subscription. Monthly plans are secondary, for when job volume makes them cheaper. All prices are in Australian dollars (AUD), with GST treatment shown at checkout. SolarOps AU is operated from India for Australian installation businesses; create your company workspace, add your team and equipment, and confirm billing activation during setup.
+                The founding pilot is pay-per-job: $19 AUD per active job, so a battery crew can prove the evidence pack on real jobs before committing to a subscription. Monthly plans are secondary, for when job volume makes them cheaper. All prices are in Australian dollars (AUD), with GST treatment shown at checkout. SolarOps AU is operated from India for Australian installation businesses. Subscription payments are processed by Paddle; create your company workspace, add your team and equipment, and confirm billing activation during setup.
               </p>
             </motion.div>
 
@@ -631,7 +714,7 @@ export const LandingPage: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-2">
                         <Check className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        <span>Full PDF &amp; compliance workflow</span>
+                        <span>PDF packs &amp; evidence workflow</span>
                       </div>
                     </div>
                   </div>
@@ -689,7 +772,7 @@ export const LandingPage: React.FC = () => {
           <div>
             <span className="text-sm font-bold tracking-tight text-[#0B1F3A]">SolarOps AU</span>
             <p className="mt-1 text-xs text-slate-500">
-              Built and operated from India for Australian solar &amp; battery installers · Pricing in AUD · Support from India
+              Ankur Vishwakarma, trading as SolarOps AU · Built and operated from India for Australian solar &amp; battery installers · Pricing in AUD · Support from India
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">

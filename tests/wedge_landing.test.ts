@@ -166,3 +166,38 @@ describe('legal/support wording', () => {
     expect(legal).toContain('/stc-trust');
   });
 });
+
+describe('landing transparency', () => {
+  it('names the operator and India/AUD/pilot facts up front', async () => {
+    const landing = await read('src/pages/LandingPage.tsx');
+    expect(landing).toContain('Ankur Vishwakarma, trading as SolarOps AU');
+    expect(landing).toContain('built and operated from India');
+    expect(landing).toContain('Pricing is in AUD');
+    expect(landing).toContain('$19/job founding pilot');
+    expect(landing).toContain('Straight answers before you start.');
+  });
+
+  it('discloses manual submission, no approval claim, no guarantee', async () => {
+    const landing = await read('src/pages/LandingPage.tsx');
+    expect(landing).toContain('Submissions stay manual');
+    expect(landing).toContain('does not claim NETCC or Clean');
+    expect(landing).toContain('No 100% compliance guarantee');
+    expect(landing).toContain('verifying zone, eligibility, approved products, documents and deadlines');
+    expect(landing).not.toMatch(/audit-ready/i);
+    expect(landing).not.toMatch(/live CER (postcode|zone|ratings)/i);
+  });
+
+  it('discloses email, Xero, Paddle, data exit and support limits', async () => {
+    const landing = await read('src/pages/LandingPage.tsx');
+    expect(landing).toContain('Customer email needs setup');
+    expect(landing).toContain('verified sending');
+    expect(landing).toContain('connect its own Xero organisation');
+    expect(landing).toContain('sales and bank account codes');
+    expect(landing).toContain('Verify your first invoice and payment sync');
+    expect(landing).toContain('Payments via Paddle');
+    expect(landing).toContain('export workspace data as structured JSON');
+    expect(landing).toContain('Support from India');
+    expect(landing).toContain('next Australian business day — a target only, not a guarantee or SLA');
+    expect(landing).toContain('What it does not replace');
+  });
+});
