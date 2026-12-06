@@ -76,6 +76,7 @@ import {
 } from './integrationLifecycle.ts';
 import { registerGapRoutes } from './gapRoutes.ts';
 import { registerCsvImportRoutes } from './csvImport.ts';
+import { registerCronBackupRoute } from './cronBackup.ts';
 import {
   MIGRATION_REQUIRED_MESSAGE,
   billingAccessForCompany,
@@ -3662,6 +3663,7 @@ export function createApiRouter(): Router {
     loadAuthorizedJobBundle,
   });
   registerCsvImportRoutes(router);
+  registerCronBackupRoute(router);
 
   return router;
 }

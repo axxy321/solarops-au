@@ -322,3 +322,26 @@ access-controlled, and in a location production credentials alone
 cannot delete. Retention pruning only runs after a complete backup
 and only removes `solarops-backup-*` directories with a readable
 manifest older than the retention window.
+
+## 13. Server-side daily backup endpoint
+
+`GET` or `POST /api/cron/backup` runs the backup on the server, where the
+current Supabase secret key lives (the operator machine no longer needs
+one). It is guarded by `Authorization: Bearer <CRON_SECRET>` and fails
+closed with 503 when `CRON_SECRET` is unset on the server.
+
+Each run exports every public table (paginated) to
+`backups/<UTC timestamp>/tables/<table>.json` in the private
+`solarops-private` bucket, uploads `manifest.json` last (row counts and
+SHA-256 per file, same shape as section 12), and — only after a complete
+backup — prunes `backups/<timestamp>/` folders older than 30 days. The
+response is a counts/paths summary only; it never contains row data or
+secrets. A non-200 response means the backup is incomplete
+(`complete:false` in the manifest) and must not be relied on.
+
+Schedule it daily from Vercel Cron or an external scheduler that can send
+the Bearer header. Same limits as section 12: logical table export only —
+no Auth users, RLS, DDL, or storage objects — and the backups live in the
+same Supabase project, so they do not protect against project/account
+loss. Keep an off-account copy (section 12) and provider backups/PITR
+(section 10) for that.
