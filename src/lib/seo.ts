@@ -23,6 +23,22 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
     description:
       'Transparent solar and battery STC worked examples: CER zone ratings, deeming years and battery factors shown with the formula. Verify postcode zone exceptions and current rules before relying on a count.',
   },
+  '/guides': {
+    title: 'Solar and Battery Installer Guides — SolarOps AU',
+    description: 'Practical checklists for Australian solar and battery installers: battery STC evidence, CER photo labelling and DNSP tracking. Submissions stay manual.',
+  },
+  '/guides/battery-stc-evidence-checklist': {
+    title: 'Battery STC Evidence Checklist for Australian Installers — SolarOps AU',
+    description: 'A practical checklist for assembling battery STC evidence: photos, serials, documents and sign-off, with manual submission notes.',
+  },
+  '/guides/cer-photo-labelling-guide': {
+    title: 'CER Photo and Labelling Guide — SolarOps AU',
+    description: 'Which install photos to capture for solar and battery evidence packs, and how to avoid unreadable labels and missing metadata.',
+  },
+  '/guides/dnsp-tracking-guide': {
+    title: 'DNSP Tracking Guide — SolarOps AU',
+    description: 'How to track DNSP applications, export limits, portal references and approval status for Australian solar and battery jobs.',
+  },
   '/privacy': {
     title: 'Privacy Policy — SolarOps AU',
     description:

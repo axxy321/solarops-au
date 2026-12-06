@@ -37,6 +37,8 @@ const PrivacyPage = lazyPage(() => import('./pages/LegalPage.tsx'), 'PrivacyPage
 const TermsPage = lazyPage(() => import('./pages/LegalPage.tsx'), 'TermsPage');
 const StcTrustPage = lazyPage(() => import('./pages/StcTrustPage.tsx'), 'StcTrustPage');
 const ManualPage = lazyPage(() => import('./pages/ManualPage.tsx'), 'ManualPage');
+const GuidesPage = lazyPage(() => import('./pages/GuidesPage.tsx'), 'GuidesPage');
+const GuidePage = lazyPage(() => import('./pages/GuidesPage.tsx'), 'GuidePage');
 const MfaChallengePage = lazyPage(() => import('./pages/MfaChallengePage.tsx'), 'MfaChallengePage');
 const GrowthPage = lazyPage(() => import('./pages/GrowthPage.tsx'), 'GrowthPage');
 const CustomerPortalPage = lazyPage(() => import('./pages/CustomerPortalPage.tsx'), 'CustomerPortalPage');
@@ -144,6 +146,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/manual" element={<ManualPage />} />
+        <Route path="/guides" element={<GuidesPage />} />
+        <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/portal/:token" element={<CustomerPortalPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
@@ -175,6 +179,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/manual" element={<ManualPage />} />
+        <Route path="/guides" element={<GuidesPage />} />
+        <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/portal/:token" element={<CustomerPortalPage />} />
         <Route path="*" element={<Navigate to="/onboarding" replace />} />
@@ -234,6 +240,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/manual" element={<ManualPage />} />
+        <Route path="/guides" element={<GuidesPage />} />
+        <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/portal/:token" element={<CustomerPortalPage />} />
         <Route path="/growth" element={<GrowthPage />} />

@@ -606,7 +606,7 @@ export const CustomersPage: React.FC = () => {
       <Modal open={importOpen} title="Import Customers from CSV" onClose={closeImport}>
         <div className="space-y-4 text-sm text-slate-700">
           <p>
-            Download the template, fill in one customer per row, then choose the file to preview it.
+            Download the template, or use a Pylon/OpenSolar-style export — common headers (full name, contact email/phone, installation address, city, postal code) are mapped automatically. Choose the file to preview it.
             Nothing is created until you click Import. Rows with errors, and rows whose email already
             exists in your company or earlier in the file, are skipped and reported — existing
             customers are never overwritten.

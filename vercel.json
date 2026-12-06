@@ -17,6 +17,30 @@
       "source": "/api/(.*)"
     },
     {
+      "source": "/manual",
+      "destination": "/manual/index.html"
+    },
+    {
+      "source": "/stc-trust",
+      "destination": "/stc-trust/index.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy/index.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms/index.html"
+    },
+    {
+      "source": "/guides",
+      "destination": "/guides/index.html"
+    },
+    {
+      "source": "/guides/:slug",
+      "destination": "/guides/:slug/index.html"
+    },
+    {
       "destination": "/index.html",
       "source": "/(.*)"
     }

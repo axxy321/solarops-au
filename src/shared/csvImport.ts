@@ -204,7 +204,63 @@ const HEADER_ALIASES: Record<string, string> = {
   existing_system_size_kw: 'existing_system_kw',
   lead_source: 'source',
   note: 'notes',
+  // Common Pylon / OpenSolar / CRM export headers (mapping only — the
+  // preview still validates every row; nothing is auto-created).
+  full_name: 'full_name',
+  customer_name: 'full_name',
+  contact_name: 'full_name',
+  name: 'full_name',
+  contact_email: 'email',
+  contact_phone: 'phone',
+  telephone: 'phone',
+  phone_no: 'phone',
+  mobile_number: 'phone',
+  address_line_1: 'address',
+  address_line1: 'address',
+  installation_address: 'site_address',
+  install_address: 'site_address',
+  property_address: 'site_address',
+  city: 'suburb',
+  town: 'suburb',
+  postal_code: 'postcode',
+  zip: 'postcode',
+  zip_code: 'postcode',
+  comments: 'notes',
+  comment: 'notes',
+  description: 'notes',
+  source_channel: 'source',
+  distributor: 'dnsps_name',
+  network_provider: 'dnsps_name',
+  phases: 'phase_type',
+  system_size_kw: 'existing_system_kw',
+  existing_system_size: 'existing_system_kw',
 };
+
+const STATE_NAMES: Record<string, string> = {
+  'NEW SOUTH WALES': 'NSW', VICTORIA: 'VIC', QUEENSLAND: 'QLD',
+  'SOUTH AUSTRALIA': 'SA', 'WESTERN AUSTRALIA': 'WA', TASMANIA: 'TAS',
+  'AUSTRALIAN CAPITAL TERRITORY': 'ACT', 'NORTHERN TERRITORY': 'NT',
+};
+export function normalizeAuState(raw: string): string {
+  const v = (raw ?? '').trim().toUpperCase();
+  return STATE_NAMES[v] ?? v;
+}
+export function normalizePostcode(raw: string): string {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  return digits.length > 4 ? digits.slice(0, 4) : digits;
+}
+export function splitFullName(raw: string): { first_name: string; last_name: string } {
+  const parts = (raw ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { first_name: '', last_name: '' };
+  if (parts.length === 1) return { first_name: parts[0], last_name: '' };
+  return { first_name: parts[0], last_name: parts.slice(1).join(' ') };
+}
+function normalizePropertyType(raw: string): string {
+  const v = (raw ?? '').trim().toUpperCase();
+  if (!v || v === 'HOUSE' || v === 'HOME' || v === 'RESIDENTIAL') return 'RESIDENTIAL';
+  if (v === 'BUSINESS' || v === 'COMMERCIAL') return 'COMMERCIAL';
+  return v;
+}
 
 function normalizeHeader(raw: string): string {
   const key = raw.trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -254,7 +310,7 @@ function parseTable(
   }
   for (const group of anyOfHeaders) {
     if (!group.some((h) => headers.includes(h))) {
-      headerErrors.push(`Missing required column: one of ${group.join(' or ')}.`);
+      headerErrors.push(group.length === 1 ? `Missing required column: ${group[0]}.` : `Missing required column: ${group[0]} (or ${group.slice(1).join(' or ')}).`);
     }
   }
 
@@ -302,8 +358,10 @@ export function validateCustomerCsv(
   text: string,
   options: { existingEmails?: Iterable<string> } = {}
 ): CsvPreview<CustomerImportData> {
-  const table = parseTable(text, [
-    'first_name', 'last_name', 'email', 'phone', 'address', 'suburb', 'state', 'postcode',
+  const table = parseTable(text, [], [
+    ['first_name', 'full_name'], ['last_name', 'full_name'],
+    ['email', 'customer_email'], ['phone'], ['address', 'site_address'],
+    ['suburb'], ['state'], ['postcode'],
   ]);
   const preview: CsvPreview<CustomerImportData> = {
     totalRows: table.totalRows,
@@ -317,17 +375,18 @@ export function validateCustomerCsv(
   const seenInFile = new Map<string, number>();
 
   for (const { row, values } of table.records) {
+    const split = splitFullName(values.full_name ?? '');
     const parsed = customerSchema.safeParse({
-      first_name: values.first_name ?? '',
-      last_name: values.last_name ?? '',
-      email: normalizeEmail(values.email ?? ''),
+      first_name: values.first_name || split.first_name,
+      last_name: values.last_name || split.last_name,
+      email: normalizeEmail(values.email || values.customer_email || ''),
       phone: values.phone ?? '',
-      address: values.address ?? '',
+      address: values.address || values.site_address || '',
       suburb: values.suburb ?? '',
-      state: (values.state ?? '').toUpperCase(),
+      state: normalizeAuState(values.state ?? ''),
       // Keep as string so leading-zero postcodes (e.g. 0800) survive.
-      postcode: values.postcode ?? '',
-      property_type: (values.property_type || 'RESIDENTIAL').toUpperCase(),
+      postcode: normalizePostcode(values.postcode ?? ''),
+      property_type: normalizePropertyType(values.property_type ?? ''),
       notes: values.notes ?? '',
     });
     if (!parsed.success) {
@@ -375,8 +434,8 @@ export function validateJobCsv(
 ): CsvPreview<JobImportData> {
   const table = parseTable(
     text,
-    ['site_address', 'suburb', 'state', 'postcode'],
-    [['customer_email', 'customer_id']]
+    ['suburb', 'state', 'postcode'],
+    [['customer_email', 'customer_id', 'email'], ['site_address', 'address']]
   );
   const preview: CsvPreview<JobImportData> = {
     totalRows: table.totalRows,
@@ -394,7 +453,7 @@ export function validateJobCsv(
   const seenInFile = new Map<string, number>();
 
   for (const { row, values } of table.records) {
-    const customerEmail = normalizeEmail(values.customer_email ?? '');
+    const customerEmail = normalizeEmail(values.customer_email || values.email || '');
     const customerId = (values.customer_id ?? '').trim();
     if (!customerEmail && !customerId) {
       preview.issues.push({
@@ -409,7 +468,7 @@ export function validateJobCsv(
     }
 
     const kwRaw = (values.existing_system_kw ?? '').trim();
-    const kw = kwRaw === '' ? 0 : Number(kwRaw);
+    const kw = kwRaw === '' ? 0 : Number(kwRaw.replace(/kw$/i, '').replace(/,/g, '').trim());
     if (!Number.isFinite(kw)) {
       preview.issues.push({
         row, field: 'existing_system_kw', kind: 'error',
@@ -424,10 +483,10 @@ export function validateJobCsv(
     const parsed = createJobSchema.safeParse({
       customer_id: customerId || '00000000-0000-4000-8000-000000000000',
       source: values.source || 'CSV import',
-      site_address: values.site_address ?? '',
+      site_address: values.site_address || values.address || '',
       suburb: values.suburb ?? '',
-      state: (values.state ?? '').toUpperCase(),
-      postcode: values.postcode ?? '',
+      state: normalizeAuState(values.state ?? ''),
+      postcode: normalizePostcode(values.postcode ?? ''),
       dnsps_name: values.dnsps_name ?? '',
       phase_type: normalizePhase(values.phase_type ?? ''),
       existing_system_kw: kw,

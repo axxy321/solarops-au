@@ -680,7 +680,7 @@ export const JobsPage: React.FC = () => {
       <Modal open={importOpen} title="Import Jobs from CSV" onClose={closeImport}>
         <div className="space-y-4 text-sm text-slate-700">
           <p>
-            Download the template, fill in one job per row, then choose the file to preview it.
+            Download the template, or use a Pylon/OpenSolar-style export — common headers (full name, contact email/phone, installation address, city, postal code) are mapped automatically. Choose the file to preview it.
             Each row must name an existing customer by <span className="font-mono">customer_email</span> (import
             customers first if needed). Nothing is created until you click Import. Rows with errors,
             unknown customers, and rows that duplicate an existing job (same customer and site

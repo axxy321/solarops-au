@@ -40,4 +40,36 @@
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
+  <url>
+    <loc>https://www.ausolarops.website/guides</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/guides"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/guides"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/guides/battery-stc-evidence-checklist</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/guides/battery-stc-evidence-checklist"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/guides/battery-stc-evidence-checklist"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/guides/cer-photo-labelling-guide</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/guides/cer-photo-labelling-guide"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/guides/cer-photo-labelling-guide"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/guides/dnsp-tracking-guide</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/guides/dnsp-tracking-guide"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/guides/dnsp-tracking-guide"/>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 </urlset>

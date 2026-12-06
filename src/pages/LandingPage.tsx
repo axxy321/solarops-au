@@ -243,6 +243,7 @@ export const LandingPage: React.FC = () => {
             </a>
             <a href="#what-we-provide" className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">What we provide</a>
             <Link to="/manual" className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Manual</Link>
+            <Link to="/guides" className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Guides</Link>
             <Link
               to="/stc-trust"
               className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
@@ -854,6 +855,7 @@ export const LandingPage: React.FC = () => {
             </a>
             <a href="#what-we-provide" className="hover:text-[#0B1F3A] whitespace-nowrap">What we provide</a>
             <Link to="/manual" className="hover:text-[#0B1F3A] whitespace-nowrap">Manual</Link>
+            <Link to="/guides" className="hover:text-[#0B1F3A] whitespace-nowrap">Guides</Link>
             <Link to="/stc-trust" className="hover:text-[#0B1F3A] whitespace-nowrap">
               STC Maths
             </Link>

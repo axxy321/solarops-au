@@ -6,6 +6,7 @@ import { CheckCircle2, Download, HardHat, ShieldCheck, Smartphone, Sparkles, XCi
 import { apiFetch, downloadProtectedPdf as downloadProtectedFile, formatAud } from '../../lib/api.ts';
 import { getAccreditationExpiryStatus } from '../../shared/compliance.ts';
 import { evaluateEvidenceReadiness, photoEvidenceStatus } from '../../shared/evidence.ts';
+import { buildStcHandoffDraft, stcHandoffMailto } from '../../shared/stcHandoff.ts';
 import type { Accreditation, JobBundle, StcValidationItem } from '../../shared/types.ts';
 import { StatusText } from '../UI.tsx';
 
@@ -71,6 +72,25 @@ export const JobInstallStcTab: React.FC<{
     design: bundle.design,
     install: bundle.install,
   });
+
+  const [handoffCopied, setHandoffCopied] = useState(false);
+  const handoffDraft = buildStcHandoffDraft({
+    jobNumber: bundle.job.job_number,
+    customerName: bundle.customer ? `${bundle.customer.first_name} ${bundle.customer.last_name}`.trim() : '',
+    siteAddress: bundle.job.site_address, suburb: bundle.job.suburb, state: bundle.job.state, postcode: bundle.job.postcode,
+    claimType: stcForm.claim_type, claimStatus: stcForm.claim_status, recRegistryRef: stcForm.rec_registry_ref,
+    blockers: [...failedChecks.map((v) => `${v.label}: ${v.detail}`), ...evidence.blockers],
+    warnings: evidence.warnings,
+  });
+  const copyHandoff = async () => {
+    try { await navigator.clipboard.writeText(`Subject: ${handoffDraft.subject}\n\n${handoffDraft.body}`); setHandoffCopied(true); }
+    catch { setError('Could not copy the handoff draft. Select the text and copy it manually.'); }
+  };
+  const downloadHandoff = () => {
+    const blob = new Blob([`Subject: ${handoffDraft.subject}\n\n${handoffDraft.body}\n`], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a');
+    a.href = url; a.download = `STC-Agent-Handoff-${bundle.job.job_number}.txt`; a.click(); URL.revokeObjectURL(url);
+  };
 
   const handleDownload = async (path: string, filename: string) => {
     setError(null);
@@ -414,6 +434,19 @@ export const JobInstallStcTab: React.FC<{
           ))}
         </div>
 
+        <div className="mb-6 rounded-md border border-slate-200 p-4">
+          <h4 className="text-xs font-bold text-slate-700 mb-1">STC agent handoff email draft</h4>
+          <p className="text-xs text-slate-500 mb-3">Draft only — SolarOps does not send this. Download the pack ZIP/PDF above, attach {handoffDraft.packZipFilename} and {handoffDraft.packPdfFilename}, review the draft, then send it yourself.{handoffDraft.ready ? '' : ' Outstanding blockers are listed in the draft — fix them before submission.'}</p>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
+          <input readOnly value={handoffDraft.subject} className="mb-3 w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs" />
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Email draft</label>
+          <textarea readOnly rows={10} value={handoffDraft.body} className="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs leading-relaxed" />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => void copyHandoff()} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">{handoffCopied ? 'Copied' : 'Copy draft'}</button>
+            <a href={stcHandoffMailto(handoffDraft)} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">Open in my email app</a>
+            <button type="button" onClick={downloadHandoff} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">Download draft (.txt)</button>
+          </div>
+        </div>
         <div className="mb-6 rounded-md border border-slate-200 p-4">
           <h4 className="text-xs font-bold text-slate-700 mb-2">CER documents signed/held before creating STCs</h4>
           {([['designer_installer_statement','Designer + installer compliance statement'],['retailer_statement','Retailer statement'],['electrical_safety_certificate','Certificate of electrical safety'],['wa_notice_of_completion','WA Notice of Completion (WA only)'],['assignment_form_or_owner_rights','STC assignment form / owner rights confirmed']] as const).map(([k,label]) => (
