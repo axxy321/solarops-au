@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { Resend } from 'resend';
 import { getPaddleEnvironment } from './supabase.ts';
+import { createOAuthState, getIntegrationConfiguration } from './integrationLifecycle.ts';
 
 export interface PaddlePlan {
   id: 'SOLO' | 'TEAM' | 'BUSINESS' | 'PAY_PER_JOB';
@@ -209,44 +210,79 @@ export async function sendTransactionalEmail(params: {
   }
 }
 
-export function getXeroOAuthConnectUrl(companyId: string): { configured: boolean; url?: string; reason?: string } {
-  const clientId = (process.env.XERO_CLIENT_ID || '').trim();
-  const clientSecret = (process.env.XERO_CLIENT_SECRET || '').trim();
-  const redirectUri = (
-    process.env.XERO_REDIRECT_URI ||
-    (process.env.APP_URL ? `${process.env.APP_URL}/api/integrations/xero/callback` : '')
-  ).trim();
+function xeroOAuthEnv() {
+  return {
+    clientId: (process.env.XERO_CLIENT_ID || '').trim(),
+    clientSecret: (process.env.XERO_CLIENT_SECRET || '').trim(),
+    redirectUri: (
+      process.env.XERO_REDIRECT_URI ||
+      (process.env.APP_URL ? `${process.env.APP_URL.replace(/\/$/, '')}/api/integrations/xero/callback` : '')
+    ).trim(),
+  };
+}
 
-  if (!clientId || !clientSecret || !redirectUri) {
+/**
+ * Xero connect URL with an HMAC-signed, expiring `state` binding the flow to
+ * this company. The URL is only offered when OAuth credentials AND encrypted
+ * token storage + state secret are configured — otherwise connecting would
+ * discard the tokens and falsely report "connected".
+ */
+export function getXeroOAuthConnectUrl(companyId: string): {
+  configured: boolean;
+  url?: string;
+  reason?: string;
+  missing?: string[];
+} {
+  const config = getIntegrationConfiguration(process.env).xero;
+  const { clientId, redirectUri } = xeroOAuthEnv();
+  if (!config.readyToConnect || !clientId || !redirectUri) {
+    const missing = [...config.missing, ...config.invalid];
     return {
       configured: false,
-      reason: 'Xero is not connected. Set XERO_CLIENT_ID, XERO_CLIENT_SECRET, and XERO_REDIRECT_URI in server secrets to connect your Xero organisation.',
+      missing,
+      reason:
+        'Xero is not connected. Configure XERO_CLIENT_ID, XERO_CLIENT_SECRET, XERO_REDIRECT_URI (or APP_URL), INTEGRATION_TOKEN_ENCRYPTION_KEY and OAUTH_STATE_SECRET in server secrets, then connect your Xero organisation. Tokens are stored encrypted; without that storage the connection cannot sync invoices.',
     };
   }
-
+  let state: string;
+  try {
+    state = createOAuthState({
+      companyId,
+      provider: 'xero',
+      secret: (process.env.OAUTH_STATE_SECRET || '').trim(),
+    });
+  } catch {
+    return {
+      configured: false,
+      missing: ['OAUTH_STATE_SECRET'],
+      reason: 'Xero is not connected. OAUTH_STATE_SECRET must be at least 32 bytes.',
+    };
+  }
   const scopes = encodeURIComponent('openid profile email accounting.transactions accounting.contacts offline_access');
   const url = `https://login.xero.com/identity/connect/authorize?response_type=code&client_id=${encodeURIComponent(
     clientId
-  )}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scopes}&state=${encodeURIComponent(companyId)}`;
-
+  )}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scopes}&state=${encodeURIComponent(state)}`;
   return { configured: true, url };
 }
 
-// Exchanges an OAuth authorization code for a Xero tenant link.
-// The access/refresh tokens are exchanged and then discarded: this codebase
-// has no encrypted token storage yet, so only the verified tenant link is
-// persisted (xero_connected + xero_tenant_id). Invoice push to Xero is NOT
-// implemented — invoices keep xero_invoice_id null until a push exists.
-// Returns the tenant id on success; never throws for Xero-side failures.
-export async function exchangeXeroCodeForTenant(
+export interface XeroTokenExchange {
+  ok: true;
+  tenantId: string;
+  accessToken: string;
+  refreshToken: string | null;
+  expiresAt: string | null;
+  scope: string | null;
+}
+
+/**
+ * Exchange an OAuth code for tokens + tenant. Callers MUST persist the
+ * tokens encrypted (integration_tokens) before claiming Xero is connected;
+ * this function never stores or logs them.
+ */
+export async function exchangeXeroCodeForTokens(
   code: string
-): Promise<{ ok: true; tenantId: string } | { ok: false; reason: string }> {
-  const clientId = (process.env.XERO_CLIENT_ID || '').trim();
-  const clientSecret = (process.env.XERO_CLIENT_SECRET || '').trim();
-  const redirectUri = (
-    process.env.XERO_REDIRECT_URI ||
-    (process.env.APP_URL ? `${process.env.APP_URL}/api/integrations/xero/callback` : '')
-  ).trim();
+): Promise<XeroTokenExchange | { ok: false; reason: string }> {
+  const { clientId, clientSecret, redirectUri } = xeroOAuthEnv();
   if (!clientId || !clientSecret || !redirectUri) {
     return { ok: false, reason: 'Xero is not configured on this server.' };
   }
@@ -266,7 +302,12 @@ export async function exchangeXeroCodeForTenant(
     if (!tokenRes.ok) {
       return { ok: false, reason: `Xero token exchange failed (${tokenRes.status}).` };
     }
-    const tokenJson = (await tokenRes.json()) as { access_token?: string };
+    const tokenJson = (await tokenRes.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      scope?: string;
+    };
     if (!tokenJson.access_token) {
       return { ok: false, reason: 'Xero did not return an access token.' };
     }
@@ -281,8 +322,69 @@ export async function exchangeXeroCodeForTenant(
     if (!tenantId) {
       return { ok: false, reason: 'No Xero organisation was found for this account.' };
     }
-    return { ok: true, tenantId };
+    return {
+      ok: true,
+      tenantId,
+      accessToken: tokenJson.access_token,
+      refreshToken: tokenJson.refresh_token ?? null,
+      expiresAt:
+        typeof tokenJson.expires_in === 'number'
+          ? new Date(Date.now() + tokenJson.expires_in * 1000).toISOString()
+          : null,
+      scope: tokenJson.scope ?? null,
+    };
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : 'Xero connection failed.' };
   }
+}
+
+/** Refresh an expired Xero access token. Returns new tokens to re-encrypt. */
+export async function refreshXeroTokens(
+  refreshToken: string
+): Promise<
+  | { ok: true; accessToken: string; refreshToken: string | null; expiresAt: string | null }
+  | { ok: false; reason: string }
+> {
+  const { clientId, clientSecret } = xeroOAuthEnv();
+  if (!clientId || !clientSecret) return { ok: false, reason: 'Xero is not configured on this server.' };
+  try {
+    const res = await fetch('https://identity.xero.com/connect/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
+      },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }),
+    });
+    if (!res.ok) return { ok: false, reason: `Xero token refresh failed (${res.status}). Reconnect Xero.` };
+    const json = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
+    if (!json.access_token) return { ok: false, reason: 'Xero did not return an access token on refresh.' };
+    return {
+      ok: true,
+      accessToken: json.access_token,
+      refreshToken: json.refresh_token ?? refreshToken,
+      expiresAt:
+        typeof json.expires_in === 'number'
+          ? new Date(Date.now() + json.expires_in * 1000).toISOString()
+          : null,
+    };
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : 'Xero token refresh failed.' };
+  }
+}
+
+/**
+ * Back-compat wrapper: tenant id only. New code must use
+ * exchangeXeroCodeForTokens and persist tokens encrypted before reporting
+ * a connection.
+ */
+export async function exchangeXeroCodeForTenant(
+  code: string
+): Promise<{ ok: true; tenantId: string } | { ok: false; reason: string }> {
+  const result = await exchangeXeroCodeForTokens(code);
+  return result.ok ? { ok: true, tenantId: result.tenantId } : result;
 }

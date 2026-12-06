@@ -494,7 +494,9 @@ export async function generateHandoverPdf(
 
   b.sectionTitle('Warranty, Monitoring & Ongoing Service');
   b.kvRow('Workmanship Warranty', `${handover.warranty_years} Years`);
-  b.kvRow('Monitoring Portal Details', handover.monitoring_login_details || 'Provided separately by installer');
+  b.kvRow('Monitoring Platform', handover.monitoring_platform || 'Provided separately by installer');
+  b.kvRow('Monitoring Username', handover.monitoring_username || 'Customer-managed');
+  b.kvRow('Monitoring Password', 'Not stored in SolarOps — customer sets/receives it separately');
   b.kvRow('Service & Support Contact', handover.service_contact || `${company.phone} / ${company.email}`);
   b.kvRow('Next Recommended Service', handover.next_service_due || '12 months from commissioning');
 
@@ -543,7 +545,32 @@ export async function generateInvoicePdf(
     [380, 120]
   );
   b.tableRow(['GST (10%)', money(invoice.gst)], [380, 120]);
+  if (invoice.gross_amount !== null && invoice.gross_amount !== undefined) {
+    b.kvRow('Invoice Type', invoice.invoice_kind || 'FINAL');
+    b.kvRow('Gross Amount (incl. GST)', money(Number(invoice.gross_amount)));
+  }
+  if (Number(invoice.deposit_applied || 0) > 0) {
+    b.tableRow(['Less deposit already paid', `-${money(Number(invoice.deposit_applied))}`], [380, 120]);
+  }
   b.tableRow(['TOTAL DUE (incl. GST)', money(invoice.total)], [380, 120], true, NAVY);
+  if (Number(invoice.amount_paid || 0) > 0) {
+    b.kvRow('Amount Paid', money(Number(invoice.amount_paid)));
+  }
+  if (invoice.balance_due !== null && invoice.balance_due !== undefined) {
+    b.kvRow('Balance Due', money(Number(invoice.balance_due)));
+  }
+  const paymentLines = [
+    company.payment_account_name ? `Account name: ${company.payment_account_name}` : '',
+    company.payment_bank_name ? `Bank: ${company.payment_bank_name}` : '',
+    company.payment_bsb ? `BSB: ${company.payment_bsb}` : '',
+    company.payment_account_number ? `Account number: ${company.payment_account_number}` : '',
+    company.payment_link_url ? `Pay online: ${company.payment_link_url}` : '',
+    `Reference: ${company.payment_reference_prefix || ''}${invoice.invoice_number}`,
+  ].filter(Boolean);
+  if (paymentLines.length > 1) {
+    b.sectionTitle('Payment Details');
+    for (const line of paymentLines) b.kvRow('', line);
+  }
 
   b.footer(`Tax Invoice issued by ${company.name} | ABN ${company.abn}`);
   return b.save();

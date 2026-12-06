@@ -39,9 +39,9 @@ export type PhotoCategory =
 
 export type StcClaimType = 'SOLAR' | 'BATTERY' | 'BOTH';
 export type StcClaimStatus = 'NOT_READY' | 'READY' | 'SUBMITTED' | 'APPROVED' | 'FAILED';
-export type InvoiceStatus = 'DRAFT' | 'SENT' | 'PAID' | 'OVERDUE';
+export type InvoiceStatus = 'DRAFT' | 'SENT' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'VOID';
 export type ServiceType = 'WARRANTY_CHECK' | 'BATTERY_HEALTH' | 'INVERTER_REPLACEMENT';
-export type ServiceStatus = 'OPEN' | 'DONE';
+export type ServiceStatus = 'OPEN' | 'SCHEDULED' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED';
 export type ComplaintStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED';
 export type PhaseType = 'SINGLE' | 'THREE';
 export type AustralianState = 'NSW' | 'QLD' | 'VIC' | 'SA' | 'WA' | 'TAS' | 'ACT' | 'NT';
@@ -96,6 +96,20 @@ export interface Company {
   logo_url: string | null;
   next_job_seq: number;
   next_invoice_seq: number;
+  payment_bank_name?: string;
+  payment_account_name?: string;
+  payment_bsb?: string;
+  payment_account_number?: string;
+  payment_reference_prefix?: string;
+  payment_link_url?: string;
+  xero_sales_account_code?: string;
+  xero_bank_account_code?: string;
+  trial_started_at?: string | null;
+  trial_ends_at?: string | null;
+  subscription_current_period_end?: string | null;
+  subscription_cancel_at?: string | null;
+  subscription_past_due_since?: string | null;
+  billing_grace_until?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -284,6 +298,11 @@ export interface Quote {
   pdf_url: string;
   sent_at: string | null;
   accepted_at: string | null;
+  snapshot_json?: Record<string, unknown> | null;
+  snapshot_hash?: string | null;
+  snapshot_version?: string | null;
+  accepted_via?: 'CUSTOMER_LINK' | 'STAFF_RECORDED' | null;
+  accepted_by_name?: string | null;
   created_at: string;
 }
 
@@ -303,6 +322,10 @@ export interface Contract {
   deposit_waived: boolean;
   deposit_waived_reason: string;
   terms_version: string;
+  snapshot_json?: Record<string, unknown> | null;
+  snapshot_hash?: string | null;
+  snapshot_version?: string | null;
+  accepted_via?: 'CUSTOMER_LINK' | 'STAFF_RECORDED' | null;
   created_at: string;
 }
 
@@ -433,7 +456,8 @@ export interface HandoverRecord {
   generated_at: string | null;
   sent_at: string | null;
   warranty_years: number;
-  monitoring_login_details: string;
+  monitoring_platform: string;
+  monitoring_username: string;
   service_contact: string;
   next_service_due: string | null;
   manuals_list_json: string[];
@@ -454,9 +478,25 @@ export interface InvoiceRecord {
   xero_invoice_id: string | null;
   payment_method: string;
   paid_at: string | null;
+  invoice_kind?: 'DEPOSIT' | 'PROGRESS' | 'FINAL';
+  gross_amount?: number | null;
+  deposit_applied?: number;
+  amount_paid?: number;
+  balance_due?: number | null;
+  reminder_count?: number;
+  last_reminder_at?: string | null;
+  xero_sync_status?: string;
   created_at: string;
   updated_at: string;
 }
+
+export interface InvoicePayment { id:string; company_id:string; job_id:string; invoice_id:string; amount:number; payment_method:string; reference:string; paid_at:string; created_at:string }
+export interface InvoiceCredit { id:string; company_id:string; job_id:string; invoice_id:string|null; kind:'CREDIT'|'REFUND'; amount:number; reason:string; reference:string; created_at:string }
+export interface LeadTask { id:string; company_id:string; customer_id:string|null; job_id:string|null; assigned_user_id:string|null; title:string; due_at:string; status:'OPEN'|'DONE'|'CANCELLED'; notes:string; completed_at:string|null; created_at:string }
+export interface CommunicationLog { id:string; company_id:string; customer_id:string|null; job_id:string|null; channel:string; direction:string; subject:string; body:string; recipient:string; status:string; created_at:string }
+export interface ScheduleEvent { id:string; company_id:string; job_id:string|null; title:string; starts_at:string; ends_at:string; crew_user_ids:string[]; location:string; notes:string; created_at:string }
+export interface InventoryItem { id:string; company_id:string; equipment_library_id:string|null; sku:string; name:string; quantity_on_hand:number; quantity_reserved:number; unit_cost_aud:number; reorder_level:number; supplier:string; created_at:string }
+export interface InventoryReservation { id:string; company_id:string; inventory_item_id:string; job_id:string; quantity:number; status:'RESERVED'|'CONSUMED'|'RELEASED'; created_at:string }
 
 export interface ServiceRecord {
   id: string;
@@ -467,6 +507,11 @@ export interface ServiceRecord {
   status: ServiceStatus;
   notes: string;
   completed_at: string | null;
+  assigned_user_id?: string | null;
+  scheduled_at?: string | null;
+  estimated_cost_aud?: number;
+  actual_cost_aud?: number;
+  warranty_claim_ref?: string;
   created_at: string;
 }
 
@@ -586,6 +631,10 @@ export interface JobBundle {
   designerAccreditation?: Accreditation | null;
 }
 
+import type { EmailSenderStatus, OperatorPublicConfig, XeroReadiness } from './readiness.ts';
+
+export type { EmailSenderStatus, OperatorPublicConfig, XeroReadiness };
+
 export interface PublicAppConfig {
   supabaseUrl: string;
   supabasePublishableKey: string;
@@ -595,4 +644,7 @@ export interface PublicAppConfig {
   paddleConfigured: boolean;
   resendConfigured: boolean;
   xeroConfigured: boolean;
+  operator: OperatorPublicConfig;
+  email: EmailSenderStatus;
+  xeroReadiness: XeroReadiness;
 }

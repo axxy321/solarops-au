@@ -9,6 +9,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { apiFetch, getListCache, setListCache } from '../lib/api.ts';
+import { barcodeScanningSupported, scanBarcodeOnce } from '../lib/barcode.ts';
 import {
   enqueueOfflineInstallUpdate,
   enqueueOfflinePhoto,
@@ -708,6 +709,23 @@ export const InstallerPwaPage: React.FC = () => {
                 className="w-full min-h-[52px] rounded-md border border-slate-300 px-4 text-lg font-mono uppercase"
               />
             </div>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                setError(null);
+                try {
+                  const value = await scanBarcodeOnce();
+                  setSerialForm((prev) => ({ ...prev, serial_number: value }));
+                  setNotice('Barcode scanned. Check it matches the label, then save.');
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : 'Barcode scan failed.');
+                }
+              }}
+              className="w-full min-h-[48px] rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {barcodeScanningSupported() ? 'Scan Barcode with Camera' : 'Barcode Scan Not Supported Here — Type Serial'}
+            </button>
             <button
               type="submit"
               disabled={busy}

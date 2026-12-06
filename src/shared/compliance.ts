@@ -665,6 +665,9 @@ export type PermissionAction =
   | 'billing:manage'
   | 'users:manage'
   | 'reference:edit'
+  | 'survey:edit'
+  | 'contract:manage'
+  | 'schemes:manage'
   | 'settings:edit'
   | 'jobs:create'
   | 'jobs:delete'
@@ -684,8 +687,10 @@ const ROLE_MATRIX: Record<UserRole, PermissionAction[]> = {
     'company:delete',
     'billing:manage',
     'users:manage',
-    'reference:edit',
     'settings:edit',
+    'survey:edit',
+    'contract:manage',
+    'schemes:manage',
     'jobs:create',
     'jobs:delete',
     'jobs:status_to_install',
@@ -701,8 +706,10 @@ const ROLE_MATRIX: Record<UserRole, PermissionAction[]> = {
   ],
   ADMIN: [
     'users:manage',
-    'reference:edit',
     'settings:edit',
+    'survey:edit',
+    'contract:manage',
+    'schemes:manage',
     'jobs:create',
     'jobs:delete',
     'jobs:status_to_install',
@@ -716,11 +723,14 @@ const ROLE_MATRIX: Record<UserRole, PermissionAction[]> = {
     'service:manage',
     'read:all',
   ],
-  SALES: ['jobs:create', 'quotes:edit', 'read:all'],
-  DESIGNER: ['design:edit', 'read:all'],
+  SALES: ['jobs:create', 'survey:edit', 'quotes:edit', 'contract:manage', 'schemes:manage', 'read:all'],
+  DESIGNER: ['survey:edit', 'design:edit', 'read:all'],
   INSTALLER: ['install:upload_evidence'],
   OFFICE: [
     'jobs:create',
+    'survey:edit',
+    'contract:manage',
+    'schemes:manage',
     'jobs:status_to_install',
     'dnsp:manage',
     'stc:approve',
@@ -734,4 +744,30 @@ const ROLE_MATRIX: Record<UserRole, PermissionAction[]> = {
 
 export function hasPermission(role: UserRole, action: PermissionAction): boolean {
   return ROLE_MATRIX[role]?.includes(action) ?? false;
+}
+
+
+/**
+ * Job stage transitions are writes, so read-only and field-only roles do
+ * not inherit the whole state machine. Installers may submit their
+ * assigned job for evidence review; sales/design roles are limited to
+ * their part of the lifecycle; office/admin/owner run operations.
+ */
+export function canTransitionJobStatus(role: UserRole, targetStatus: JobStatus): boolean {
+  switch (role) {
+    case 'OWNER':
+    case 'ADMIN':
+    case 'OFFICE':
+      return true;
+    case 'SALES':
+      return ['LEAD', 'SURVEY', 'QUOTE', 'CONTRACT'].includes(targetStatus);
+    case 'DESIGNER':
+      return ['SURVEY', 'QUOTE'].includes(targetStatus);
+    case 'INSTALLER':
+      return targetStatus === 'EVIDENCE_REVIEW';
+    case 'VIEWER':
+      return false;
+    default:
+      return false;
+  }
 }

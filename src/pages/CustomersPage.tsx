@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Plus, Search, Trash2, Users } from 'lucide-react';
+import { Download, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
 import { apiFetch, exportToCsv, getListCache, setListCache } from '../lib/api.ts';
 import { applyCustomerCreate, applyCustomerDelete, applyCustomerUpdate } from '../lib/customerList.ts';
 import type { Customer } from '../shared/types.ts';
@@ -268,68 +268,116 @@ export const CustomersPage: React.FC = () => {
           onAction={() => setCreateOpen(true)}
         />
       ) : (
-        <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Contact</th>
-                <th className="py-3 px-4 hidden md:table-cell">Address</th>
-                <th className="py-3 px-4 hidden lg:table-cell">Property Type</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50">
-                  <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">
+        <>
+          {/* Phone layout (round 6): stacked cards instead of a table whose
+              Contact/Actions columns fell off the right edge and needed
+              sideways scrolling. Name, contact details, Edit and Archive
+              all stay inside the viewport at 375px and 540px. */}
+          <div className="space-y-3 md:hidden">
+            {filtered.map((c) => (
+              <article key={c.id} className="rounded-lg border border-slate-200 bg-white p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
                     <button
                       type="button"
                       onClick={() => openEdit(c)}
                       title="View / edit customer"
-                      className="text-left font-semibold text-[#0B1F3A] underline decoration-slate-300 underline-offset-2 cursor-pointer hover:decoration-[#0B1F3A]"
+                      className="text-left font-semibold text-[#0B1F3A] underline decoration-slate-300 underline-offset-2 cursor-pointer hover:decoration-[#0B1F3A] break-words"
                     >
                       {c.first_name} {c.last_name}
                     </button>
-                    {/* Mobile: address under the name so the table fits
-                        375px without horizontal scrolling (round 3, bug 4). */}
-                    <span className="block md:hidden mt-0.5 text-xs font-normal text-slate-500 whitespace-normal">
+                    <p className="mt-1 text-xs text-slate-500 break-words">
                       {formatAddressLine({
                         address: c.address,
                         suburb: c.suburb,
                         state: c.state,
                         postcode: c.postcode,
                       })}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4 text-slate-600">
-                    <div>{c.email}</div>
-                    <div className="text-xs text-slate-500 font-mono tabular-nums">{c.phone}</div>
-                  </td>
-                  <td className="py-3 px-4 text-slate-600 hidden md:table-cell">
-                    {formatAddressLine({
-                      address: c.address,
-                      suburb: c.suburb,
-                      state: c.state,
-                      postcode: c.postcode,
-                    })}
-                  </td>
-                  <td className="py-3 px-4 text-xs text-slate-600 hidden lg:table-cell">{c.property_type}</td>
-                  <td className="py-3 px-4 text-right">
+                    </p>
+                    <p className="mt-2 text-sm text-slate-700 [overflow-wrap:anywhere]">{c.email}</p>
+                    <p className="text-xs text-slate-500 font-mono tabular-nums break-all">{c.phone}</p>
+                    <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      {c.property_type}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(c)}
+                      title="View / edit customer"
+                      className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </button>
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(c)}
                       title="Archive customer"
-                      className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                      className="inline-flex items-center justify-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Archive
                     </button>
-                  </td>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <div className="hidden rounded-lg border border-slate-200 bg-white overflow-x-auto md:block">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                  <th className="py-3 px-4">Name</th>
+                  <th className="py-3 px-4">Contact</th>
+                  <th className="py-3 px-4 hidden md:table-cell">Address</th>
+                  <th className="py-3 px-4 hidden lg:table-cell">Property Type</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtered.map((c) => (
+                  <tr key={c.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 font-semibold text-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(c)}
+                        title="View / edit customer"
+                        className="text-left font-semibold text-[#0B1F3A] underline decoration-slate-300 underline-offset-2 cursor-pointer hover:decoration-[#0B1F3A] break-words"
+                      >
+                        {c.first_name} {c.last_name}
+                      </button>
+                    </td>
+                    <td className="py-3 px-4 text-slate-600">
+                      <div className="[overflow-wrap:anywhere]">{c.email}</div>
+                      <div className="text-xs text-slate-500 font-mono tabular-nums">{c.phone}</div>
+                    </td>
+                    <td className="py-3 px-4 text-slate-600 hidden md:table-cell">
+                      {formatAddressLine({
+                        address: c.address,
+                        suburb: c.suburb,
+                        state: c.state,
+                        postcode: c.postcode,
+                      })}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-slate-600 hidden lg:table-cell">{c.property_type}</td>
+                    <td className="py-3 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(c)}
+                        title="Archive customer"
+                        className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <Modal

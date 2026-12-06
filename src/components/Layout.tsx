@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Briefcase,
   Building2,
+  ClipboardList,
   Database,
   FileCheck2,
   FileSpreadsheet,
@@ -41,6 +42,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/customers', label: 'Customers', icon: Users },
       { to: '/quotes', label: 'Quotes', icon: FileSpreadsheet },
       { to: '/dnsps', label: 'DNSP', icon: Zap },
+      { to: '/operations', label: 'Operations', icon: ClipboardList },
     ],
   },
   {
@@ -69,6 +71,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/customers': 'Customers',
   '/quotes': 'Quotes',
   '/dnsps': 'DNSP Approvals',
+  '/operations': 'Operations',
   '/installs': 'Field Installs',
   '/stc': 'STC Claims',
   '/handovers': 'Handovers',

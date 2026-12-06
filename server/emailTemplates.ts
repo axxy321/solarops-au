@@ -258,6 +258,7 @@ export function buildInvoiceEmail(params: {
   gstLabel: string;
   dueDate?: string | null;
   companyName: string;
+  paymentLines?: string[];
 }): { subject: string; html: string } {
   const firstName = escapeHtml(params.customerFirstName);
   const invoiceNumber = escapeHtml(params.invoiceNumber);
@@ -289,6 +290,13 @@ export function buildInvoiceEmail(params: {
             <td style="padding:12px 16px;border-top:1px solid #e2e8f0;font-size:13px;font-weight:600;color:#0B1F3A;text-align:right;">${dueDate}</td>
           </tr>
         </table>
+        ${
+          params.paymentLines && params.paymentLines.length > 0
+            ? `<p style="margin:0 0 14px;"><strong>Payment details</strong><br/>${params.paymentLines
+                .map((line) => escapeHtml(line))
+                .join('<br/>')}</p>`
+            : ''
+        }
         <p style="margin:0;">Regards,<br/><strong>${company}</strong></p>
       `,
       footerNote: `Sent on behalf of ${params.companyName} via SolarOps AU`,

@@ -85,13 +85,30 @@ export const JobContractDnspTab: React.FC<{
         method: 'POST',
         body: JSON.stringify(parsed.data),
       });
-      setNotice('Contract electronically signed and timestamped.');
+      setNotice('Contract recorded as staff-recorded acceptance with an immutable snapshot. Use the customer acceptance link for customer-signed evidence.');
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to sign contract.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleAcceptanceLink = async () => {
+    setError(null); setNotice(null); setBusy(true);
+    try {
+      const res = await apiFetch<{ acceptUrl: string; emailResult: { sent: boolean } | null }>(
+        `/jobs/${bundle.job.id}/acceptance-links`,
+        { method: 'POST', body: JSON.stringify({ purpose: 'CONTRACT', quote_id: contractForm.quote_id || undefined }) }
+      );
+      setNotice(
+        res.emailResult?.sent
+          ? 'Customer contract acceptance link emailed. It expires in 14 days and can be used once.'
+          : `Contract acceptance link created (email not sent): ${res.acceptUrl}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create acceptance link.');
+    } finally { setBusy(false); }
   };
 
   const handleUpdateDeposit = async () => {
@@ -185,7 +202,7 @@ export const JobContractDnspTab: React.FC<{
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form onSubmit={handleSignContract} className="space-y-3">
-              <p className="text-xs font-bold text-slate-700">Customer E-Sign Record</p>
+              <p className="text-xs font-bold text-slate-700">Contract Acceptance</p>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Full Legal Name *</label>
                 <input
@@ -232,16 +249,36 @@ export const JobContractDnspTab: React.FC<{
               {c?.signed_at && (
                 <p className="text-xs font-mono text-emerald-700">
                   Signed by {c.signer_name} at {c.signed_at}
+                  {c.accepted_via
+                    ? ` · ${c.accepted_via === 'CUSTOMER_LINK' ? 'Customer link' : 'Staff-recorded'}`
+                    : ''}
+                  {c.snapshot_hash ? ` · Snapshot ${String(c.snapshot_hash).slice(0, 12)}…` : ''}
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50"
-              >
-                {c?.signed_at ? 'Update E-Sign Record' : 'Record Customer E-Signature'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {!c?.signed_at && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleAcceptanceLink}
+                    className="rounded-md bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  >
+                    Send Customer Acceptance Link
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50"
+                >
+                  {c?.signed_at ? 'Update Staff Record' : 'Record Staff Acceptance'}
+                </button>
+              </div>
+              <p className="text-xs text-slate-500">
+                Staff-recorded acceptance is labelled as such. The customer link records the
+                customer&apos;s name, time, IP and browser against the exact snapshot.
+              </p>
             </form>
 
             <div className="space-y-3 border-t lg:border-t-0 lg:border-l border-slate-200 pt-4 lg:pt-0 lg:pl-6">

@@ -206,6 +206,23 @@ export const JobDesignQuoteTab: React.FC<{
     }
   };
 
+  const sendAcceptanceLink = async (quoteId: string) => {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await apiFetch<{ acceptUrl: string; emailResult: { sent: boolean; reason?: string } | null }>(
+        `/jobs/${bundle.job.id}/acceptance-links`,
+        { method: 'POST', body: JSON.stringify({ purpose: 'QUOTE', quote_id: quoteId }) }
+      );
+      setNotice(
+        res.emailResult?.sent
+          ? 'Customer acceptance link emailed. It expires in 14 days and can be used once.'
+          : `Acceptance link created (email not sent): ${res.acceptUrl}`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create acceptance link.');
+    } finally { setBusy(false); }
+  };
+
   const emailQuote = async (quoteId: string) => {
     setBusy(true);
     setError(null);
@@ -678,6 +695,10 @@ export const JobDesignQuoteTab: React.FC<{
                     </div>
                     <p className="mt-1 text-xs font-mono text-slate-500">
                       {q.calculation_breakdown_json?.solarFormula} · Valid until {q.valid_until || '—'}
+                      {q.status === 'ACCEPTED' && q.accepted_via
+                        ? ` · Accepted via ${q.accepted_via === 'CUSTOMER_LINK' ? 'customer link' : 'staff-recorded'}`
+                        : ''}
+                      {q.snapshot_hash ? ` · Snapshot ${String(q.snapshot_hash).slice(0, 12)}…` : ''}
                     </p>
                   </div>
 
@@ -711,15 +732,26 @@ export const JobDesignQuoteTab: React.FC<{
                       </button>
                     )}
                     {q.status !== 'ACCEPTED' && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => updateQuoteStatus(q.id, 'ACCEPTED')}
-                        className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Accept Quote
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => sendAcceptanceLink(q.id)}
+                          className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Send Acceptance Link
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => updateQuoteStatus(q.id, 'ACCEPTED')}
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-700 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Record Staff Acceptance
+                        </button>
+                      </>
                     )}
                     {q.status === 'SENT' && (
                       <button

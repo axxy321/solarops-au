@@ -12,6 +12,7 @@ import type {
 import { ErrorState, PageHeader, TableSkeleton } from '../components/UI.tsx';
 
 interface ReferencePayload {
+  canEditReference?: boolean;
   zoneRatings: ReferenceZoneRating[];
   deeming: ReferenceDeeming[];
   batteryFactors: ReferenceBatteryFactor[];
@@ -28,6 +29,9 @@ export const ReferenceAdminPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Shared DNSP limit drafts for the phone cards and desktop table, so
+  // resizing/rotating does not lose an unsaved edit (round 6).
+  const [dnspDrafts, setDnspDrafts] = useState<Record<string, { single: number; three: number }>>({});
 
   // Quick-add / update forms
   const [zoneForm, setZoneForm] = useState({
@@ -77,7 +81,7 @@ export const ReferenceAdminPage: React.FC = () => {
       await load();
       setNotice('Zone rating row added and audited.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Only Owner/Admin can edit reference data.');
+      setError(err instanceof Error ? err.message : 'Global reference data is read-only for tenant accounts.');
     } finally {
       setBusy(false);
     }
@@ -99,7 +103,7 @@ export const ReferenceAdminPage: React.FC = () => {
       await load();
       setNotice('Deeming year added and audited.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Only Owner/Admin can edit reference data.');
+      setError(err instanceof Error ? err.message : 'Global reference data is read-only for tenant accounts.');
     } finally {
       setBusy(false);
     }
@@ -126,7 +130,7 @@ export const ReferenceAdminPage: React.FC = () => {
       await load();
       setNotice('Battery STC reference factor updated and audited.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Only Owner/Admin can edit reference data.');
+      setError(err instanceof Error ? err.message : 'Global reference data is read-only for tenant accounts.');
     } finally {
       setBusy(false);
     }
@@ -190,7 +194,7 @@ export const ReferenceAdminPage: React.FC = () => {
     <div>
       <PageHeader
         title="Compliance Reference Data"
-        subtitle="Manage CER zone ratings, deeming schedules, battery factors, DNSP export limits, and state schemes."
+        subtitle={data.canEditReference ? "Platform-admin editing for CER zone ratings, deeming schedules, battery factors, DNSP export limits, and state schemes." : "View CER zone ratings, deeming schedules, battery factors, DNSP export limits, and state schemes. Global reference data is read-only for tenant accounts."}
       />
 
       {error && <ErrorState message={error} onRetry={load} />}
@@ -225,7 +229,7 @@ export const ReferenceAdminPage: React.FC = () => {
 
       {tab === 'zones' && (
         <div className="space-y-4">
-          <form onSubmit={handleAddZone} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-5 gap-3">
+          {data.canEditReference && (<form onSubmit={handleAddZone} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-5 gap-3">
             <input
               required
               placeholder="Postcode prefix or State"
@@ -257,7 +261,7 @@ export const ReferenceAdminPage: React.FC = () => {
             <button type="submit" disabled={busy} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white">
               Add Zone Rule
             </button>
-          </form>
+          </form> )}
 
           <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -285,8 +289,7 @@ export const ReferenceAdminPage: React.FC = () => {
                 {data.zoneRatings.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-6 px-4 text-sm text-slate-500">
-                      No zone ratings yet — run the reference seed (Setup → Seed Reference Data) or add a
-                      rule above.
+                      No zone ratings yet — platform administrator seeding is required.
                     </td>
                   </tr>
                 )}
@@ -298,7 +301,7 @@ export const ReferenceAdminPage: React.FC = () => {
 
       {tab === 'deeming' && (
         <div className="space-y-4">
-          <form onSubmit={handleAddDeeming} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+          {data.canEditReference && (<form onSubmit={handleAddDeeming} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input
               type="number"
               value={deemingForm.install_year}
@@ -320,7 +323,7 @@ export const ReferenceAdminPage: React.FC = () => {
             <button type="submit" disabled={busy} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white">
               Add Deeming Year
             </button>
-          </form>
+          </form> )}
 
           <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
             <table className="w-full text-left text-sm">
@@ -348,8 +351,7 @@ export const ReferenceAdminPage: React.FC = () => {
                 {data.deeming.length === 0 && (
                   <tr>
                     <td colSpan={4} className="py-6 px-4 text-sm text-slate-500">
-                      No deeming years yet — run the reference seed (Setup → Seed Reference Data) or add
-                      one above.
+                      No deeming years yet — platform administrator seeding is required.
                     </td>
                   </tr>
                 )}
@@ -361,7 +363,7 @@ export const ReferenceAdminPage: React.FC = () => {
 
       {tab === 'battery' && (
         <div className="space-y-4">
-          <form onSubmit={handleAddBatteryFactor} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+          {data.canEditReference && (<form onSubmit={handleAddBatteryFactor} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
             <input
               type="date"
               required
@@ -386,7 +388,7 @@ export const ReferenceAdminPage: React.FC = () => {
             <button type="submit" disabled={busy} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white">
               Add Effective Factor
             </button>
-          </form>
+          </form> )}
 
           <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
             {data.batteryFactors.map((b) => (
@@ -404,8 +406,7 @@ export const ReferenceAdminPage: React.FC = () => {
             ))}
             {data.batteryFactors.length === 0 && (
               <p className="p-6 text-sm text-slate-500">
-                No battery factors yet — run the reference seed (Setup → Seed Reference Data) or add one
-                above.
+                No battery factors yet — platform administrator seeding is required.
               </p>
             )}
           </div>
@@ -413,34 +414,65 @@ export const ReferenceAdminPage: React.FC = () => {
       )}
 
       {tab === 'dnsps' && (
-        <div className="rounded-lg border border-slate-200 bg-white overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-4">DNSP</th>
-                <th className="py-3 px-4">State</th>
-                <th className="py-3 px-4">1-Phase Limit (kW)</th>
-                <th className="py-3 px-4 hidden md:table-cell">3-Phase Limit (kW)</th>
-                <th className="py-3 px-4 hidden lg:table-cell">Last Updated</th>
-                <th className="py-3 px-4 text-right">Quick Save</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.dnsps.map((dnsp) => (
-                <DnspEditableRow key={dnsp.id} dnsp={dnsp} busy={busy} onSave={handleUpdateDnsp} />
-              ))}
-              {data.dnsps.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="py-6 px-4 text-sm text-slate-500">
-                    No DNSPs yet — run the reference seed (Setup → Seed Reference Data).
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
+        <>
+          {/* Phone layout (round 6): stacked cards instead of a table whose
+              Quick Save column fell off the right edge. Both phase limits
+              and Save stay inside the viewport at 375px and 540px. */}
+          <div className="space-y-3 md:hidden">
+            {data.dnsps.map((dnsp) => (
+              <DnspEditableCard
+                key={dnsp.id}
+                dnsp={dnsp}
+                busy={busy}
+                draft={dnspDrafts[dnsp.id]}
+                onDraftChange={(draft) => setDnspDrafts((prev) => ({ ...prev, [dnsp.id]: draft }))}
+                onSave={handleUpdateDnsp}
+                readOnly={!data.canEditReference}
+              />
+            ))}
+            {data.dnsps.length === 0 && (
+              <p className="rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-500">
+                No DNSPs yet — platform administrator seeding is required.
+              </p>
+            )}
+          </div>
 
+          <div className="hidden rounded-lg border border-slate-200 bg-white overflow-x-auto md:block">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+                  <th className="py-3 px-4">DNSP</th>
+                  <th className="py-3 px-4">State</th>
+                  <th className="py-3 px-4">1-Phase Limit (kW)</th>
+                  <th className="py-3 px-4 hidden md:table-cell">3-Phase Limit (kW)</th>
+                  <th className="py-3 px-4 hidden lg:table-cell">Last Updated</th>
+                  <th className="py-3 px-4 text-right">Quick Save</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {data.dnsps.map((dnsp) => (
+                  <DnspEditableRow
+                    key={dnsp.id}
+                    dnsp={dnsp}
+                    busy={busy}
+                    draft={dnspDrafts[dnsp.id]}
+                    onDraftChange={(draft) => setDnspDrafts((prev) => ({ ...prev, [dnsp.id]: draft }))}
+                    onSave={handleUpdateDnsp}
+                    readOnly={!data.canEditReference}
+                  />
+                ))}
+                {data.dnsps.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="py-6 px-4 text-sm text-slate-500">
+                      No DNSPs yet — platform administrator seeding is required.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {tab === 'schemes' && (
         <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
           {data.stateSchemes.map((s) => (
@@ -459,6 +491,7 @@ export const ReferenceAdminPage: React.FC = () => {
                   Last updated by {s.updated_by_name} on {s.updated_at.slice(0, 10)}
                 </p>
               </div>
+              {data.canEditReference && (
               <button
                 type="button"
                 disabled={busy}
@@ -467,11 +500,12 @@ export const ReferenceAdminPage: React.FC = () => {
               >
                 {s.is_active ? 'Mark Inactive' : 'Mark Active'}
               </button>
+              )}
             </div>
           ))}
           {data.stateSchemes.length === 0 && (
             <p className="p-6 text-sm text-slate-500">
-              No state schemes yet — run the reference seed (Setup → Seed Reference Data).
+              No state schemes yet — platform administrator seeding is required.
             </p>
           )}
         </div>
@@ -480,13 +514,81 @@ export const ReferenceAdminPage: React.FC = () => {
   );
 };
 
-const DnspEditableRow: React.FC<{
+interface DnspDraft {
+  single: number;
+  three: number;
+}
+
+interface DnspEditorProps {
   dnsp: ReferenceDnsp;
   busy: boolean;
+  draft?: DnspDraft;
+  onDraftChange: (draft: DnspDraft) => void;
   onSave: (dnsp: ReferenceDnsp, singleKw: number, threeKw: number) => Promise<void>;
-}> = ({ dnsp, busy, onSave }) => {
-  const [s1, setS1] = useState(Number(dnsp.standard_export_limit_single_kw));
-  const [s3, setS3] = useState(Number(dnsp.standard_export_limit_three_kw));
+  readOnly?: boolean;
+}
+
+function dnspDraftValues(dnsp: ReferenceDnsp, draft?: DnspDraft): DnspDraft {
+  return (
+    draft ?? {
+      single: Number(dnsp.standard_export_limit_single_kw),
+      three: Number(dnsp.standard_export_limit_three_kw),
+    }
+  );
+}
+
+const DnspEditableCard: React.FC<DnspEditorProps> = ({ dnsp, busy, draft, onDraftChange, onSave, readOnly }) => {
+  const { single: s1, three: s3 } = dnspDraftValues(dnsp, draft);
+  return (
+    <article className="rounded-lg border border-slate-200 bg-white p-4">
+      <div className="flex items-start justify-between gap-3">
+        <h2 className="min-w-0 font-semibold text-slate-900 break-words">{dnsp.dnsps_name}</h2>
+        <span className="shrink-0 rounded bg-slate-100 px-2 py-1 font-mono text-xs text-slate-700">{dnsp.state}</span>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <label className="min-w-0 text-xs font-semibold text-slate-600">
+          1-Phase Limit (kW)
+          <input
+            type="number"
+            step="0.5"
+            value={s1}
+            disabled={readOnly}
+            onChange={(e) => onDraftChange({ single: Number(e.target.value), three: s3 })}
+            className="mt-1 w-full min-w-0 rounded border border-slate-300 px-2 py-1.5 text-sm font-mono"
+          />
+        </label>
+        <label className="min-w-0 text-xs font-semibold text-slate-600">
+          3-Phase Limit (kW)
+          <input
+            type="number"
+            step="0.5"
+            value={s3}
+            disabled={readOnly}
+            onChange={(e) => onDraftChange({ single: s1, three: Number(e.target.value) })}
+            className="mt-1 w-full min-w-0 rounded border border-slate-300 px-2 py-1.5 text-sm font-mono"
+          />
+        </label>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3">
+        <p className="min-w-0 text-xs text-slate-500 break-words">
+          {dnsp.updated_by_name} · {dnsp.updated_at.slice(0, 10)}
+        </p>
+        <button
+          type="button"
+          disabled={busy || readOnly}
+          onClick={() => onSave(dnsp, s1, s3)}
+          className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
+        >
+          <Save className="h-3 w-3" />
+          Save
+        </button>
+      </div>
+    </article>
+  );
+};
+
+const DnspEditableRow: React.FC<DnspEditorProps> = ({ dnsp, busy, draft, onDraftChange, onSave, readOnly }) => {
+  const { single: s1, three: s3 } = dnspDraftValues(dnsp, draft);
   return (
     <tr>
       <td className="py-2.5 px-4 font-semibold text-slate-900">{dnsp.dnsps_name}</td>
@@ -496,7 +598,8 @@ const DnspEditableRow: React.FC<{
           type="number"
           step="0.5"
           value={s1}
-          onChange={(e) => setS1(Number(e.target.value))}
+          disabled={readOnly}
+            onChange={(e) => onDraftChange({ single: Number(e.target.value), three: s3 })}
           className="w-20 rounded border border-slate-300 px-2 py-1 text-xs font-mono"
         />
       </td>
@@ -505,7 +608,8 @@ const DnspEditableRow: React.FC<{
           type="number"
           step="0.5"
           value={s3}
-          onChange={(e) => setS3(Number(e.target.value))}
+          disabled={readOnly}
+            onChange={(e) => onDraftChange({ single: s1, three: Number(e.target.value) })}
           className="w-20 rounded border border-slate-300 px-2 py-1 text-xs font-mono"
         />
       </td>
@@ -515,7 +619,7 @@ const DnspEditableRow: React.FC<{
       <td className="py-2.5 px-4 text-right">
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || readOnly}
           onClick={() => onSave(dnsp, s1, s3)}
           className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50"
         >

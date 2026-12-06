@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink, Plus, Trash2 } from 'lucide-react';
-import { apiFetch, formatAud, getListCache, setListCache } from '../lib/api.ts';
+import { apiFetch, downloadProtectedPdf, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { getAccreditationExpiryStatus } from '../shared/compliance.ts';
 import type {
@@ -34,10 +34,50 @@ interface SettingsPayload {
       priceId: string | null;
     }>;
   };
+  billing?: { allowed: boolean; code: string; reason: string; accessUntil: string | null };
   integrations: {
-    xero: { connected: boolean; oauth: { configured: boolean; url?: string; reason?: string } };
+    xero: {
+      connected: boolean;
+      reason?: string;
+      missing?: string[];
+      invalid?: string[];
+      readiness?: {
+        readyToConnect: boolean;
+        syncReady: boolean;
+        missing: string[];
+        invalid: string[];
+        accountCodesConfigured: boolean;
+        companyAccountCodesConfigured?: boolean;
+        salesAccountCode?: string | null;
+        bankAccountCode?: string | null;
+        salesAccountCodeSource?: 'company' | 'environment' | null;
+        bankAccountCodeSource?: 'company' | 'environment' | null;
+        redirectUri: string | null;
+        redirectUriToRegister: string;
+      };
+      oauth: { configured: boolean; url?: string; reason?: string };
+    };
     paddle: { configured: boolean; environment: string };
-    resend: { configured: boolean };
+    resend: {
+      configured: boolean;
+      email?: {
+        configured: boolean;
+        sender: string;
+        senderDomain: string | null;
+        validSender: boolean;
+        ownerOnly: boolean;
+        customerEmailReady: boolean;
+        warning: string | null;
+      };
+    };
+    operator?: {
+      configured: boolean;
+      missing: string[];
+      builtAndOperatedFrom: string;
+      builtFor: string;
+      supportLocation: string;
+      pricingCurrency: string;
+    };
   };
 }
 
@@ -63,6 +103,19 @@ export function profileFormFromPayload(res: SettingsPayload) {
       res.company.stc_price_aud !== null && res.company.stc_price_aud !== undefined
         ? String(res.company.stc_price_aud)
         : '',
+    payment_bank_name: res.company.payment_bank_name || '',
+    payment_account_name: res.company.payment_account_name || '',
+    payment_bsb: res.company.payment_bsb || '',
+    payment_account_number: res.company.payment_account_number || '',
+    payment_reference_prefix: res.company.payment_reference_prefix || '',
+    payment_link_url: res.company.payment_link_url || '',
+  };
+}
+
+export function xeroCodesFormFromPayload(res: SettingsPayload) {
+  return {
+    xero_sales_account_code: res.company.xero_sales_account_code || '',
+    xero_bank_account_code: res.company.xero_bank_account_code || '',
   };
 }
 
@@ -95,7 +148,19 @@ export const SettingsPage: React.FC = () => {
           netcc_number: '',
           netcc_status: 'NOT_REGISTERED',
           stc_price_aud: '',
+          payment_bank_name: '',
+          payment_account_name: '',
+          payment_bsb: '',
+          payment_account_number: '',
+          payment_reference_prefix: '',
+          payment_link_url: '',
         };
+  });
+  const [xeroCodesForm, setXeroCodesForm] = useState(() => {
+    const cached = getListCache<SettingsPayload>('settings:company');
+    return cached
+      ? xeroCodesFormFromPayload(cached)
+      : { xero_sales_account_code: '', xero_bank_account_code: '' };
   });
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'INSTALLER' });
   const [accForm, setAccForm] = useState({
@@ -130,6 +195,7 @@ export const SettingsPage: React.FC = () => {
       setData(res);
       setListCache('settings:company', res);
       setProfileForm(profileFormFromPayload(res));
+      setXeroCodesForm(xeroCodesFormFromPayload(res));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load settings.');
     } finally {
@@ -162,7 +228,7 @@ export const SettingsPage: React.FC = () => {
     setError(null);
     setNotice(null);
     try {
-      await apiFetch('/settings/company', {
+      const res = await apiFetch<{ migrationRequired?: boolean }>('/settings/company', {
         method: 'PATCH',
         body: JSON.stringify({
           ...profileForm,
@@ -171,9 +237,36 @@ export const SettingsPage: React.FC = () => {
       });
       await refreshProfile();
       await load();
-      setNotice('Company profile & STC price saved.');
+      setNotice(
+        res.migrationRequired
+          ? 'Company profile saved. Payment details need database migration 002 before they can be stored.'
+          : 'Company profile, STC price & payment details saved.'
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update company profile.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveXeroCodes = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiFetch<{ migrationRequired?: boolean }>('/settings/company', {
+        method: 'PATCH',
+        body: JSON.stringify(xeroCodesForm),
+      });
+      await load();
+      setNotice(
+        res.migrationRequired
+          ? 'Xero account codes need database migration 003 before they can be stored for your company. Nothing was saved for these fields.'
+          : 'Xero account codes saved for your company.'
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save Xero account codes.');
     } finally {
       setBusy(false);
     }
@@ -415,7 +508,68 @@ export const SettingsPage: React.FC = () => {
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
           </div>
-          <div className="sm:col-span-2 flex justify-end pt-2">
+          <div className="sm:col-span-2 border-t border-slate-100 pt-4">
+            <h3 className="text-sm font-bold text-[#0B1F3A]">Invoice Payment Details</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Shown on tax invoices, invoice emails and payment reminders. Leave blank if you do
+              not want bank details printed.
+            </p>
+          </div>
+          {(
+            [
+              ['payment_bank_name', 'Bank Name'],
+              ['payment_account_name', 'Account Name'],
+              ['payment_bsb', 'BSB'],
+              ['payment_account_number', 'Account Number'],
+              ['payment_reference_prefix', 'Payment Reference Prefix'],
+              ['payment_link_url', 'Payment Link URL (optional)'],
+            ] as const
+          ).map(([field, label]) => (
+            <div key={field}>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">{label}</label>
+              <input
+                value={profileForm[field]}
+                onChange={(e) => setProfileForm({ ...profileForm, [field]: e.target.value })}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+          ))}
+          <div className="sm:col-span-2 flex flex-wrap justify-between gap-3 pt-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  try {
+                    await downloadProtectedPdf('/settings/data-export', 'solarops-export.json');
+                    setNotice('Tenant data export downloaded.');
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Export failed.');
+                  }
+                }}
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Export My Data (Owner)
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  try {
+                    const res = await apiFetch<{ message: string }>('/settings/data-requests', {
+                      method: 'POST',
+                      body: JSON.stringify({ kind: 'DELETE', notes: '' }),
+                    });
+                    setNotice(res.message);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Delete request failed.');
+                  }
+                }}
+                className="rounded-md border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+              >
+                Request Data Deletion
+              </button>
+            </div>
             <button
               type="submit"
               disabled={busy}
@@ -469,15 +623,79 @@ export const SettingsPage: React.FC = () => {
 
           <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-100">
             <div className="px-5 py-3 bg-slate-50 text-xs font-bold text-slate-700">
-              Active Members ({data.team.length})
+              Members ({data.team.filter((m) => m.is_active).length} active)
             </div>
             {data.team.map((m) => (
-              <div key={m.id} className="px-5 py-3.5 flex items-center justify-between text-sm">
+              <div key={m.id} className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <div>
-                  <p className="font-semibold text-slate-900">{m.full_name}</p>
+                  <p className="font-semibold text-slate-900">
+                    {m.full_name}
+                    {!m.is_active && <span className="ml-2 text-xs font-semibold text-red-700">Inactive</span>}
+                  </p>
                   <p className="text-xs text-slate-500">{m.email}</p>
                 </div>
-                <span className="font-mono text-xs font-semibold text-[#0B1F3A]">{m.role}</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label={`Role for ${m.full_name}`}
+                    value={m.role}
+                    disabled={!m.is_active || busy}
+                    onChange={async (e) => {
+                      try {
+                        await apiFetch(`/settings/members/${m.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ role: e.target.value }),
+                        });
+                        await load();
+                        setNotice('Member role updated.');
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Role update failed.');
+                        await load();
+                      }
+                    }}
+                    className="rounded-md border border-slate-300 px-2 py-1.5 text-xs bg-white"
+                  >
+                    {['OWNER', 'ADMIN', 'SALES', 'DESIGNER', 'INSTALLER', 'OFFICE', 'VIEWER'].map((role) => (
+                      <option key={role} value={role}>{role}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      try {
+                        await apiFetch(`/settings/members/${m.id}`, {
+                          method: 'PATCH',
+                          body: JSON.stringify({ is_active: !m.is_active }),
+                        });
+                        await load();
+                        setNotice(m.is_active ? 'Member deactivated.' : 'Member reactivated.');
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Member update failed.');
+                      }
+                    }}
+                    className="text-xs font-semibold text-slate-700 hover:underline"
+                  >
+                    {m.is_active ? 'Deactivate' : 'Reactivate'}
+                  </button>
+                  {!m.is_active && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        try {
+                          await apiFetch(`/settings/members/${m.id}`, { method: 'DELETE' });
+                          await load();
+                          setNotice('Member removed.');
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : 'Member removal failed.');
+                        }
+                      }}
+                      className="text-xs font-semibold text-red-700 hover:underline"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -762,6 +980,23 @@ export const SettingsPage: React.FC = () => {
 
       {/* 6. Integrations (100% Truthful Status) */}
       {tab === 'integrations' && (
+        <div className="space-y-4">
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-5 text-sm text-slate-700 leading-relaxed">
+            <p className="font-bold text-[#0B1F3A]">Built and operated from India, for Australian installers</p>
+            <p className="mt-1">
+              SolarOps AU is built and operated from India for Australian solar and battery
+              installation businesses. Support is provided from India, subscription pricing is in
+              AUD, and DNSP, STC and state-scheme features are tracking and record tools —
+              submissions remain with the relevant Australian DNSP, Clean Energy Regulator,
+              scheme administrator or trader.
+            </p>
+            {data.integrations.operator && !data.integrations.operator.configured && (
+              <p className="mt-2 text-xs text-amber-800">
+                Operator legal details are not fully published yet. Missing public configuration:{' '}
+                {data.integrations.operator.missing.join(', ')}.
+              </p>
+            )}
+          </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="rounded-lg border border-slate-200 bg-white p-6 flex flex-col justify-between">
             <div>
@@ -776,11 +1011,89 @@ export const SettingsPage: React.FC = () => {
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-600 leading-relaxed">
-                Link your Xero organisation. Connection only records the link — pushing
-                invoices to Xero is not implemented yet, and invoices keep a real Xero
-                ID only after a push exists. Nothing is shown as synced until it is.
+                Link your Xero organisation to sync invoices and payments. Tokens are stored
+                encrypted; Xero is only shown as connected when encrypted tokens are actually
+                stored. Invoices keep a real Xero ID only after Xero returns one.
               </p>
+              {!data.integrations.xero.connected && data.integrations.xero.reason && (
+                <p className="mt-2 text-xs text-amber-800">{data.integrations.xero.reason}</p>
+              )}
+              {data.integrations.xero.readiness && (
+                <div className="mt-3 space-y-2 text-xs text-slate-600">
+                  <p>
+                    <span className="font-semibold">Redirect URI to register in Xero:</span>{' '}
+                    <code className="break-all">{data.integrations.xero.readiness.redirectUriToRegister}</code>
+                  </p>
+                  <p>
+                    Account codes:{' '}
+                    {data.integrations.xero.readiness.companyAccountCodesConfigured
+                      ? 'configured for your company below'
+                      : data.integrations.xero.readiness.accountCodesConfigured
+                        ? 'using server fallback codes — save your own company codes below'
+                        : 'missing — add your company codes below before syncing'}
+                  </p>
+                  {(data.integrations.xero.readiness.missing.length > 0 ||
+                    data.integrations.xero.readiness.invalid.length > 0) && (
+                    <p className="text-amber-800">
+                      Missing/invalid configuration:{' '}
+                      {[
+                        ...data.integrations.xero.readiness.missing,
+                        ...data.integrations.xero.readiness.invalid.map((name) => `${name} (invalid)`),
+                      ].join(', ')}
+                    </p>
+                  )}
+                  {data.integrations.xero.connected && !data.integrations.xero.readiness.syncReady && (
+                    <p className="text-amber-800">
+                      Xero is connected, but invoice/payment sync is not ready until the missing
+                      configuration above is completed. Nothing is sent to Xero until then.
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
+            <form onSubmit={handleSaveXeroCodes} className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Enter the account codes from <span className="font-semibold">your own Xero
+                organisation's chart of accounts</span> (Xero &gt; Accounting &gt; Chart of
+                accounts). Codes differ between businesses, so SolarOps AU does not pre-fill
+                them. Examples only: many Australian Xero files use <code>200</code> for Sales
+                and <code>090</code> for a business bank account — check your own chart before
+                using them.
+              </p>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Xero Sales Account Code
+                </label>
+                <input
+                  value={xeroCodesForm.xero_sales_account_code}
+                  onChange={(e) =>
+                    setXeroCodesForm({ ...xeroCodesForm, xero_sales_account_code: e.target.value })
+                  }
+                  placeholder="e.g. 200 (example only)"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Xero Bank Account Code
+                </label>
+                <input
+                  value={xeroCodesForm.xero_bank_account_code}
+                  onChange={(e) =>
+                    setXeroCodesForm({ ...xeroCodesForm, xero_bank_account_code: e.target.value })
+                  }
+                  placeholder="e.g. 090 (example only)"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-md border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                Save Xero Account Codes
+              </button>
+            </form>
             <div className="mt-5">
               {data.integrations.xero.oauth.configured && data.integrations.xero.oauth.url ? (
                 <a
@@ -792,7 +1105,8 @@ export const SettingsPage: React.FC = () => {
                 </a>
               ) : (
                 <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2.5">
-                  Not connected. Connect your Xero organisation when ready to sync invoices.
+                  {data.integrations.xero.oauth.reason ||
+                    'Not connected. Connect your Xero organisation when ready to sync invoices.'}
                 </p>
               )}
             </div>
@@ -838,6 +1152,25 @@ export const SettingsPage: React.FC = () => {
               <p className="mt-2 text-xs text-slate-600 leading-relaxed">
                 Powers Email OTP sign-in, password reset codes, quotes, handover packs, tax invoices, and team invitations.
               </p>
+              {data.integrations.resend.email && (
+                <div className="mt-3 space-y-2 text-xs text-slate-600">
+                  <p>
+                    <span className="font-semibold">Sender:</span>{' '}
+                    <code className="break-all">{data.integrations.resend.email.sender}</code>
+                  </p>
+                  <p>
+                    Customer email:{' '}
+                    {data.integrations.resend.email.customerEmailReady
+                      ? 'sender domain is configured for customer email (domain must be verified in Resend)'
+                      : 'not ready'}
+                  </p>
+                  {data.integrations.resend.email.warning && (
+                    <p className="rounded border border-amber-200 bg-amber-50 p-2.5 text-amber-800">
+                      {data.integrations.resend.email.warning}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             {data.integrations.resend.configured ? (
               <button
@@ -855,6 +1188,7 @@ export const SettingsPage: React.FC = () => {
             )}
           </div>
         </div>
+        </div>
       )}
 
       {/* 7. Paddle Billing */}
@@ -866,6 +1200,17 @@ export const SettingsPage: React.FC = () => {
               <p className="text-lg font-bold text-[#0B1F3A] mt-0.5">
                 {data.company.subscription_plan} · <span className="font-mono text-sm">{data.company.subscription_status}</span>
               </p>
+              {data.billing && (
+                <p className="mt-1 text-xs text-slate-600">
+                  {data.billing.reason}
+                  {data.billing.accessUntil
+                    ? ` Access until ${new Date(data.billing.accessUntil).toLocaleDateString('en-AU')}.`
+                    : ''}
+                  {!data.integrations.paddle.configured
+                    ? ' Paddle is not configured on this server (sandbox/unconfigured), so checkout cannot complete yet.'
+                    : ` Paddle environment: ${data.integrations.paddle.environment}.`}
+                </p>
+              )}
             </div>
             <div className="flex gap-6 text-sm font-mono tabular-nums">
               <div>

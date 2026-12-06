@@ -26,7 +26,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
 
   const [handoverForm, setHandoverForm] = useState({
     warranty_years: h?.warranty_years ?? 10,
-    monitoring_login_details: h?.monitoring_login_details || '',
+    monitoring_platform: h?.monitoring_platform || '',
+    monitoring_username: h?.monitoring_username || '',
     service_contact: h?.service_contact || `${activeCompany?.phone || ''} · ${activeCompany?.email || ''}`,
     next_service_due:
       h?.next_service_due || new Date(Date.now() + 365 * 86400_000).toISOString().slice(0, 10),
@@ -34,7 +35,12 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
   });
 
   const [invoiceDue, setInvoiceDue] = useState(new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10));
+  const [invoiceKind, setInvoiceKind] = useState<'DEPOSIT' | 'PROGRESS' | 'FINAL'>('FINAL');
+  const [grossAmount, setGrossAmount] = useState('');
+  const [applyDeposit, setApplyDeposit] = useState(true);
   const [payMethod, setPayMethod] = useState('EFT / Bank Transfer');
+  const [payAmounts, setPayAmounts] = useState<Record<string, string>>({});
+  const [creditForm, setCreditForm] = useState({ kind: 'CREDIT', amount: '', reason: '', invoice_id: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -96,7 +102,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
         method: 'PUT',
         body: JSON.stringify({
           warranty_years: Number(handoverForm.warranty_years),
-          monitoring_login_details: handoverForm.monitoring_login_details,
+          monitoring_platform: handoverForm.monitoring_platform,
+          monitoring_username: handoverForm.monitoring_username,
           service_contact: handoverForm.service_contact,
           next_service_due: handoverForm.next_service_due || null,
           manuals_list_json: handoverForm.manuals_text
@@ -157,11 +164,20 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
     setError(null);
     setNotice(null);
     try {
-      await apiFetch(`/jobs/${bundle.job.id}/invoices`, {
+      const res = await apiFetch<{ migrationRequired?: boolean }>(`/jobs/${bundle.job.id}/invoices`, {
         method: 'POST',
-        body: JSON.stringify({ due_date: invoiceDue }),
+        body: JSON.stringify({
+          due_date: invoiceDue,
+          kind: invoiceKind,
+          gross_amount: grossAmount.trim() === '' ? undefined : Number(grossAmount),
+          apply_deposit: applyDeposit,
+        }),
       });
-      setNotice('Tax invoice created from accepted quote with 10% GST breakdown.');
+      setNotice(
+        res.migrationRequired
+          ? 'Final invoice created. Deposit/progress invoices need database migration 002.'
+          : `${invoiceKind.charAt(0) + invoiceKind.slice(1).toLowerCase()} invoice created from accepted quote. Total invoiced can never exceed the accepted quote.`
+      );
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create invoice.');
@@ -196,20 +212,63 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
     setBusy(true);
     setError(null);
     try {
+      const amount = payAmounts[invoiceId]?.trim();
       await apiFetch(`/invoices/${invoiceId}/pay`, {
         method: 'PATCH',
         body: JSON.stringify({
           payment_method: payMethod,
           paid_at: new Date().toISOString(),
+          amount: amount ? Number(amount) : undefined,
         }),
       });
-      setNotice('Invoice marked paid and recorded in audit log.');
+      setNotice(amount ? 'Partial payment recorded.' : 'Invoice marked paid and recorded in audit log.');
       await onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to mark invoice paid.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleRemind = async (invoiceId: string) => {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      const res = await apiFetch<{ emailResult: { sent: boolean; reason?: string } }>(
+        `/invoices/${invoiceId}/remind`, { method: 'POST' }
+      );
+      if (res.emailResult.sent) { setNotice('Payment reminder emailed to customer.'); await onSaved(); }
+      else setError(res.emailResult.reason || 'Reminder email was not sent.');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Reminder failed.'); }
+    finally { setBusy(false); }
+  };
+
+  const handleXeroSync = async (invoiceId: string) => {
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      await apiFetch(`/invoices/${invoiceId}/xero-sync`, { method: 'POST' });
+      setNotice('Invoice synced to Xero.');
+      await onSaved();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Xero sync failed.'); }
+    finally { setBusy(false); }
+  };
+
+  const handleCredit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setError(null); setNotice(null);
+    try {
+      await apiFetch(`/jobs/${bundle.job.id}/credits`, {
+        method: 'POST',
+        body: JSON.stringify({
+          kind: creditForm.kind,
+          amount: Number(creditForm.amount),
+          reason: creditForm.reason,
+          invoice_id: creditForm.invoice_id || null,
+        }),
+      });
+      setCreditForm({ kind: 'CREDIT', amount: '', reason: '', invoice_id: '' });
+      setNotice(creditForm.kind === 'CREDIT' ? 'Credit recorded.' : 'Refund recorded.');
+      await onSaved();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Credit/refund failed.'); }
+    finally { setBusy(false); }
   };
 
   return (
@@ -382,7 +441,7 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
               Customer Handover Pack
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Required before job can move to INVOICED. Compiles specs, serials, warranties, and monitoring login.
+              Required before job can move to INVOICED. Compiles specs, serials, warranties, and non-secret monitoring portal details.
             </p>
           </div>
           {h?.generated_at && (
@@ -444,13 +503,23 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Portal Login Details</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Platform / Portal</label>
             <input
-              value={handoverForm.monitoring_login_details}
-              onChange={(e) => setHandoverForm({ ...handoverForm, monitoring_login_details: e.target.value })}
-              placeholder="Portal URL & customer login instructions"
+              value={handoverForm.monitoring_platform}
+              onChange={(e) => setHandoverForm({ ...handoverForm, monitoring_platform: e.target.value })}
+              placeholder="e.g. Fronius Solar.web"
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
             />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Username (optional)</label>
+            <input
+              value={handoverForm.monitoring_username}
+              onChange={(e) => setHandoverForm({ ...handoverForm, monitoring_username: e.target.value })}
+              placeholder="Customer username or email — never a password"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            />
+            <p className="mt-1 text-[11px] text-amber-700">Do not enter a monitoring password. Passwords are never stored, printed, or emailed by SolarOps.</p>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Service Contact *</label>
@@ -496,15 +565,41 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
               Tax Invoicing &amp; Xero
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Auto-creates from accepted quote with 10% Australian GST once Handover Pack is generated.
+              Deposit, progress and final invoices from the accepted quote (10% GST). Total
+              invoiced can never exceed the accepted quote; a paid deposit is deducted once.
+              Final invoices require the Handover Pack.
             </p>
           </div>
           <span className="text-xs font-mono text-slate-600">
-            Xero: {activeCompany?.xero_connected ? 'Connected' : 'Not connected'}
+            Xero sync verifies stored tokens in Settings
           </span>
         </div>
 
         <form onSubmit={handleCreateInvoice} className="flex flex-wrap items-end gap-3 mb-5">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Invoice Type</label>
+            <select
+              value={invoiceKind}
+              onChange={(e) => setInvoiceKind(e.target.value as typeof invoiceKind)}
+              className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
+            >
+              <option value="DEPOSIT">Deposit</option>
+              <option value="PROGRESS">Progress</option>
+              <option value="FINAL">Final</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Gross Amount incl. GST {invoiceKind === 'PROGRESS' ? '(required)' : '(blank = remaining)'}
+            </label>
+            <input
+              type="number" min="0" step="0.01"
+              value={grossAmount}
+              onChange={(e) => setGrossAmount(e.target.value)}
+              placeholder="Remaining balance"
+              className="w-44 rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+            />
+          </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Invoice Due Date</label>
             <input
@@ -515,16 +610,39 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
           </div>
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pb-2">
+            <input type="checkbox" checked={applyDeposit} onChange={(e) => setApplyDeposit(e.target.checked)} />
+            Deduct paid deposit
+          </label>
           <button
             type="submit"
-            disabled={busy || !bundle.handover?.generated_at}
+            disabled={busy || (invoiceKind === 'FINAL' && !bundle.handover?.generated_at)}
             className="rounded-md bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#132C4E] disabled:opacity-50"
           >
-            Create Invoice from Accepted Quote
+            Create Invoice
           </button>
-          {!bundle.handover?.generated_at && (
-            <span className="text-xs text-amber-700">Generate Handover Pack first to unlock invoicing.</span>
+          {invoiceKind === 'FINAL' && !bundle.handover?.generated_at && (
+            <span className="text-xs text-amber-700">Generate Handover Pack first for a final invoice.</span>
           )}
+        </form>
+
+        <form onSubmit={handleCredit} className="flex flex-wrap items-end gap-3 mb-5 rounded-md bg-slate-50 p-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Credit / Refund</label>
+            <select value={creditForm.kind} onChange={(e) => setCreditForm({ ...creditForm, kind: e.target.value })} className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="CREDIT">Credit note</option>
+              <option value="REFUND">Refund</option>
+            </select>
+          </div>
+          <input required type="number" min="0.01" step="0.01" placeholder="Amount AUD" value={creditForm.amount} onChange={(e) => setCreditForm({ ...creditForm, amount: e.target.value })} className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+          <input required placeholder="Reason" value={creditForm.reason} onChange={(e) => setCreditForm({ ...creditForm, reason: e.target.value })} className="flex-1 min-w-[160px] rounded-md border border-slate-300 px-3 py-2 text-sm" />
+          <select value={creditForm.invoice_id} onChange={(e) => setCreditForm({ ...creditForm, invoice_id: e.target.value })} className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+            <option value="">Job-level</option>
+            {bundle.invoices.map((inv) => <option key={inv.id} value={inv.id}>{inv.invoice_number}</option>)}
+          </select>
+          <button type="submit" disabled={busy} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+            Record
+          </button>
         </form>
 
         {bundle.invoices.length > 0 && (
@@ -543,8 +661,15 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
                     <span className="font-mono font-bold tabular-nums">{formatAud(inv.total)}</span>
                   </div>
                   <p className="text-xs text-slate-500 font-mono mt-1">
-                    Ex GST {formatAud(inv.amount)} + GST {formatAud(inv.gst)} · Due {inv.due_date || '—'} ·{' '}
-                    {inv.xero_invoice_id ? `Xero #${inv.xero_invoice_id}` : 'Xero not connected'}
+                    {inv.invoice_kind || 'FINAL'} · Ex GST {formatAud(inv.amount)} + GST {formatAud(inv.gst)} · Due {inv.due_date || '—'} ·{' '}
+                    {inv.xero_invoice_id ? `Xero #${inv.xero_invoice_id}` : 'Not synced to Xero'}
+                  </p>
+                  <p className="text-xs text-slate-600 font-mono mt-1">
+                    {inv.gross_amount !== null && inv.gross_amount !== undefined ? `Gross ${formatAud(Number(inv.gross_amount))} · ` : ''}
+                    {Number(inv.deposit_applied || 0) > 0 ? `Deposit deducted ${formatAud(Number(inv.deposit_applied))} · ` : ''}
+                    Paid {formatAud(Number(inv.amount_paid || (inv.status === 'PAID' ? inv.total : 0)))} · Balance{' '}
+                    {formatAud(inv.balance_due !== null && inv.balance_due !== undefined ? Number(inv.balance_due) : inv.status === 'PAID' ? 0 : Number(inv.total))}
+                    {Number(inv.reminder_count || 0) > 0 ? ` · Reminders ${inv.reminder_count}` : ''}
                   </p>
                 </div>
 
@@ -566,8 +691,21 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
                     <Mail className="h-3.5 w-3.5" />
                     Email Invoice
                   </button>
-                  {inv.status !== 'PAID' && (
+                  <button
+                    type="button" disabled={busy} onClick={() => handleXeroSync(inv.id)}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Sync to Xero
+                  </button>
+                  {inv.status !== 'PAID' && inv.status !== 'VOID' && (
                     <>
+                      <input
+                        type="number" min="0.01" step="0.01" placeholder="Full balance"
+                        value={payAmounts[inv.id] || ''}
+                        onChange={(e) => setPayAmounts({ ...payAmounts, [inv.id]: e.target.value })}
+                        aria-label="Payment amount (blank for full balance)"
+                        className="w-28 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-mono"
+                      />
                       <input
                         value={payMethod}
                         onChange={(e) => setPayMethod(e.target.value)}
@@ -581,7 +719,13 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
                         className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Mark Paid
+                        Record Payment
+                      </button>
+                      <button
+                        type="button" disabled={busy} onClick={() => handleRemind(inv.id)}
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                      >
+                        Send Reminder
                       </button>
                     </>
                   )}

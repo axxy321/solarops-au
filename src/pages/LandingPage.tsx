@@ -22,7 +22,7 @@ const WORKFLOW_CHAPTERS = [
     details: [
       'Automatic postcode-to-CER zone and DNSP lookup',
       'Solar and battery STC breakdown shown transparently on PDF quotes',
-      'Email Quote PDFs directly to homeowners and track acceptance',
+      'Generate quote PDFs and record customer acceptance',
     ],
   },
   {
@@ -31,11 +31,11 @@ const WORKFLOW_CHAPTERS = [
     index: '02.',
     title: 'Contract, Deposit & DNSP',
     description:
-      'Record digital customer acceptance, deposit receipts, and network connection approvals with built-in export limit checks before a job can be scheduled.',
+      'Record customer acceptance, deposit status, and DNSP approval details, with export-limit checks before a job can be scheduled. DNSP submission still happens in the network portal.',
     image: HERO_IMAGE,
     imageAlt: 'Contemporary Australian home with rooftop solar installation',
     details: [
-      'Signed contract PDF and logged deposit or waiver tracking',
+      'Contract PDF plus logged deposit or waiver tracking',
       'Inverter export limit checked against network single and three-phase rules',
       'Blocks installation scheduling when DNSP approval or SAA accreditation is invalid',
     ],
@@ -46,12 +46,12 @@ const WORKFLOW_CHAPTERS = [
     index: '03.',
     title: 'On-Site Field Evidence & Serials',
     description:
-      'Installers capture the six mandatory GPS-stamped photo categories, scan panel, inverter, and battery serials with duplicate detection, and complete commissioning sign-off.',
+      'Installers capture six required photo categories, enter panel, inverter, and battery serials, and complete commissioning sign-off from their phone.',
     image: BATTERY_IMAGE,
     imageAlt: 'Wall-mounted residential hybrid solar inverter and battery storage system in Australia',
     details: [
       'Works on site without mobile reception and syncs automatically when back online',
-      'Detects duplicate serial numbers across panels, inverters, and batteries',
+      'Checks serial counts and duplicates within the job',
       'Logs inverter, roof array, switchboard, isolator, compliance label, and installer proof photos',
     ],
   },
@@ -61,13 +61,13 @@ const WORKFLOW_CHAPTERS = [
     index: '04.',
     title: 'STC Pack, Handover & Tax Invoicing',
     description:
-      'Run the 8-point STC readiness check, export a complete STC compliance pack PDF, deliver the customer handover pack, and generate a 10% GST Australian tax invoice.',
+      'Run the 8-point STC readiness check, export the STC evidence pack PDF, prepare the customer handover pack, and generate a 10% GST tax invoice. STC submission still happens with your trader or registry.',
     image: ROOF_IMAGE,
     imageAlt: 'Completed solar installation ready for compliance handover and invoicing',
     details: [
-      'State scheme eligibility evaluation for NSW PDRS and VIC Solar Homes',
-      'Customer Handover Pack PDF emailed directly with warranties and monitoring details',
-      'Automatic 10% GST tax invoice generated from the accepted quote with payment tracking',
+      'Track NSW PDRS, VIC Solar Homes, and other state-scheme records and references',
+      'Customer handover PDF with warranty and monitoring platform details',
+      '10% GST tax invoice generated from the accepted quote, with manual paid-status tracking',
     ],
   },
 ];
@@ -95,7 +95,7 @@ const COMPLIANCE_SPECS = [
   },
   {
     area: 'Role-Based Access & Audit Trail',
-    scope: 'Dedicated permissions for Owner, Admin, Sales, Installer, and Finance roles with timestamped audit logs on every stage change.',
+    scope: 'Dedicated permissions for Owner, Admin, Sales, Installer, and Finance roles, with timestamped activity history for key job actions.',
   },
 ];
 
@@ -237,7 +237,7 @@ export const LandingPage: React.FC = () => {
                 className="lg:col-span-6 flex flex-col justify-center"
               >
                 <p className="text-xs font-semibold text-slate-500">
-                  Australian Solar &amp; Battery Operations
+                  Built and operated from India for Australian solar &amp; battery installers
                   <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
                   NSW · QLD · VIC · SA · WA · TAS · ACT · NT
                 </p>
@@ -246,13 +246,11 @@ export const LandingPage: React.FC = () => {
                   className="mt-4 font-bold tracking-tight text-[#0B1F3A] leading-[1.08]"
                   style={{ fontSize: 'clamp(2.35rem, 4.1vw, 3.75rem)' }}
                 >
-                  One job record from lead to handover.
+                  Run every solar job from first customer to handover in one place.
                 </h1>
 
                 <p className="mt-5 text-base lg:text-lg text-slate-600 leading-relaxed max-w-xl">
-                  Built for Australian residential solar and battery installers. Keep site surveys,
-                  CER STC quotes, DNSP approvals, on-site install photos, equipment serials,
-                  customer handovers, and 10% GST tax invoices in one compliance-checked record.
+                  SolarOps AU is built and operated from India for Australian solar and battery installers. It helps small and growing installation teams replace spreadsheets and scattered folders: track the customer, survey, design, quote, contract, DNSP status, install photos and serials, STC evidence, handover, invoice, service, and complaints in one job record. Support is provided from India and subscription pricing is in AUD.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -303,22 +301,40 @@ export const LandingPage: React.FC = () => {
               <div>
                 <p className="text-sm font-bold text-[#0B1F3A]">DNSP &amp; SAA Gatekeeping</p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Verifies network approval and active installer accreditation before scheduling.
+                  Checks recorded DNSP approval and active installer accreditation before scheduling.
                 </p>
               </div>
               <div>
                 <p className="text-sm font-bold text-[#0B1F3A]">Offline Field Capture</p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Six required GPS photo steps and serial scanning saved on site without reception.
+                  Six required photo steps and serial entry saved on site without reception.
                 </p>
               </div>
               <div>
                 <p className="text-sm font-bold text-[#0B1F3A]">Audit-Ready PDF Packs</p>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Generates real Quote, Contract, STC Evidence, Handover, and 10% GST Invoice PDFs.
+                  Generates Quote, Contract, STC Evidence, Handover, and 10% GST Invoice PDFs.
                 </p>
               </div>
             </motion.div>
+          </div>
+        </section>
+
+        {/* Plain-English product summary */}
+        <section className="py-16 bg-white border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <p className="text-xs font-semibold text-amber-700">What SolarOps AU does</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">One clear record for the whole job.</h2>
+            <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">Owners and office staff manage customers, quotes, DNSP status, STC evidence, handovers, invoices, service and complaints. Designers record the system and quote. Installers see assigned jobs and capture photos, serials and commissioning sign-off on site.</p>
+            <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">Before install</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Customer and job record, site survey, design, versioned quote with customer acceptance link, STC calculation, contract snapshot, deposit/progress invoicing and DNSP tracking.</p></div>
+              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">On site</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Assigned-job field view, six required photo categories, equipment serials, commissioning checklist, installer sign-off and offline capture.</p></div>
+              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">After install</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">STC evidence pack, state-scheme records, handover PDF, deposit/progress/final GST invoices with partial payments and reminders, service records and complaint deadlines.</p></div>
+            </div>
+            <div className="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-6">
+              <h3 className="font-bold text-[#0B1F3A]">What it does not replace yet</h3>
+              <p className="mt-2 text-sm text-slate-600 leading-relaxed">SolarOps AU records and checks the job; DNSP, STC and state-scheme features are tracking and record tools only. It does not submit applications for you — submissions remain with the relevant Australian DNSP, Clean Energy Regulator, scheme administrator or trader — and it does not take customer card payments. Xero invoice/payment sync, basic stock reservations and crew scheduling work once configured, but external submissions and card payments still happen in your existing portals and tools.</p>
+            </div>
           </div>
         </section>
 
@@ -472,10 +488,10 @@ export const LandingPage: React.FC = () => {
                     </p>
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-[#0B1F3A]">Duplicate Serial Prevention</h3>
+                    <h3 className="text-sm font-bold text-[#0B1F3A]">Serial Count Checks</h3>
                     <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                      Scan or type panel, inverter, and battery serials with instant duplicate
-                      alerts and count verification against the approved design.
+                      Type or paste panel, inverter, and battery serials, with duplicate and
+                      count checks against the approved design.
                     </p>
                   </div>
                   <div>
@@ -549,8 +565,7 @@ export const LandingPage: React.FC = () => {
                 Plans sized for Australian installation teams.
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600">
-                Create your company workspace and configure your team, equipment library, and
-                compliance packs before selecting a subscription plan.
+                All subscription prices are in Australian dollars (AUD). SolarOps AU is operated from India for Australian installation businesses; create your company workspace, add your team and equipment, and confirm billing activation during setup.
               </p>
             </motion.div>
 
@@ -651,7 +666,7 @@ export const LandingPage: React.FC = () => {
           <div>
             <span className="text-sm font-bold tracking-tight text-[#0B1F3A]">SolarOps AU</span>
             <p className="mt-1 text-xs text-slate-500">
-              Australian Solar &amp; Battery Compliance Operations
+              Built and operated from India for Australian solar &amp; battery installers · Pricing in AUD · Support from India
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-6 text-xs font-medium text-slate-600">
@@ -667,6 +682,12 @@ export const LandingPage: React.FC = () => {
             <a href="#pricing" className="hover:text-[#0B1F3A] whitespace-nowrap">
               Pricing
             </a>
+            <Link to="/privacy" className="hover:text-[#0B1F3A] whitespace-nowrap">
+              Privacy
+            </Link>
+            <Link to="/terms" className="hover:text-[#0B1F3A] whitespace-nowrap">
+              Terms
+            </Link>
             <Link to="/login" className="hover:text-[#0B1F3A] font-semibold whitespace-nowrap">
               Sign In
             </Link>

@@ -6,6 +6,7 @@ import multer from 'multer';
 import {
   addBusinessDays,
   calculateQuote,
+  canTransitionJobStatus,
   evaluateDnspExportLimit,
   evaluateStcEvidencePack,
   getAccreditationExpiryStatus,
@@ -58,13 +59,41 @@ import {
 } from '../src/shared/validators.ts';
 import {
   createPaddleTransaction,
-  exchangeXeroCodeForTenant,
+  exchangeXeroCodeForTokens,
   getPaddlePlans,
   getXeroOAuthConnectUrl,
   sendTransactionalEmail,
   verifyPaddleWebhookSignature,
 } from './integrations.ts';
-import { AuthedRequest, rateLimit, requireAuth, requireCompany, requirePerm, writeAuditLog } from './middleware.ts';
+import { createAcceptanceSnapshot } from './acceptance.ts';
+import {
+  encryptTokenPayload,
+  reducePaddleSubscriptionEvent,
+  serializeEncryptedTokenPayload,
+  verifyOAuthState,
+} from './integrationLifecycle.ts';
+import { registerGapRoutes } from './gapRoutes.ts';
+import {
+  MIGRATION_REQUIRED_MESSAGE,
+  billingAccessForCompany,
+  contractSnapshot,
+  deriveInvoiceState,
+  encryptionKeyMaterial,
+  isMissingSchemaError,
+  jobDecisionForCompany,
+  ledgerFromRows,
+  paddleCompanyPatch,
+  priceIdToPlanFromEnv,
+  quoteSnapshot,
+  roundAud,
+  seatDecisionForCompany,
+  subscriptionStateFromCompany,
+  xeroConfiguration,
+  type Row,
+} from './gapClosure.ts';
+import { audToCents, centsToAud, planInvoice, MoneyError } from '../src/shared/money.ts';
+import { xeroReadiness } from '../src/shared/readiness.ts';
+import { AuthedRequest, isPlatformAdmin, rateLimit, requireAuth, requireCompany, requirePerm, requirePlatformAdmin, writeAuditLog } from './middleware.ts';
 import {
   generateContractPdf,
   generateHandoverPdf,
@@ -81,6 +110,7 @@ import {
   PRIVATE_BUCKET,
 } from './supabase.ts';
 import { seedOfficialReferenceDataIfEmpty } from './referenceSeed.ts';
+import { sanitizeHandoverRecord, serializeMonitoringPortalDetails } from '../src/shared/monitoring.ts';
 import { clearOtp, getOtpHmacSecret, issueOtp, verifyOtp } from './authOtp.ts';
 import {
   buildHandoverEmail,
@@ -201,7 +231,7 @@ async function loadJobBundle(companyId: string, jobId: string): Promise<JobBundl
     photos: photos as JobBundle['photos'],
     stcClaim: stcRes.data || null,
     stateSchemes: schemesRes.data || [],
-    handover: handoverRes.data || null,
+    handover: handoverRes.data ? (sanitizeHandoverRecord(handoverRes.data) as JobBundle['handover']) : null,
     invoices: invRes.data || [],
     services: servRes.data || [],
     complaints: compRes.data || [],
@@ -209,6 +239,73 @@ async function loadJobBundle(companyId: string, jobId: string): Promise<JobBundl
     installerAccreditation,
     designerAccreditation,
   };
+}
+
+
+/**
+ * Central job-access guard. Company membership alone is not enough for a
+ * job-child route: the job itself must belong to the caller's company.
+ * INSTALLER users are additionally limited to jobs assigned to one of
+ * their own accreditation records. Returning 404 for foreign/unassigned
+ * jobs avoids confirming that another tenant's job exists.
+ */
+async function findAccessibleJob(req: AuthedRequest, jobId: string) {
+  const admin = getAdminClient();
+  const { data: job } = await admin
+    .from('jobs')
+    .select('*')
+    .eq('company_id', req.companyId!)
+    .eq('id', jobId)
+    .maybeSingle();
+  if (!job) return null;
+  if (req.companyUser!.role === 'INSTALLER') {
+    if (!job.assigned_installer_id) return null;
+    const { data: accreditation } = await admin
+      .from('accreditations')
+      .select('id')
+      .eq('company_id', req.companyId!)
+      .eq('id', job.assigned_installer_id)
+      .eq('user_id', req.companyUser!.id)
+      .maybeSingle();
+    if (!accreditation) return null;
+  }
+  return job;
+}
+
+async function requireAccessibleJob(req: AuthedRequest, res: Response, jobId: string) {
+  const job = await findAccessibleJob(req, jobId);
+  if (!job) {
+    res.status(404).json({ error: 'Job not found.' });
+    return null;
+  }
+  return job;
+}
+
+async function loadAuthorizedJobBundle(req: AuthedRequest, res: Response, jobId: string): Promise<JobBundle | null> {
+  const job = await requireAccessibleJob(req, res, jobId);
+  if (!job) return null;
+  const bundle = await loadJobBundle(req.companyId!, jobId);
+  if (!bundle) {
+    res.status(404).json({ error: 'Job not found.' });
+    return null;
+  }
+  if (req.companyUser!.role === 'INSTALLER') {
+    // Field users need the assigned job, design, install evidence and
+    // customer/site context — not company financials or office records.
+    return {
+      ...bundle,
+      quotes: [],
+      contract: null,
+      stcClaim: null,
+      stateSchemes: [],
+      handover: null,
+      invoices: [],
+      services: [],
+      complaints: [],
+      auditLogs: [],
+    };
+  }
+  return bundle;
 }
 
 // --- Invoice number allocation with collision retry (B5) ---
@@ -429,7 +526,7 @@ export function createApiRouter(): Router {
     }
   });
 
-  router.post('/setup/seed-reference', requireAuth, requireCompany, requirePerm('reference:edit'), rateLimit(10, 60_000), async (_req, res) => {
+  router.post('/setup/seed-reference', requireAuth, requireCompany, requirePlatformAdmin, rateLimit(10, 60_000), async (_req, res) => {
     try {
       const admin = getAdminClient();
       const result = await seedOfficialReferenceDataIfEmpty(admin);
@@ -643,30 +740,77 @@ export function createApiRouter(): Router {
     }
     try {
       const event = JSON.parse(rawBody) as {
+        event_id?: string;
         event_type?: string;
+        occurred_at?: string;
         data?: {
           id?: string;
           customer_id?: string;
           status?: string;
           custom_data?: { company_id?: string; plan_id?: string };
+          current_billing_period?: { starts_at?: string; ends_at?: string } | null;
+          next_billed_at?: string | null;
+          trial_ends_at?: string | null;
+          paused_at?: string | null;
+          canceled_at?: string | null;
+          items?: Array<{ price?: { id?: string } | null; price_id?: string }> | null;
         };
       };
       const companyId = event.data?.custom_data?.company_id;
-      const planId = event.data?.custom_data?.plan_id;
-      if (companyId) {
-        const admin = getAdminClient();
-        await admin
-          .from('companies')
-          .update({
-            paddle_customer_id: event.data?.customer_id || undefined,
-            paddle_subscription_id: event.data?.id || undefined,
-            subscription_plan: planId || undefined,
-            subscription_status: (event.data?.status || 'ACTIVE').toUpperCase(),
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', companyId);
+      if (!companyId) return res.json({ received: true, applied: false, reason: 'NO_COMPANY' });
+      const admin = getAdminClient();
+      const { data: company } = await admin
+        .from('companies')
+        .select('*')
+        .eq('id', companyId)
+        .maybeSingle();
+      if (!company) return res.json({ received: true, applied: false, reason: 'UNKNOWN_COMPANY' });
+
+      const reduced = reducePaddleSubscriptionEvent(
+        subscriptionStateFromCompany(company as Row),
+        event as never,
+        { priceIdToPlan: priceIdToPlanFromEnv(process.env) }
+      );
+      let patch: Record<string, unknown> | null = null;
+      if (reduced.applied) {
+        patch = paddleCompanyPatch(reduced.state);
+      } else if (
+        String(event.event_type || '').startsWith('transaction.') &&
+        ['completed', 'paid'].includes(String(event.data?.status || '').toLowerCase()) &&
+        event.data?.custom_data?.plan_id
+      ) {
+        // A completed checkout transaction activates the plan even if the
+        // subscription.* event has not arrived yet.
+        patch = {
+          paddle_customer_id: event.data.customer_id || undefined,
+          subscription_plan: event.data.custom_data.plan_id,
+          subscription_status: 'ACTIVE',
+          subscription_past_due_since: null,
+          billing_grace_until: null,
+          updated_at: new Date().toISOString(),
+        };
       }
-      return res.json({ received: true });
+      if (!patch) {
+        return res.json({ received: true, applied: false, reason: reduced.ignoredReason });
+      }
+      // Drop undefined so absent fields never overwrite stored values.
+      patch = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+      let { error } = await admin.from('companies').update(patch).eq('id', companyId);
+      if (error && isMissingSchemaError(error)) {
+        // Pre-migration: persist the legacy billing columns only.
+        const legacy: Record<string, unknown> = { updated_at: patch.updated_at };
+        for (const key of [
+          'paddle_customer_id',
+          'paddle_subscription_id',
+          'subscription_plan',
+          'subscription_status',
+        ]) {
+          if (patch[key] !== undefined) legacy[key] = patch[key];
+        }
+        ({ error } = await admin.from('companies').update(legacy).eq('id', companyId));
+      }
+      if (error) return res.status(500).json({ error: 'Could not record Paddle event.' });
+      return res.json({ received: true, applied: true });
     } catch {
       return res.status(400).json({ error: 'Invalid webhook payload' });
     }
@@ -678,11 +822,22 @@ export function createApiRouter(): Router {
   router.get('/me', requireAuth, async (req: AuthedRequest, res) => {
     try {
       const admin = getAdminClient();
-      const { data: memberships, error } = await admin
-        .from('users')
-        .select('*, company:companies(*)')
-        .eq('auth_id', req.authUser!.authId)
-        .eq('is_active', true);
+      // Both reads are independent — run them concurrently (round 5). They
+      // used to run sequentially, costing this endpoint an extra Supabase
+      // round-trip (~300 ms) on every auth-context load.
+      const [membershipsRes, invitesRes] = await Promise.all([
+        admin
+          .from('users')
+          .select('*, company:companies(*)')
+          .eq('auth_id', req.authUser!.authId)
+          .eq('is_active', true),
+        admin
+          .from('team_invites')
+          .select('*, company:companies(id, name, state)')
+          .ilike('email', req.authUser!.email)
+          .eq('status', 'PENDING'),
+      ]);
+      const { data: memberships, error } = membershipsRes;
 
       if (error) {
         const mapped = formatDbError(error);
@@ -690,11 +845,7 @@ export function createApiRouter(): Router {
       }
 
       // Check pending invites matching this user's email
-      const { data: pendingInvites } = await admin
-        .from('team_invites')
-        .select('*, company:companies(id, name, state)')
-        .ilike('email', req.authUser!.email)
-        .eq('status', 'PENDING');
+      const { data: pendingInvites } = invitesRes;
 
       return res.json({
         authUser: req.authUser,
@@ -716,11 +867,27 @@ export function createApiRouter(): Router {
       const admin = getAdminClient();
       const { full_name, ...companyFields } = parsed.data;
 
-      const { data: company, error: compErr } = await admin
+      const trialStartedAt = new Date();
+      const trialEndsAt = new Date(trialStartedAt.getTime() + 14 * 86_400_000);
+      let { data: company, error: compErr } = await admin
         .from('companies')
-        .insert(companyFields)
+        .insert({
+          ...companyFields,
+          subscription_plan: 'FREE_TRIAL',
+          subscription_status: 'TRIALING',
+          trial_started_at: trialStartedAt.toISOString(),
+          trial_ends_at: trialEndsAt.toISOString(),
+        })
         .select('*')
         .single();
+      if (compErr && isMissingSchemaError(compErr)) {
+        // Pre-migration fallback: legacy defaults (grandfathered billing).
+        ({ data: company, error: compErr } = await admin
+          .from('companies')
+          .insert(companyFields)
+          .select('*')
+          .single());
+      }
       if (compErr || !company) {
         const mapped = formatDbError(compErr);
         return res.status(mapped.status).json({ code: mapped.code, error: mapped.message });
@@ -782,6 +949,20 @@ export function createApiRouter(): Router {
       if (invite.email.toLowerCase() !== req.authUser!.email.toLowerCase()) {
         return res.status(403).json({ error: 'This invite belongs to a different email address.' });
       }
+      const { data: inviteCompany } = await admin
+        .from('companies')
+        .select('*')
+        .eq('id', invite.company_id)
+        .maybeSingle();
+      const { count: activeSeats } = await admin
+        .from('users')
+        .select('id', { count: 'exact', head: true })
+        .eq('company_id', invite.company_id)
+        .eq('is_active', true);
+      if (inviteCompany) {
+        const seat = seatDecisionForCompany(inviteCompany as Row, activeSeats ?? 0);
+        if (!seat.allowed) return res.status(403).json({ code: seat.code, error: seat.reason });
+      }
 
       const { data: member, error: insErr } = await admin
         .from('users')
@@ -819,7 +1000,7 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 1: Dashboard (Real DB Queries Only)
   // =========================================================================
-  router.get('/dashboard', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/dashboard', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     try {
       const admin = getAdminClient();
       const cid = req.companyId!;
@@ -853,7 +1034,9 @@ export function createApiRouter(): Router {
       const stcValueReady = round2(stcReadyClaims.reduce((sum, s) => sum + Number(s.stc_value || 0), 0));
       const todayIso = new Date().toISOString().slice(0, 10);
       const overdueInvoices = invoices.filter(
-        (i) => i.status === 'OVERDUE' || (i.status === 'SENT' && i.due_date && i.due_date < todayIso)
+        (i) =>
+          i.status === 'OVERDUE' ||
+          (['SENT', 'PARTIALLY_PAID'].includes(i.status) && i.due_date && i.due_date < todayIso)
       ).length;
 
       const expiringAccreditations = accreditations
@@ -884,7 +1067,7 @@ export function createApiRouter(): Router {
   // =========================================================================
   // Company Profile, Team, Accreditations, Equipment Library, Price Book
   // =========================================================================
-  router.get('/settings/company', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/settings/company', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const cid = req.companyId!;
     const [teamRes, invitesRes, accRes, eqRes, priceRes, jobsMonthRes] = await Promise.all([
@@ -912,18 +1095,57 @@ export function createApiRouter(): Router {
         jobsThisMonth: jobsMonthRes.count ?? 0,
         plans: getPaddlePlans(),
       },
+      billing: billingAccessForCompany(req.company as Row),
       integrations: {
-        xero: {
-          connected: Boolean(req.company?.xero_connected),
-          oauth: getXeroOAuthConnectUrl(cid),
-        },
+        xero: await (async () => {
+          const oauth = getXeroOAuthConnectUrl(cid);
+          const config = xeroConfiguration(process.env);
+          let tokenStored = false;
+          let migrationRequired = false;
+          try {
+            const { data: tokenRow, error: tokenErr } = await admin
+              .from('integration_tokens')
+              .select('id, tenant_id, expires_at')
+              .eq('company_id', cid)
+              .eq('provider', 'XERO')
+              .maybeSingle();
+            if (tokenErr && isMissingSchemaError(tokenErr)) migrationRequired = true;
+            tokenStored = Boolean(tokenRow);
+          } catch {
+            tokenStored = false;
+          }
+          const connected = Boolean(req.company?.xero_connected && tokenStored && config.readyToConnect);
+          // Per-company account codes win over the env fallback, so
+          // readiness here must reflect this company's saved codes.
+          const readiness = xeroReadiness(process.env, config, req.company);
+          return {
+            connected,
+            tokenStored,
+            migrationRequired,
+            legacyLinkOnly: Boolean(req.company?.xero_connected && !tokenStored),
+            configured: config.readyToConnect,
+            readiness,
+            missing: readiness.missing,
+            invalid: readiness.invalid,
+            oauth,
+            reason: connected
+              ? undefined
+              : migrationRequired
+                ? MIGRATION_REQUIRED_MESSAGE
+                : req.company?.xero_connected && !tokenStored
+                  ? 'A Xero organisation was linked previously but no encrypted tokens are stored, so invoices cannot sync. Reconnect Xero.'
+                  : oauth.reason,
+          };
+        })(),
         paddle: {
           configured: getPublicAppConfig().paddleConfigured,
           environment: getPublicAppConfig().paddleEnvironment,
         },
         resend: {
           configured: getPublicAppConfig().resendConfigured,
+          email: getPublicAppConfig().email,
         },
+        operator: getPublicAppConfig().operator,
       },
     });
   });
@@ -934,12 +1156,38 @@ export function createApiRouter(): Router {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid company profile' });
     }
     const admin = getAdminClient();
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from('companies')
       .update({ ...parsed.data, updated_at: new Date().toISOString() })
       .eq('id', req.companyId!)
       .select('*')
       .single();
+    let migrationRequired = false;
+    if (error && isMissingSchemaError(error)) {
+      const {
+        payment_bank_name: _a,
+        payment_account_name: _b,
+        payment_bsb: _c,
+        payment_account_number: _d,
+        payment_reference_prefix: _e,
+        payment_link_url: _f,
+        xero_sales_account_code: _g,
+        xero_bank_account_code: _h,
+        ...legacy
+      } = parsed.data as Record<string, unknown>;
+      // Pre-migration tolerance (002 payment fields / 003 Xero codes):
+      // save the legacy fields, but flag that the new fields were not
+      // stored instead of silently dropping them.
+      migrationRequired = Object.keys(parsed.data).some(
+        (k) => k.startsWith('payment_') || k.startsWith('xero_'),
+      );
+      ({ data, error } = await admin
+        .from('companies')
+        .update({ ...legacy, updated_at: new Date().toISOString() })
+        .eq('id', req.companyId!)
+        .select('*')
+        .single());
+    }
     if (error) return res.status(500).json({ error: error.message });
 
     await writeAuditLog({
@@ -950,13 +1198,30 @@ export function createApiRouter(): Router {
       oldValue: { stc_price_aud: req.company!.stc_price_aud, netcc_number: req.company!.netcc_number },
       newValue: parsed.data,
     });
-    return res.json({ company: data });
+    return res.json({ company: data, migrationRequired });
   });
 
   router.post('/settings/invites', requireAuth, requireCompany, requirePerm('users:manage'), rateLimit(20, 60_000), async (req: AuthedRequest, res) => {
     const parsed = inviteMemberSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     const admin = getAdminClient();
+    const [{ count: activeCount }, { count: pendingCount }] = await Promise.all([
+      admin
+        .from('users')
+        .select('id', { count: 'exact', head: true })
+        .eq('company_id', req.companyId!)
+        .eq('is_active', true),
+      admin
+        .from('team_invites')
+        .select('id', { count: 'exact', head: true })
+        .eq('company_id', req.companyId!)
+        .eq('status', 'PENDING'),
+    ]);
+    const seat = seatDecisionForCompany(
+      req.company as Row,
+      (activeCount ?? 0) + (pendingCount ?? 0)
+    );
+    if (!seat.allowed) return res.status(403).json({ code: seat.code, error: seat.reason });
     const token = crypto.randomBytes(24).toString('hex');
 
     const { data: invite, error } = await admin
@@ -1031,6 +1296,16 @@ export function createApiRouter(): Router {
     const parsed = accreditationSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     const admin = getAdminClient();
+    if (parsed.data.user_id) {
+      const { data: linkedUser } = await admin
+        .from('users')
+        .select('id')
+        .eq('company_id', req.companyId!)
+        .eq('id', parsed.data.user_id)
+        .eq('is_active', true)
+        .maybeSingle();
+      if (!linkedUser) return res.status(404).json({ error: 'Selected user not found in your company.' });
+    }
     const { data, error } = await admin
       .from('accreditations')
       .insert({ ...parsed.data, company_id: req.companyId! })
@@ -1127,21 +1402,22 @@ export function createApiRouter(): Router {
   // =========================================================================
   // Reference Data Admin (Section 8 — DB-Driven, Audited, Date-Effective)
   // =========================================================================
-  router.get('/reference', requireAuth, requireCompany, async (_req, res) => {
+  router.get('/reference', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     try {
       const admin = getAdminClient();
-      const firstZones = await admin.from('reference_zone_ratings').select('id').limit(1);
-      if (!firstZones.error && (firstZones.data?.length ?? 0) === 0) {
-        await seedOfficialReferenceDataIfEmpty(admin);
-      }
-      const [zones, deeming, battery, dnsps, schemes] = await Promise.all([
-        admin.from('reference_zone_ratings').select('*').order('zone', { ascending: true }),
-        admin.from('reference_deeming').select('*').order('install_year', { ascending: true }),
-        admin.from('reference_battery_factors').select('*').order('effective_from', { ascending: false }),
-        admin.from('reference_dnsps').select('*').order('state', { ascending: true }).order('dnsps_name', { ascending: true }),
-        admin.from('reference_state_schemes').select('*').order('state', { ascending: true }),
-      ]);
+      const readTables = () =>
+        Promise.all([
+          admin.from('reference_zone_ratings').select('*').order('zone', { ascending: true }),
+          admin.from('reference_deeming').select('*').order('install_year', { ascending: true }),
+          admin.from('reference_battery_factors').select('*').order('effective_from', { ascending: false }),
+          admin.from('reference_dnsps').select('*').order('state', { ascending: true }).order('dnsps_name', { ascending: true }),
+          admin.from('reference_state_schemes').select('*').order('state', { ascending: true }),
+        ]);
+      // A tenant read must never mutate global reference data. Seeding is
+      // platform-admin-only via POST /setup/seed-reference.
+      const [zones, deeming, battery, dnsps, schemes] = await readTables();
       return res.json({
+        canEditReference: isPlatformAdmin(req.authUser),
         zoneRatings: zones.data || [],
         deeming: deeming.data || [],
         batteryFactors: battery.data || [],
@@ -1154,7 +1430,7 @@ export function createApiRouter(): Router {
     }
   });
 
-  router.post('/reference/:table', requireAuth, requireCompany, requirePerm('reference:edit'), async (req: AuthedRequest, res) => {
+  router.post('/reference/:table', requireAuth, requireCompany, requirePlatformAdmin, async (req: AuthedRequest, res) => {
     const tableMap = {
       zones: { table: 'reference_zone_ratings', schema: referenceZoneSchema },
       deeming: { table: 'reference_deeming', schema: referenceDeemingSchema },
@@ -1189,7 +1465,7 @@ export function createApiRouter(): Router {
     return res.status(201).json({ row: data });
   });
 
-  router.put('/reference/:table/:id', requireAuth, requireCompany, requirePerm('reference:edit'), async (req: AuthedRequest, res) => {
+  router.put('/reference/:table/:id', requireAuth, requireCompany, requirePlatformAdmin, async (req: AuthedRequest, res) => {
     const tableMap = {
       zones: { table: 'reference_zone_ratings', schema: referenceZoneSchema },
       deeming: { table: 'reference_deeming', schema: referenceDeemingSchema },
@@ -1229,7 +1505,7 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 2: Customers + Jobs
   // =========================================================================
-  router.get('/customers', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/customers', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('customers')
@@ -1327,9 +1603,10 @@ export function createApiRouter(): Router {
         .eq('company_id', req.companyId!)
         .eq('user_id', req.companyUser!.id);
       const accIds = (myAccs || []).map((a) => a.id);
-      if (accIds.length > 0) {
-        query = query.in('assigned_installer_id', accIds);
+      if (accIds.length === 0) {
+        return res.json({ jobs: [] });
       }
+      query = query.in('assigned_installer_id', accIds);
       if (todayOnly === 'true') {
         query = query.eq('scheduled_date', new Date().toISOString().slice(0, 10));
       }
@@ -1354,6 +1631,19 @@ export function createApiRouter(): Router {
       .is('deleted_at', null)
       .maybeSingle();
     if (!customer) return res.status(404).json({ error: 'Selected customer not found in your company.' });
+
+    const monthStart = new Date();
+    monthStart.setDate(1);
+    monthStart.setHours(0, 0, 0, 0);
+    const { count: jobsThisMonth } = await admin
+      .from('jobs')
+      .select('id', { count: 'exact', head: true })
+      .eq('company_id', req.companyId!)
+      .gte('created_at', monthStart.toISOString());
+    const jobDecision = jobDecisionForCompany(req.company as Row, jobsThisMonth ?? 0);
+    if (!jobDecision.allowed) {
+      return res.status(403).json({ code: jobDecision.code, error: jobDecision.reason });
+    }
 
     const nextSeq = req.company!.next_job_seq || 1001;
     const jobNumber = `SO-${nextSeq}`;
@@ -1391,15 +1681,15 @@ export function createApiRouter(): Router {
   });
 
   router.get('/jobs/:id', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
     const stcValidation = evaluateStcEvidencePack(bundle);
     return res.json({ bundle, stcValidation });
   });
 
   router.delete('/jobs/:id', requireAuth, requireCompany, requirePerm('jobs:delete'), async (req: AuthedRequest, res) => {
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
     const admin = getAdminClient();
 
     if (bundle.stcClaim && ['SUBMITTED', 'APPROVED'].includes(bundle.stcClaim.claim_status)) {
@@ -1434,15 +1724,13 @@ export function createApiRouter(): Router {
   // Strict State Machine Transition Endpoint
   router.patch('/jobs/:id/status', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
     const targetStatus = String(req.body?.status || '') as JobStatus;
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
 
-    // Role checks per stage
-    if (req.companyUser!.role === 'DESIGNER' && ['SCHEDULED', 'INSTALLING'].includes(targetStatus)) {
-      return res.status(403).json({ error: 'Designer role cannot move a job to install.' });
-    }
-    if (req.companyUser!.role === 'SALES' && ['STC_READY', 'STC_SUBMITTED'].includes(targetStatus)) {
-      return res.status(403).json({ error: 'Sales role cannot approve or submit STC packs.' });
+    if (!canTransitionJobStatus(req.companyUser!.role, targetStatus)) {
+      return res.status(403).json({
+        error: `Your role (${req.companyUser!.role}) cannot move a job to ${targetStatus || 'that stage'}.`,
+      });
     }
 
     const check = validateJobStageTransition(targetStatus, bundle);
@@ -1479,9 +1767,10 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 3: Site Survey
   // =========================================================================
-  router.put('/jobs/:id/survey', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.put('/jobs/:id/survey', requireAuth, requireCompany, requirePerm('survey:edit'), async (req: AuthedRequest, res) => {
     const parsed = siteSurveySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
 
     const { data, error } = await admin
@@ -1523,7 +1812,17 @@ export function createApiRouter(): Router {
   router.put('/jobs/:id/design', requireAuth, requireCompany, requirePerm('design:edit'), async (req: AuthedRequest, res) => {
     const parsed = designSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
+    if (parsed.data.designer_id) {
+      const { data: designer } = await admin
+        .from('accreditations')
+        .select('id')
+        .eq('company_id', req.companyId!)
+        .eq('id', parsed.data.designer_id)
+        .maybeSingle();
+      if (!designer) return res.status(404).json({ error: 'Selected designer accreditation not found in your company.' });
+    }
 
     const system_kw = round2(parsed.data.panel_qty * parsed.data.panel_kw_each);
     const { data, error } = await admin
@@ -1561,7 +1860,7 @@ export function createApiRouter(): Router {
     return res.json({ design: data });
   });
 
-  router.get('/quotes', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/quotes', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('quotes')
@@ -1575,8 +1874,8 @@ export function createApiRouter(): Router {
   router.post('/jobs/:id/quotes', requireAuth, requireCompany, requirePerm('quotes:edit'), async (req: AuthedRequest, res) => {
     const parsed = createQuoteSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
     if (!bundle.design || bundle.design.system_kw <= 0) {
       return res.status(422).json({ error: 'Save system design before generating a quote.' });
     }
@@ -1670,6 +1969,7 @@ export function createApiRouter(): Router {
       .eq('id', req.params.quoteId)
       .single();
     if (!existing) return res.status(404).json({ error: 'Quote not found.' });
+    if (!(await requireAccessibleJob(req, res, existing.job_id))) return;
 
     // Enforce Module 3 rule: Survey must be completed before Quote can be sent
     if (status === 'SENT') {
@@ -1684,17 +1984,65 @@ export function createApiRouter(): Router {
       }
     }
 
+    if (status === 'ACCEPTED') {
+      const { data: others } = await admin
+        .from('quotes')
+        .select('id, version')
+        .eq('company_id', req.companyId!)
+        .eq('job_id', existing.job_id)
+        .eq('status', 'ACCEPTED')
+        .neq('id', existing.id);
+      if (others && others.length > 0) {
+        return res.status(409).json({
+          error: `Quote v${others[0].version} is already accepted on this job. A second version cannot also be accepted.`,
+        });
+      }
+    }
+
     const patch: Record<string, unknown> = { status };
     if (status === 'SENT') patch.sent_at = new Date().toISOString();
-    if (status === 'ACCEPTED') patch.accepted_at = new Date().toISOString();
+    let snapshotHash: string | null = null;
+    if (status === 'ACCEPTED') {
+      patch.accepted_at = new Date().toISOString();
+      const bundle = await loadAuthorizedJobBundle(req, res, existing.job_id);
+      if (!bundle) return;
+      const snapshotValue = quoteSnapshot(
+        req.company as Row,
+        bundle.job as Row,
+        bundle.customer as Row,
+        existing as Row
+      );
+      const snapshot = createAcceptanceSnapshot(snapshotValue);
+      snapshotHash = snapshot.sha256;
+      patch.snapshot_json = snapshotValue;
+      patch.snapshot_hash = snapshot.sha256;
+      patch.snapshot_version = `v${snapshot.version}`;
+      // Staff marking a quote accepted is NOT customer acceptance.
+      patch.accepted_via = 'STAFF_RECORDED';
+      patch.accepted_by_name = req.companyUser!.full_name;
+    }
 
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from('quotes')
       .update(patch)
       .eq('company_id', req.companyId!)
       .eq('id', req.params.quoteId)
       .select('*')
       .single();
+    let migrationRequired = false;
+    if (error && isMissingSchemaError(error)) {
+      migrationRequired = status === 'ACCEPTED';
+      const legacy: Record<string, unknown> = { status };
+      if (patch.sent_at) legacy.sent_at = patch.sent_at;
+      if (patch.accepted_at) legacy.accepted_at = patch.accepted_at;
+      ({ data, error } = await admin
+        .from('quotes')
+        .update(legacy)
+        .eq('company_id', req.companyId!)
+        .eq('id', req.params.quoteId)
+        .select('*')
+        .single());
+    }
     if (error) return res.status(500).json({ error: error.message });
 
     await writeAuditLog({
@@ -1704,12 +2052,18 @@ export function createApiRouter(): Router {
       userName: req.companyUser!.full_name,
       action: `QUOTE_${status}`,
       oldValue: { status: existing.status, version: existing.version },
-      newValue: { status, version: existing.version },
+      newValue: {
+        status,
+        version: existing.version,
+        ...(status === 'ACCEPTED'
+          ? { accepted_via: 'STAFF_RECORDED', snapshot_hash: snapshotHash }
+          : {}),
+      },
     });
-    return res.json({ quote: data });
+    return res.json({ quote: data, migrationRequired });
   });
 
-  router.get('/quotes/:quoteId/pdf', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/quotes/:quoteId/pdf', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data: quote } = await admin
       .from('quotes')
@@ -1718,8 +2072,8 @@ export function createApiRouter(): Router {
       .eq('id', req.params.quoteId)
       .single();
     if (!quote) return res.status(404).json({ error: 'Quote not found.' });
-    const bundle = await loadJobBundle(req.companyId!, quote.job_id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, quote.job_id);
+    if (!bundle) return;
 
     const pdfBytes = await generateQuotePdf(req.company!, bundle, quote);
     res.setHeader('Content-Type', 'application/pdf');
@@ -1737,8 +2091,9 @@ export function createApiRouter(): Router {
       .single();
     if (!quote) return res.status(404).json({ error: 'Quote not found.' });
 
-    const bundle = await loadJobBundle(req.companyId!, quote.job_id);
-    if (!bundle || !bundle.customer?.email) {
+    const bundle = await loadAuthorizedJobBundle(req, res, quote.job_id);
+    if (!bundle) return;
+    if (!bundle.customer?.email) {
       return res.status(404).json({ error: 'Customer email is required before emailing a quote.' });
     }
     if (!bundle.survey?.is_complete) {
@@ -1802,28 +2157,102 @@ export function createApiRouter(): Router {
   router.post('/jobs/:id/contract/sign', requireAuth, requireCompany, requirePerm('quotes:edit'), async (req: AuthedRequest, res) => {
     const parsed = signContractSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
+    const quote = bundle.quotes.find((q) => q.id === parsed.data.quote_id) as Row | undefined;
+    if (!quote) return res.status(404).json({ error: 'Selected quote not found for this job.' });
+    const otherAccepted = bundle.quotes.find(
+      (q) => q.status === 'ACCEPTED' && q.id !== quote.id
+    );
+    if (otherAccepted) {
+      return res.status(409).json({
+        error: `Quote v${otherAccepted.version} is already accepted on this job; the contract must use that version.`,
+      });
+    }
+    if (parsed.data.deposit_amount > Number(quote.total_payable)) {
+      return res.status(422).json({ error: 'Deposit cannot exceed the accepted quote total.' });
+    }
 
     const nowIso = new Date().toISOString();
-    const { data: contract, error } = await admin
+    const snapshotValue = contractSnapshot(
+      req.company as Row,
+      bundle.job as Row,
+      bundle.customer as Row,
+      quote,
+      { depositAmountAud: parsed.data.deposit_amount, termsVersion: parsed.data.terms_version }
+    );
+    const snapshot = createAcceptanceSnapshot(snapshotValue);
+    const contractRow: Record<string, unknown> = {
+      company_id: req.companyId!,
+      job_id: req.params.id,
+      quote_id: parsed.data.quote_id,
+      signer_name: parsed.data.signer_name,
+      signer_email: parsed.data.signer_email,
+      consent_checked: true,
+      signed_at: nowIso,
+      deposit_amount: parsed.data.deposit_amount,
+      terms_version: parsed.data.terms_version,
+      snapshot_json: snapshotValue,
+      snapshot_hash: snapshot.sha256,
+      snapshot_version: `v${snapshot.version}`,
+      // Recorded by staff in the office — labelled as such, never presented
+      // as a customer-link acceptance.
+      accepted_via: 'STAFF_RECORDED',
+    };
+    let { data: contract, error } = await admin
       .from('contracts')
-      .upsert(
-        {
-          company_id: req.companyId!,
-          job_id: req.params.id,
-          quote_id: parsed.data.quote_id,
-          signer_name: parsed.data.signer_name,
-          signer_email: parsed.data.signer_email,
-          consent_checked: true,
-          signed_at: nowIso,
-          deposit_amount: parsed.data.deposit_amount,
-          terms_version: parsed.data.terms_version,
-        },
-        { onConflict: 'job_id' }
-      )
+      .upsert(contractRow, { onConflict: 'job_id' })
       .select('*')
       .single();
+    let migrationRequired = false;
+    if (error && isMissingSchemaError(error)) {
+      migrationRequired = true;
+      const {
+        snapshot_json: _sj,
+        snapshot_hash: _sh,
+        snapshot_version: _sv,
+        accepted_via: _av,
+        ...legacy
+      } = contractRow;
+      ({ data: contract, error } = await admin
+        .from('contracts')
+        .upsert(legacy, { onConflict: 'job_id' })
+        .select('*')
+        .single());
+    }
     if (error) return res.status(500).json({ error: error.message });
+    if (quote.status !== 'ACCEPTED') {
+      const quoteSnapshotValue = quoteSnapshot(
+        req.company as Row,
+        bundle.job as Row,
+        bundle.customer as Row,
+        quote
+      );
+      const qs = createAcceptanceSnapshot(quoteSnapshotValue);
+      const quotePatch: Record<string, unknown> = {
+        status: 'ACCEPTED',
+        accepted_at: nowIso,
+        snapshot_json: quoteSnapshotValue,
+        snapshot_hash: qs.sha256,
+        snapshot_version: `v${qs.version}`,
+        accepted_via: 'STAFF_RECORDED',
+        accepted_by_name: parsed.data.signer_name,
+      };
+      const { error: quoteErr } = await admin
+        .from('quotes')
+        .update(quotePatch)
+        .eq('company_id', req.companyId!)
+        .eq('id', quote.id);
+      if (quoteErr && isMissingSchemaError(quoteErr)) {
+        await admin
+          .from('quotes')
+          .update({ status: 'ACCEPTED', accepted_at: nowIso })
+          .eq('company_id', req.companyId!)
+          .eq('id', quote.id);
+      }
+    }
 
     await writeAuditLog({
       companyId: req.companyId!,
@@ -1831,17 +2260,24 @@ export function createApiRouter(): Router {
       userId: req.companyUser!.id,
       userName: req.companyUser!.full_name,
       action: 'CONTRACT_SIGNED',
-      newValue: { signer_name: parsed.data.signer_name, signed_at: nowIso, deposit_amount: parsed.data.deposit_amount },
+      newValue: {
+        signer_name: parsed.data.signer_name,
+        signed_at: nowIso,
+        deposit_amount: parsed.data.deposit_amount,
+        accepted_via: 'STAFF_RECORDED',
+        snapshot_hash: snapshot.sha256,
+      },
     });
-    return res.json({ contract });
+    return res.json({ contract, migrationRequired });
   });
 
-  router.patch('/jobs/:id/contract/deposit', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.patch('/jobs/:id/contract/deposit', requireAuth, requireCompany, requirePerm('contract:manage'), async (req: AuthedRequest, res) => {
     const parsed = updateDepositSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     if (parsed.data.deposit_waived && !parsed.data.deposit_waived_reason.trim()) {
       return res.status(400).json({ error: 'A logged reason is required to waive the deposit.' });
     }
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('contracts')
@@ -1868,9 +2304,10 @@ export function createApiRouter(): Router {
     return res.json({ contract: data });
   });
 
-  router.get('/jobs/:id/contract/pdf', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle || !bundle.contract) return res.status(404).json({ error: 'Contract not found for this job.' });
+  router.get('/jobs/:id/contract/pdf', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
+    if (!bundle.contract) return res.status(404).json({ error: 'Contract not found for this job.' });
     const quote = bundle.quotes.find((q) => q.id === bundle.contract?.quote_id) || bundle.quotes[0];
     if (!quote) return res.status(404).json({ error: 'Associated quote not found.' });
 
@@ -1883,7 +2320,7 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 6: DNSP Application Manager
   // =========================================================================
-  router.get('/dnsps', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/dnsps', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('dnsps_applications')
@@ -1900,13 +2337,9 @@ export function createApiRouter(): Router {
     if (parsed.data.status === 'NOT_REQUIRED' && !parsed.data.not_required_reason.trim()) {
       return res.status(400).json({ error: 'Provide a reason when marking DNSP Not Required.' });
     }
+    const job = await requireAccessibleJob(req, res, req.params.id);
+    if (!job) return;
     const admin = getAdminClient();
-    const { data: job } = await admin
-      .from('jobs')
-      .select('phase_type')
-      .eq('company_id', req.companyId!)
-      .eq('id', req.params.id)
-      .single();
     const { data: dnspRef } = await admin
       .from('reference_dnsps')
       .select('*')
@@ -1964,6 +2397,7 @@ export function createApiRouter(): Router {
   router.post('/jobs/:id/schedule', requireAuth, requireCompany, requirePerm('jobs:status_to_install'), async (req: AuthedRequest, res) => {
     const parsed = scheduleInstallSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
 
     const { data: acc } = await admin
@@ -2016,9 +2450,10 @@ export function createApiRouter(): Router {
     return res.json({ job });
   });
 
-  router.put('/jobs/:id/install', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.put('/jobs/:id/install', requireAuth, requireCompany, requirePerm('install:upload_evidence'), async (req: AuthedRequest, res) => {
     const parsed = installUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
 
     const sigPresent = Boolean(parsed.data.installer_signature_name?.trim());
@@ -2056,9 +2491,10 @@ export function createApiRouter(): Router {
     return res.json({ install: data });
   });
 
-  router.post('/jobs/:id/serials', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.post('/jobs/:id/serials', requireAuth, requireCompany, requirePerm('install:upload_evidence'), async (req: AuthedRequest, res) => {
     const parsed = serialItemSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
 
     const { data: existing } = await admin
@@ -2087,7 +2523,8 @@ export function createApiRouter(): Router {
     return res.status(201).json({ item: data });
   });
 
-  router.delete('/jobs/:id/serials/:serialId', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.delete('/jobs/:id/serials/:serialId', requireAuth, requireCompany, requirePerm('install:upload_evidence'), async (req: AuthedRequest, res) => {
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
     const { error } = await admin
       .from('equipment_items')
@@ -2103,6 +2540,7 @@ export function createApiRouter(): Router {
     '/jobs/:id/photos',
     requireAuth,
     requireCompany,
+    requirePerm('install:upload_evidence'),
     upload.single('file'),
     async (req: AuthedRequest, res) => {
       if (!req.file) return res.status(400).json({ error: 'Photo file is required.' });
@@ -2123,6 +2561,7 @@ export function createApiRouter(): Router {
       const { gpsLat, gpsLng, hasGps } = parsePhotoGps(req.body);
       const takenAt = req.body?.taken_at ? String(req.body.taken_at) : new Date().toISOString();
 
+      if (!(await requireAccessibleJob(req, res, req.params.id))) return;
       const ext = req.file.mimetype === 'application/pdf' ? 'pdf' : req.file.mimetype.split('/')[1] || 'jpg';
       const storagePath = `${req.companyId}/${req.params.id}/${category}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.${ext}`;
       const admin = getAdminClient();
@@ -2164,7 +2603,7 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 8: STC Evidence Pack + Claim Tracker
   // =========================================================================
-  router.get('/stc', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/stc', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('stc_claims')
@@ -2178,8 +2617,8 @@ export function createApiRouter(): Router {
   router.put('/jobs/:id/stc', requireAuth, requireCompany, requirePerm('stc:approve'), async (req: AuthedRequest, res) => {
     const parsed = stcUpdateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
 
     const validation = evaluateStcEvidencePack(bundle);
     const failed = validation.filter((v) => v.status === 'FAIL');
@@ -2237,9 +2676,9 @@ export function createApiRouter(): Router {
     return res.json({ stcClaim: data, validation });
   });
 
-  router.get('/jobs/:id/stc/pack.pdf', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+  router.get('/jobs/:id/stc/pack.pdf', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
     const validation = evaluateStcEvidencePack(bundle);
     const acceptedQuote = bundle.quotes.find((q) => q.status === 'ACCEPTED') || bundle.quotes[0];
     const claim = bundle.stcClaim || {
@@ -2275,9 +2714,10 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 9: State Schemes (NSW PDRS, VIC Solar Homes, QLD)
   // =========================================================================
-  router.post('/jobs/:id/state-schemes', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.post('/jobs/:id/state-schemes', requireAuth, requireCompany, requirePerm('schemes:manage'), async (req: AuthedRequest, res) => {
     const parsed = stateSchemeUpsertSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
 
     const { data: existing } = await admin
@@ -2297,7 +2737,7 @@ export function createApiRouter(): Router {
     };
 
     const query = existing
-      ? admin.from('state_schemes').update(payload).eq('id', existing.id).select('*').single()
+      ? admin.from('state_schemes').update(payload).eq('company_id', req.companyId!).eq('job_id', req.params.id).eq('id', existing.id).select('*').single()
       : admin.from('state_schemes').insert(payload).select('*').single();
 
     const { data, error } = await query;
@@ -2308,7 +2748,7 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 10: Handover Pack
   // =========================================================================
-  router.get('/handovers', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/handovers', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('handovers')
@@ -2316,20 +2756,29 @@ export function createApiRouter(): Router {
       .eq('company_id', req.companyId!)
       .order('updated_at', { ascending: false });
     if (error) return res.status(500).json({ error: error.message });
-    return res.json({ handovers: data || [] });
+    return res.json({ handovers: (data || []).map((row) => sanitizeHandoverRecord(row)) });
   });
 
   router.put('/jobs/:id/handover', requireAuth, requireCompany, requirePerm('handover:manage'), async (req: AuthedRequest, res) => {
     const parsed = handoverSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
     const admin = getAdminClient();
     const nowIso = new Date().toISOString();
+    const { monitoring_platform, monitoring_username, ...handoverFields } = parsed.data;
 
     const { data, error } = await admin
       .from('handovers')
       .upsert(
         {
-          ...parsed.data,
+          ...handoverFields,
+          // Existing column, non-secret JSON only. Legacy free text is
+          // overwritten on save and redacted on every read until the
+          // documented migration scrubs/drops the column.
+          monitoring_login_details: serializeMonitoringPortalDetails({
+            platform: monitoring_platform,
+            username: monitoring_username,
+          }),
           company_id: req.companyId!,
           job_id: req.params.id,
           generated_at: nowIso,
@@ -2349,12 +2798,13 @@ export function createApiRouter(): Router {
       action: 'HANDOVER_GENERATED',
       newValue: { warranty_years: parsed.data.warranty_years, generated_at: nowIso },
     });
-    return res.json({ handover: data });
+    return res.json({ handover: sanitizeHandoverRecord(data) });
   });
 
-  router.get('/jobs/:id/handover/pack.pdf', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle || !bundle.handover) return res.status(404).json({ error: 'Generate handover details first.' });
+  router.get('/jobs/:id/handover/pack.pdf', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
+    if (!bundle.handover) return res.status(404).json({ error: 'Generate handover details first.' });
     const pdfBytes = await generateHandoverPdf(req.company!, bundle, bundle.handover);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="Handover-Pack-${bundle.job.job_number}.pdf"`);
@@ -2362,8 +2812,9 @@ export function createApiRouter(): Router {
   });
 
   router.post('/jobs/:id/handover/send', requireAuth, requireCompany, requirePerm('handover:manage'), async (req: AuthedRequest, res) => {
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle || !bundle.handover || !bundle.customer) {
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
+    if (!bundle.handover || !bundle.customer) {
       return res.status(404).json({ error: 'Handover pack and customer email are required before sending.' });
     }
     const pdfBytes = await generateHandoverPdf(req.company!, bundle, bundle.handover);
@@ -2385,7 +2836,7 @@ export function createApiRouter(): Router {
     if (emailResult.sent) {
       const admin = getAdminClient();
       const sentAt = new Date().toISOString();
-      await admin.from('handovers').update({ sent_at: sentAt }).eq('id', bundle.handover.id);
+      await admin.from('handovers').update({ sent_at: sentAt }).eq('company_id', req.companyId!).eq('job_id', req.params.id).eq('id', bundle.handover.id);
       await writeAuditLog({
         companyId: req.companyId!,
         jobId: req.params.id,
@@ -2399,8 +2850,9 @@ export function createApiRouter(): Router {
   });
 
   router.post('/jobs/:id/handover/mark-sent', requireAuth, requireCompany, requirePerm('handover:manage'), async (req: AuthedRequest, res) => {
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle || !bundle.handover) {
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
+    if (!bundle.handover) {
       return res.status(404).json({ error: 'Generate handover pack before marking delivered.' });
     }
     const admin = getAdminClient();
@@ -2408,6 +2860,8 @@ export function createApiRouter(): Router {
     const { data, error } = await admin
       .from('handovers')
       .update({ sent_at: sentAt, updated_at: sentAt })
+      .eq('company_id', req.companyId!)
+      .eq('job_id', req.params.id)
       .eq('id', bundle.handover.id)
       .select('*')
       .single();
@@ -2440,23 +2894,80 @@ export function createApiRouter(): Router {
     };
     if (req.query.error) return redirect('xero=denied');
     const code = req.query.code as string | undefined;
-    const companyId = req.query.state as string | undefined;
-    if (!code || !companyId) {
+    const state = req.query.state as string | undefined;
+    if (!code || !state) {
       return res.status(400).json({ error: 'Missing code or state from Xero.' });
     }
+    const stateSecret = (process.env.OAUTH_STATE_SECRET || '').trim();
+    const encryptionKey = encryptionKeyMaterial(process.env);
+    if (!stateSecret || !encryptionKey || !xeroConfiguration(process.env).readyToConnect) {
+      return redirect(
+        'xero=error&reason=' +
+          encodeURIComponent(
+            'Xero token storage is not configured (INTEGRATION_TOKEN_ENCRYPTION_KEY / OAUTH_STATE_SECRET), so the connection was not saved.'
+          )
+      );
+    }
+    let verified;
+    try {
+      verified = verifyOAuthState(state, { secret: stateSecret, expectedProvider: 'xero' });
+    } catch {
+      return redirect('xero=error&reason=' + encodeURIComponent('Xero state secret is invalid.'));
+    }
+    if (!verified.valid) {
+      return redirect(
+        'xero=error&reason=' + encodeURIComponent(`Invalid Xero connection state (${verified.code}). Start again from Settings.`)
+      );
+    }
+    const companyId = verified.claims.companyId;
     try {
       const admin = getAdminClient();
       const { data: company, error: compErr } = await admin
         .from('companies')
         .select('id')
         .eq('id', companyId)
-        .single();
+        .maybeSingle();
       if (compErr || !company) {
         return res.status(400).json({ error: 'Unknown company in Xero callback.' });
       }
-      const exchanged = await exchangeXeroCodeForTenant(code);
+      const exchanged = await exchangeXeroCodeForTokens(code);
       if (!exchanged.ok) {
         return redirect(`xero=error&reason=${encodeURIComponent(exchanged.reason)}`);
+      }
+      // Persist tokens encrypted FIRST; only then claim connected.
+      const encrypted = serializeEncryptedTokenPayload(
+        encryptTokenPayload(
+          {
+            accessToken: exchanged.accessToken,
+            refreshToken: exchanged.refreshToken,
+            expiresAt: exchanged.expiresAt,
+            tenantId: exchanged.tenantId,
+            scope: exchanged.scope,
+          },
+          encryptionKey,
+          { aad: `xero:${companyId}` }
+        )
+      );
+      const { error: tokenErr } = await admin.from('integration_tokens').upsert(
+        {
+          company_id: companyId,
+          provider: 'XERO',
+          tenant_id: exchanged.tenantId,
+          encrypted_payload: encrypted,
+          expires_at: exchanged.expiresAt,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'company_id,provider' }
+      );
+      if (tokenErr) {
+        return redirect(
+          'xero=error&reason=' +
+            encodeURIComponent(
+              isMissingSchemaError(tokenErr)
+                ? MIGRATION_REQUIRED_MESSAGE
+                : 'Could not store Xero tokens, so Xero was not connected.'
+            )
+        );
       }
       const { error: updateErr } = await admin
         .from('companies')
@@ -2474,7 +2985,7 @@ export function createApiRouter(): Router {
         userId: null,
         userName: 'Xero OAuth',
         action: 'XERO_CONNECTED',
-        newValue: { tenantId: exchanged.tenantId },
+        newValue: { tenantId: exchanged.tenantId, tokenStorage: 'encrypted' },
       });
       return redirect('xero=connected');
     } catch (err) {
@@ -2486,55 +2997,176 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 11: Invoicing + Xero Truthful Status
   // =========================================================================
-  router.get('/invoices', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/invoices', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
-    const { data, error } = await admin
-      .from('invoices')
-      .select('*, job:jobs(id, job_number, site_address, suburb, customer:customers(first_name, last_name))')
-      .eq('company_id', req.companyId!)
-      .order('created_at', { ascending: false });
+    const [{ data, error }, paymentsRes, creditsRes, tokenRes] = await Promise.all([
+      admin
+        .from('invoices')
+        .select('*, job:jobs(id, job_number, site_address, suburb, customer:customers(first_name, last_name))')
+        .eq('company_id', req.companyId!)
+        .order('created_at', { ascending: false }),
+      admin.from('invoice_payments').select('*').eq('company_id', req.companyId!),
+      admin.from('invoice_credits').select('*').eq('company_id', req.companyId!),
+      (async () => {
+        try {
+          return await admin
+            .from('integration_tokens')
+            .select('id')
+            .eq('company_id', req.companyId!)
+            .eq('provider', 'XERO')
+            .maybeSingle();
+        } catch {
+          return { data: null, error: null };
+        }
+      })(),
+    ]);
     if (error) return res.status(500).json({ error: error.message });
-    return res.json({ invoices: data || [], xeroConnected: Boolean(req.company?.xero_connected) });
+    const payments = paymentsRes.error ? [] : paymentsRes.data || [];
+    const credits = creditsRes.error ? [] : creditsRes.data || [];
+    const invoices = ((data as Row[]) || []).map((inv) => ({
+      ...inv,
+      derived: deriveInvoiceState(inv, payments as Row[], credits as Row[]),
+    }));
+    return res.json({
+      invoices,
+      // Connected only when encrypted tokens are actually stored.
+      xeroConnected: Boolean(
+        req.company?.xero_connected && tokenRes.data && xeroConfiguration(process.env).readyToConnect
+      ),
+      migrationRequired: Boolean(
+        (paymentsRes.error && isMissingSchemaError(paymentsRes.error)) ||
+          (creditsRes.error && isMissingSchemaError(creditsRes.error))
+      ),
+    });
   });
 
   router.post('/jobs/:id/invoices', requireAuth, requireCompany, requirePerm('invoices:manage'), async (req: AuthedRequest, res) => {
     const parsed = invoiceCreateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
-    const bundle = await loadJobBundle(req.companyId!, req.params.id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
-    if (!bundle.handover?.generated_at) {
-      return res.status(422).json({ error: 'Handover Pack must be generated before creating an invoice.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
+    if (!bundle) return;
+    const kind = parsed.data.kind;
+    if (kind === 'FINAL' && !bundle.handover?.generated_at) {
+      return res.status(422).json({
+        error: 'Handover Pack must be generated before creating a final invoice. Deposit/progress invoices can be created earlier.',
+      });
     }
     const acceptedQuote = bundle.quotes.find((q) => q.status === 'ACCEPTED');
     if (!acceptedQuote) {
       return res.status(422).json({ error: 'An accepted quote is required to auto-generate an invoice.' });
     }
-
-    const total = Number(acceptedQuote.total_payable);
-    const amountExGst = round2(total / 1.1);
-    const gst = round2(total - amountExGst);
+    const depositAud = Number(bundle.contract?.deposit_amount || 0);
+    if (kind === 'DEPOSIT' && depositAud <= 0) {
+      return res.status(422).json({
+        error: 'No contract deposit amount is recorded for this job, so a deposit invoice cannot be created.',
+      });
+    }
 
     const admin = getAdminClient();
+    const [paymentsRes, creditsRes] = await Promise.all([
+      admin.from('invoice_payments').select('*').eq('company_id', req.companyId!).eq('job_id', req.params.id),
+      admin.from('invoice_credits').select('*').eq('company_id', req.companyId!).eq('job_id', req.params.id),
+    ]);
+    const payments = paymentsRes.error ? [] : (paymentsRes.data as Row[]) || [];
+    const credits = creditsRes.error ? [] : (creditsRes.data as Row[]) || [];
+    const ledger = ledgerFromRows({
+      contractTotalAud: Number(acceptedQuote.total_payable),
+      depositAud,
+      invoices: bundle.invoices as Row[],
+      payments,
+      credits,
+    });
+
+    let planned;
+    try {
+      planned = planInvoice({
+        ...ledger,
+        kind,
+        amountCents:
+          parsed.data.gross_amount !== undefined
+            ? audToCents(roundAud(parsed.data.gross_amount))
+            : undefined,
+      });
+    } catch (err) {
+      if (err instanceof MoneyError) {
+        return res.status(422).json({ code: err.code, error: err.message });
+      }
+      throw err;
+    }
+    const grossAud = centsToAud(planned.totalCents);
+    // Deposit deduction: applied exactly once, only when the deposit was
+    // actually paid outside a deposit invoice. If a DEPOSIT invoice exists,
+    // the deposit is already part of gross invoiced and must not deduct again.
+    const hasDepositInvoice = (bundle.invoices as Row[]).some(
+      (i) => i.invoice_kind === 'DEPOSIT' && i.status !== 'VOID'
+    );
+    const depositAlreadyApplied = (bundle.invoices as Row[]).some(
+      (i) => Number(i.deposit_applied || 0) > 0 && i.status !== 'VOID'
+    );
+    const depositAppliedAud =
+      parsed.data.apply_deposit &&
+      kind !== 'DEPOSIT' &&
+      bundle.contract?.deposit_paid &&
+      !bundle.contract?.deposit_waived &&
+      !hasDepositInvoice &&
+      !depositAlreadyApplied
+        ? roundAud(Math.min(depositAud, grossAud))
+        : 0;
+    const totalDueAud = roundAud(grossAud - depositAppliedAud);
+    if (totalDueAud <= 0) {
+      return res.status(422).json({
+        error: 'The paid deposit covers this invoice in full, so there is no balance to invoice.',
+      });
+    }
+    const amountExGst = roundAud(totalDueAud / 1.1);
+    const gst = roundAud(totalDueAud - amountExGst);
+
+    const baseRow: Record<string, unknown> = {
+      job_id: req.params.id,
+      amount: amountExGst,
+      gst,
+      total: totalDueAud,
+      status: 'DRAFT',
+      due_date: parsed.data.due_date,
+      xero_invoice_id: null,
+    };
     let invoice: unknown;
     let invoiceNumber: string;
+    let migrationRequired = false;
     try {
       ({ invoice, invoiceNumber } = await insertInvoiceWithRetry(
         createSupabaseInvoiceStore(admin),
         req.companyId!,
         {
-          job_id: req.params.id,
-          amount: amountExGst,
-          gst,
-          total,
-          status: 'DRAFT',
-          due_date: parsed.data.due_date,
-          xero_invoice_id: null,
+          ...baseRow,
+          invoice_kind: kind,
+          gross_amount: grossAud,
+          deposit_applied: depositAppliedAud,
+          amount_paid: 0,
+          balance_due: totalDueAud,
         }
       ));
     } catch (err) {
-      return res
-        .status(500)
-        .json({ error: err instanceof Error ? err.message : 'Could not create invoice.' });
+      const message = err instanceof Error ? err.message : 'Could not create invoice.';
+      if (!isMissingSchemaError({ message })) {
+        return res.status(500).json({ error: message });
+      }
+      if (kind !== 'FINAL' || depositAppliedAud > 0) {
+        return res.status(503).json({ code: 'MIGRATION_REQUIRED', error: MIGRATION_REQUIRED_MESSAGE });
+      }
+      // Legacy final invoice: core flow keeps working pre-migration.
+      migrationRequired = true;
+      try {
+        ({ invoice, invoiceNumber } = await insertInvoiceWithRetry(
+          createSupabaseInvoiceStore(admin),
+          req.companyId!,
+          baseRow
+        ));
+      } catch (legacyErr) {
+        return res.status(500).json({
+          error: legacyErr instanceof Error ? legacyErr.message : 'Could not create invoice.',
+        });
+      }
     }
 
     await writeAuditLog({
@@ -2543,27 +3175,134 @@ export function createApiRouter(): Router {
       userId: req.companyUser!.id,
       userName: req.companyUser!.full_name,
       action: 'INVOICE_CREATED',
-      newValue: { invoice_number: invoiceNumber, total, gst },
+      newValue: {
+        invoice_number: invoiceNumber,
+        kind,
+        gross_amount: grossAud,
+        deposit_applied: depositAppliedAud,
+        total: totalDueAud,
+        gst,
+      },
     });
-    return res.status(201).json({ invoice });
+    return res.status(201).json({ invoice, migrationRequired });
   });
 
   router.patch('/invoices/:invoiceId/pay', requireAuth, requireCompany, requirePerm('invoices:manage'), async (req: AuthedRequest, res) => {
     const parsed = invoicePaySchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
     const admin = getAdminClient();
-    const { data: inv, error } = await admin
+    const { data: existingInvoice } = await admin
       .from('invoices')
-      .update({
-        status: 'PAID',
+      .select('*')
+      .eq('company_id', req.companyId!)
+      .eq('id', req.params.invoiceId)
+      .maybeSingle();
+    if (!existingInvoice) return res.status(404).json({ error: 'Invoice not found.' });
+    if (!(await requireAccessibleJob(req, res, existingInvoice.job_id))) return;
+    if (existingInvoice.status === 'VOID') {
+      return res.status(422).json({ error: 'A void invoice cannot be paid.' });
+    }
+    const [paymentsRes, creditsRes] = await Promise.all([
+      admin.from('invoice_payments').select('*').eq('company_id', req.companyId!).eq('job_id', existingInvoice.job_id),
+      admin.from('invoice_credits').select('*').eq('company_id', req.companyId!).eq('job_id', existingInvoice.job_id),
+    ]);
+    const paymentsMissing = Boolean(paymentsRes.error && isMissingSchemaError(paymentsRes.error));
+    const payments = paymentsRes.error ? [] : (paymentsRes.data as Row[]) || [];
+    const credits = creditsRes.error ? [] : (creditsRes.data as Row[]) || [];
+    const derived = deriveInvoiceState(existingInvoice as Row, payments, credits);
+    const amountAud = roundAud(parsed.data.amount ?? derived.balanceDueAud);
+    if (amountAud <= 0) {
+      return res.status(422).json({ error: 'This invoice has no balance due.' });
+    }
+    if (amountAud > derived.balanceDueAud + 0.005) {
+      return res.status(422).json({
+        code: 'OVERPAYMENT',
+        error: `Payment $${amountAud.toFixed(2)} exceeds the balance due $${derived.balanceDueAud.toFixed(2)}. Record a credit/refund workflow instead of overpaying.`,
+        derived,
+      });
+    }
+    const paidAtIso = new Date(parsed.data.paid_at).toISOString();
+    const fullyPaid = amountAud >= derived.balanceDueAud - 0.005;
+
+    if (paymentsMissing) {
+      if (!fullyPaid) {
+        return res.status(503).json({ code: 'MIGRATION_REQUIRED', error: MIGRATION_REQUIRED_MESSAGE });
+      }
+      const { data: inv, error } = await admin
+        .from('invoices')
+        .update({
+          status: 'PAID',
+          payment_method: parsed.data.payment_method,
+          paid_at: paidAtIso,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('company_id', req.companyId!)
+        .eq('id', req.params.invoiceId)
+        .select('*')
+        .single();
+      if (error) return res.status(500).json({ error: error.message });
+      await writeAuditLog({
+        companyId: req.companyId!,
+        jobId: inv.job_id,
+        userId: req.companyUser!.id,
+        userName: req.companyUser!.full_name,
+        action: 'INVOICE_PAID',
+        newValue: { invoice_number: inv.invoice_number, amount: amountAud, payment_method: parsed.data.payment_method, paid_at: paidAtIso },
+      });
+      return res.json({ invoice: inv, migrationRequired: true });
+    }
+
+    const { data: payment, error: paymentErr } = await admin
+      .from('invoice_payments')
+      .insert({
+        company_id: req.companyId!,
+        job_id: existingInvoice.job_id,
+        invoice_id: existingInvoice.id,
+        amount: amountAud,
         payment_method: parsed.data.payment_method,
-        paid_at: parsed.data.paid_at,
-        updated_at: new Date().toISOString(),
+        reference: parsed.data.reference,
+        paid_at: paidAtIso,
+        recorded_by: req.companyUser!.id,
       })
+      .select('*')
+      .single();
+    if (paymentErr) {
+      if (isMissingSchemaError(paymentErr)) {
+        return res.status(503).json({ code: 'MIGRATION_REQUIRED', error: MIGRATION_REQUIRED_MESSAGE });
+      }
+      return res.status(500).json({ error: paymentErr.message });
+    }
+    const nextDerived = deriveInvoiceState(
+      existingInvoice as Row,
+      [...payments, payment as Row],
+      credits
+    );
+    const patch: Record<string, unknown> = {
+      status: nextDerived.derivedStatus,
+      payment_method: parsed.data.payment_method,
+      paid_at: nextDerived.balanceDueAud <= 0 ? paidAtIso : null,
+      amount_paid: nextDerived.amountPaidAud,
+      balance_due: nextDerived.balanceDueAud,
+      updated_at: new Date().toISOString(),
+    };
+    let { data: inv, error } = await admin
+      .from('invoices')
+      .update(patch)
       .eq('company_id', req.companyId!)
       .eq('id', req.params.invoiceId)
       .select('*')
       .single();
+    if (error && isMissingSchemaError(error)) {
+      const { amount_paid: _ap, balance_due: _bd, ...legacy } = patch;
+      if (legacy.status === 'PARTIALLY_PAID') legacy.status = 'SENT';
+      ({ data: inv, error } = await admin
+        .from('invoices')
+        .update(legacy)
+        .eq('company_id', req.companyId!)
+        .eq('id', req.params.invoiceId)
+        .select('*')
+        .single());
+    }
     if (error) return res.status(500).json({ error: error.message });
 
     await writeAuditLog({
@@ -2571,13 +3310,20 @@ export function createApiRouter(): Router {
       jobId: inv.job_id,
       userId: req.companyUser!.id,
       userName: req.companyUser!.full_name,
-      action: 'INVOICE_PAID',
-      newValue: { invoice_number: inv.invoice_number, payment_method: parsed.data.payment_method, paid_at: parsed.data.paid_at },
+      action: fullyPaid ? 'INVOICE_PAID' : 'INVOICE_PARTIAL_PAYMENT',
+      newValue: {
+        invoice_number: inv.invoice_number,
+        amount: amountAud,
+        balance_due: nextDerived.balanceDueAud,
+        payment_method: parsed.data.payment_method,
+        paid_at: paidAtIso,
+        reference: parsed.data.reference,
+      },
     });
-    return res.json({ invoice: inv });
+    return res.json({ invoice: inv, payment, derived: nextDerived });
   });
 
-  router.get('/invoices/:invoiceId/pdf', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/invoices/:invoiceId/pdf', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data: invoice } = await admin
       .from('invoices')
@@ -2586,8 +3332,8 @@ export function createApiRouter(): Router {
       .eq('id', req.params.invoiceId)
       .single();
     if (!invoice) return res.status(404).json({ error: 'Invoice not found.' });
-    const bundle = await loadJobBundle(req.companyId!, invoice.job_id);
-    if (!bundle) return res.status(404).json({ error: 'Job not found.' });
+    const bundle = await loadAuthorizedJobBundle(req, res, invoice.job_id);
+    if (!bundle) return;
 
     const pdfBytes = await generateInvoicePdf(req.company!, bundle, invoice);
     res.setHeader('Content-Type', 'application/pdf');
@@ -2605,8 +3351,9 @@ export function createApiRouter(): Router {
       .single();
     if (!invoice) return res.status(404).json({ error: 'Invoice not found.' });
 
-    const bundle = await loadJobBundle(req.companyId!, invoice.job_id);
-    if (!bundle || !bundle.customer?.email) {
+    const bundle = await loadAuthorizedJobBundle(req, res, invoice.job_id);
+    if (!bundle) return;
+    if (!bundle.customer?.email) {
       return res.status(404).json({ error: 'Customer email is required before emailing an invoice.' });
     }
 
@@ -2619,6 +3366,15 @@ export function createApiRouter(): Router {
       gstLabel: formatAudAmount(Number(invoice.gst)),
       dueDate: invoice.due_date,
       companyName: req.company!.name,
+      paymentLines: [
+        req.company?.payment_account_name ? `Account name: ${req.company.payment_account_name}` : '',
+        req.company?.payment_bsb ? `BSB: ${req.company.payment_bsb}` : '',
+        req.company?.payment_account_number
+          ? `Account number: ${req.company.payment_account_number}`
+          : '',
+        req.company?.payment_link_url ? `Pay online: ${req.company.payment_link_url}` : '',
+        `Reference: ${req.company?.payment_reference_prefix || ''}${invoice.invoice_number}`,
+      ].filter(Boolean),
     });
 
     const emailResult = await sendTransactionalEmail({
@@ -2662,7 +3418,7 @@ export function createApiRouter(): Router {
   // =========================================================================
   // MODULE 12: Service & NETCC Complaints Tracker
   // =========================================================================
-  router.get('/services', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/services', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('services')
@@ -2676,18 +3432,44 @@ export function createApiRouter(): Router {
   router.post('/services', requireAuth, requireCompany, requirePerm('service:manage'), async (req: AuthedRequest, res) => {
     const parsed = serviceCreateSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
+    if (!(await requireAccessibleJob(req, res, parsed.data.job_id))) return;
     const admin = getAdminClient();
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from('services')
       .insert({ ...parsed.data, company_id: req.companyId!, status: 'OPEN' })
       .select('*')
       .single();
+    let migrationRequired = false;
+    if (error && isMissingSchemaError(error)) {
+      const {
+        assigned_user_id: _a,
+        scheduled_at: _b,
+        estimated_cost_aud: _c,
+        actual_cost_aud: _d,
+        warranty_claim_ref: _e,
+        ...legacy
+      } = parsed.data as Record<string, unknown>;
+      migrationRequired = true;
+      ({ data, error } = await admin
+        .from('services')
+        .insert({ ...legacy, company_id: req.companyId!, status: 'OPEN' })
+        .select('*')
+        .single());
+    }
     if (error) return res.status(500).json({ error: error.message });
-    return res.status(201).json({ service: data });
+    return res.status(201).json({ service: data, migrationRequired });
   });
 
   router.patch('/services/:id/done', requireAuth, requireCompany, requirePerm('service:manage'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
+    const { data: existingService } = await admin
+      .from('services')
+      .select('*')
+      .eq('company_id', req.companyId!)
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (!existingService) return res.status(404).json({ error: 'Service not found.' });
+    if (!(await requireAccessibleJob(req, res, existingService.job_id))) return;
     const { data, error } = await admin
       .from('services')
       .update({ status: 'DONE', completed_at: new Date().toISOString() })
@@ -2699,7 +3481,7 @@ export function createApiRouter(): Router {
     return res.json({ service: data });
   });
 
-  router.get('/complaints', requireAuth, requireCompany, async (req: AuthedRequest, res) => {
+  router.get('/complaints', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('complaints')
@@ -2717,6 +3499,7 @@ export function createApiRouter(): Router {
     const responseDue = addBusinessDays(raised, 15).toISOString().slice(0, 10);
     const finalDue = addBusinessDays(raised, 25).toISOString().slice(0, 10);
 
+    if (parsed.data.job_id && !(await requireAccessibleJob(req, res, parsed.data.job_id))) return;
     const admin = getAdminClient();
     const { data, error } = await admin
       .from('complaints')
@@ -2752,6 +3535,14 @@ export function createApiRouter(): Router {
       return res.status(400).json({ error: 'Invalid complaint status.' });
     }
     const admin = getAdminClient();
+    const { data: existingComplaint } = await admin
+      .from('complaints')
+      .select('*')
+      .eq('company_id', req.companyId!)
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (!existingComplaint) return res.status(404).json({ error: 'Complaint not found.' });
+    if (existingComplaint.job_id && !(await requireAccessibleJob(req, res, existingComplaint.job_id))) return;
     const { data, error } = await admin
       .from('complaints')
       .update({
@@ -2765,6 +3556,11 @@ export function createApiRouter(): Router {
       .single();
     if (error) return res.status(500).json({ error: error.message });
     return res.json({ complaint: data });
+  });
+
+  registerGapRoutes(router, {
+    requireAccessibleJob: requireAccessibleJob as never,
+    loadAuthorizedJobBundle,
   });
 
   return router;

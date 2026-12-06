@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { containsPasswordLikeText } from './monitoring.ts';
 
 const auStateEnum = z.enum(['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT']);
 const postcodeSchema = z.string().regex(/^\d{4}$/, 'Australian postcode must be 4 digits');
@@ -24,6 +25,16 @@ export const createCompanySchema = z.object({
 
 export const updateCompanySchema = createCompanySchema.omit({ full_name: true }).partial().extend({
   stc_price_aud: z.number().min(0).max(100).nullable().optional(),
+  payment_bank_name: z.string().trim().max(120).optional(),
+  payment_account_name: z.string().trim().max(160).optional(),
+  payment_bsb: z.string().trim().max(20).optional(),
+  payment_account_number: z.string().trim().max(40).optional(),
+  payment_reference_prefix: z.string().trim().max(40).optional(),
+  payment_link_url: z.string().trim().url().or(z.literal('')).optional(),
+  // Per-company Xero chart-of-accounts codes. No defaults: each installer
+  // must enter codes from their own Xero organisation.
+  xero_sales_account_code: z.string().trim().max(50).optional(),
+  xero_bank_account_code: z.string().trim().max(50).optional(),
 });
 
 export const inviteMemberSchema = z.object({
@@ -219,9 +230,23 @@ export const stateSchemeUpsertSchema = z.object({
   notes: z.string().optional().default(''),
 });
 
+const monitoringNonSecret = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .default('')
+    .refine((value) => !containsPasswordLikeText(value), {
+      message: `${label} must not contain a password or secret. Passwords are never stored in SolarOps.`,
+    });
+
 export const handoverSchema = z.object({
   warranty_years: z.number().int().min(1).max(30).default(10),
-  monitoring_login_details: z.string().trim().optional().default(''),
+  // Non-secret only. The legacy monitoring_login_details field is not
+  // accepted here; Zod strips it and the route never persists it.
+  monitoring_platform: monitoringNonSecret('Monitoring platform'),
+  monitoring_username: monitoringNonSecret('Monitoring username'),
   service_contact: z.string().trim().min(3, 'Service contact is required'),
   next_service_due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   manuals_list_json: z.array(z.string()).default([]),
@@ -229,11 +254,83 @@ export const handoverSchema = z.object({
 
 export const invoiceCreateSchema = z.object({
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  kind: z.enum(['DEPOSIT','PROGRESS','FINAL']).default('FINAL'),
+  gross_amount: z.number().positive().optional(),
+  apply_deposit: z.boolean().default(true),
+  notes: z.string().trim().max(500).optional().default(''),
 });
 
 export const invoicePaySchema = z.object({
   payment_method: z.string().trim().min(2, 'Payment method is required'),
   paid_at: z.string().min(10),
+  amount: z.number().positive().optional(),
+  reference: z.string().trim().max(160).optional().default(''),
+});
+export const invoiceCreditSchema = z.object({
+  kind: z.enum(['CREDIT','REFUND']),
+  amount: z.number().positive(),
+  reason: z.string().trim().min(3),
+  reference: z.string().trim().max(160).optional().default(''),
+  invoice_id: z.string().uuid().nullable().optional(),
+});
+export const acceptanceLinkSchema = z.object({
+  purpose: z.enum(['QUOTE','CONTRACT']),
+  quote_id: z.string().uuid().optional(),
+  recipient_email: z.string().trim().email().optional(),
+  expires_in_days: z.number().int().min(1).max(30).default(14),
+});
+export const publicAcceptanceSchema = z.object({
+  signer_name: z.string().trim().min(2),
+  signer_email: z.string().trim().email(),
+  consent_checked: z.literal(true),
+});
+export const leadTaskSchema = z.object({
+  customer_id: z.string().uuid().nullable().optional(),
+  job_id: z.string().uuid().nullable().optional(),
+  assigned_user_id: z.string().uuid().nullable().optional(),
+  title: z.string().trim().min(2),
+  due_at: z.string().min(10),
+  notes: z.string().optional().default(''),
+});
+export const communicationLogSchema = z.object({
+  customer_id: z.string().uuid().nullable().optional(),
+  job_id: z.string().uuid().nullable().optional(),
+  channel: z.enum(['EMAIL','SMS','PHONE','NOTE','PORTAL']),
+  direction: z.enum(['OUTBOUND','INBOUND','INTERNAL']).default('OUTBOUND'),
+  subject: z.string().trim().max(200).optional().default(''),
+  body: z.string().trim().min(1).max(5000),
+  recipient: z.string().trim().max(200).optional().default(''),
+});
+export const scheduleEventSchema = z.object({
+  job_id: z.string().uuid().nullable().optional(),
+  title: z.string().trim().min(2),
+  starts_at: z.string().min(10),
+  ends_at: z.string().min(10),
+  crew_user_ids: z.array(z.string().uuid()).default([]),
+  location: z.string().trim().max(300).optional().default(''),
+  notes: z.string().optional().default(''),
+});
+export const inventoryItemSchema = z.object({
+  equipment_library_id: z.string().uuid().nullable().optional(),
+  sku: z.string().trim().max(80).optional().default(''),
+  name: z.string().trim().min(2),
+  quantity_on_hand: z.number().int().min(0).default(0),
+  unit_cost_aud: z.number().min(0).default(0),
+  reorder_level: z.number().int().min(0).default(0),
+  supplier: z.string().trim().max(160).optional().default(''),
+});
+export const inventoryReservationSchema = z.object({
+  inventory_item_id: z.string().uuid(),
+  job_id: z.string().uuid(),
+  quantity: z.number().int().positive(),
+});
+export const memberUpdateSchema = z.object({
+  role: z.enum(['OWNER','ADMIN','SALES','DESIGNER','INSTALLER','OFFICE','VIEWER']).optional(),
+  is_active: z.boolean().optional(),
+});
+export const dataRequestSchema = z.object({
+  kind: z.enum(['EXPORT','DELETE']),
+  notes: z.string().trim().max(1000).optional().default(''),
 });
 
 export const serviceCreateSchema = z.object({
@@ -241,6 +338,11 @@ export const serviceCreateSchema = z.object({
   service_type: z.enum(['WARRANTY_CHECK', 'BATTERY_HEALTH', 'INVERTER_REPLACEMENT']),
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   notes: z.string().optional().default(''),
+  assigned_user_id: z.string().uuid().nullable().optional(),
+  scheduled_at: z.string().nullable().optional(),
+  estimated_cost_aud: z.number().min(0).optional(),
+  actual_cost_aud: z.number().min(0).optional(),
+  warranty_claim_ref: z.string().trim().max(120).optional(),
 });
 
 export const complaintCreateSchema = z.object({

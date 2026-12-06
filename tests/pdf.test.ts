@@ -101,7 +101,8 @@ const TEST_HANDOVER: HandoverRecord = {
   generated_at: '2026-03-20T00:00:00Z',
   sent_at: null,
   warranty_years: 10,
-  monitoring_login_details: 'Solar.web customer login configured',
+  monitoring_platform: 'Fronius Solar.web',
+  monitoring_username: 'customer@example.com',
   service_contact: '02 4900 1122',
   next_service_due: '2027-03-20',
   manuals_list_json: ['Fronius Primo GEN24 Manual', 'Jinko Tiger Neo Datasheet'],
@@ -325,7 +326,8 @@ describe('Server-Side PDF Generation (pdf-lib)', () => {
 
     // Handover: warranty, monitoring details, manual, serial.
     expect(handover).toContain('10 Years');
-    expect(handover).toContain('Solar.web customer login configured');
+    expect(handover).toContain('Monitoring Platform Fronius Solar.web');
+    expect(handover).toContain('Monitoring Password Not stored in SolarOps');
     expect(handover).toContain('Fronius Primo GEN24 Manual');
     expect(handover).toContain('SN-PANEL-001');
 

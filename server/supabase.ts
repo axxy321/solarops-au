@@ -1,6 +1,8 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { PublicAppConfig } from '../src/shared/types.ts';
+import { emailSenderStatus, operatorPublicConfig, xeroReadiness } from '../src/shared/readiness.ts';
+import { getIntegrationConfiguration } from './integrationLifecycle.ts';
 
 export const PRIVATE_BUCKET = 'solarops-private';
 
@@ -62,9 +64,10 @@ export function getPublicAppConfig(): PublicAppConfig {
     paddleEnvironment: paddleEnv,
     paddleConfigured: Boolean(paddleApiKey && paddleClientToken),
     resendConfigured: Boolean((process.env.RESEND_API_KEY || '').trim()),
-    xeroConfigured: Boolean(
-      (process.env.XERO_CLIENT_ID || '').trim() && (process.env.XERO_CLIENT_SECRET || '').trim()
-    ),
+    xeroConfigured: getIntegrationConfiguration(process.env).xero.readyToConnect,
+    operator: operatorPublicConfig(process.env),
+    email: emailSenderStatus(process.env),
+    xeroReadiness: xeroReadiness(process.env, getIntegrationConfiguration(process.env).xero),
   };
 }
 
@@ -111,6 +114,40 @@ export async function verifySupabaseToken(token: string): Promise<VerifiedAuthUs
   const env = getSupabaseEnv();
   if (!env.isConfigured || !token) return null;
 
+  // Primary path (round 5): verify locally against the cached JWKS. This is
+  // a pure signature + expiry check — no network round-trip on the hot path.
+  // The Auth REST lookup below used to cost EVERY authenticated request a
+  // full Supabase round-trip (~300 ms from the Vercel function, plus a fresh
+  // TLS handshake on a cold start), before the handler's own queries even
+  // started. jose validates the signature, `exp`, `iss` and `aud`; the
+  // issuer/audience are the values Supabase Auth puts on its access tokens
+  // (verified against a real token: iss `<url>/auth/v1`, aud `authenticated`).
+  if (env.jwksUrl) {
+    try {
+      if (!cachedJwks) {
+        cachedJwks = createRemoteJWKSet(new URL(env.jwksUrl));
+      }
+      const issuer = `${env.url.replace(/\/+$/, '')}/auth/v1`;
+      const { payload } = await jwtVerify(token, cachedJwks, {
+        issuer,
+        audience: 'authenticated',
+      });
+      if (typeof payload.sub === 'string') {
+        return {
+          authId: payload.sub,
+          email: typeof payload.email === 'string' ? payload.email : '',
+        };
+      }
+    } catch {
+      // Fall through to the Auth REST lookup below.
+    }
+  }
+
+  // Fallback: ask the Auth server directly. Covers tokens issued before a
+  // key rotation, JWKS outages, and any token local verification rejects.
+  // (Local verification cannot detect a revoked session — accepted
+  // trade-off for this app: sessions are 1 h, and this is the verification
+  // method Supabase documents for server-side checks.)
   try {
     const admin = getAdminClient();
     const { data, error } = await admin.auth.getUser(token);
@@ -121,24 +158,7 @@ export async function verifySupabaseToken(token: string): Promise<VerifiedAuthUs
       };
     }
   } catch {
-    // Fall through to JWKS verification if Auth REST lookup fails transiently
-  }
-
-  if (env.jwksUrl) {
-    try {
-      if (!cachedJwks) {
-        cachedJwks = createRemoteJWKSet(new URL(env.jwksUrl));
-      }
-      const { payload } = await jwtVerify(token, cachedJwks);
-      if (typeof payload.sub === 'string') {
-        return {
-          authId: payload.sub,
-          email: typeof payload.email === 'string' ? payload.email : '',
-        };
-      }
-    } catch {
-      return null;
-    }
+    return null;
   }
 
   return null;

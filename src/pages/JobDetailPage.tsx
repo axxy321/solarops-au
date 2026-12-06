@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -86,9 +86,12 @@ export const JobDetailPage: React.FC = () => {
   const [stageError, setStageError] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const loadSeqRef = useRef(0);
 
   const load = useCallback(async () => {
     if (!id) return;
+    const seq = ++loadSeqRef.current;
+    const isCurrent = () => seq === loadSeqRef.current;
     // On an id change the component is reused, not remounted: seed the new
     // job from cache (or blank to a skeleton when there is none) before
     // the background refresh, so the previous job is never shown as the
@@ -104,31 +107,66 @@ export const JobDetailPage: React.FC = () => {
       setLoading(true);
     }
     setError(null);
-    try {
-      const [jobRes, refRes, setRes] = await Promise.all([
-        apiFetch<{ bundle: JobBundle; stcValidation: StcValidationItem[] }>(`/jobs/${id}`),
-        apiFetch<ReferenceBundle>('/reference'),
-        apiFetch<{ accreditations: Accreditation[]; equipmentLibrary: EquipmentLibraryItem[] }>('/settings/company'),
-      ]);
-      setBundle(jobRes.bundle);
-      setStcValidation(jobRes.stcValidation);
-      setReference(refRes);
-      setAccreditations(setRes.accreditations);
-      setEquipmentLibrary(setRes.equipmentLibrary);
-      setListCache(`job-detail:${id}`, {
-        bundle: jobRes.bundle,
-        stcValidation: jobRes.stcValidation,
-        reference: refRes,
-        accreditations: setRes.accreditations,
-        equipmentLibrary: setRes.equipmentLibrary,
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load job record.');
-    } finally {
+
+    // Round 6 minor: first open used to wait for job + reference +
+    // settings/company as one Promise.all before rendering anything, so
+    // the slowest supporting endpoint held the whole job behind a
+    // skeleton. Start all three together, but render the job as soon as
+    // its own bundle arrives; reference/settings populate their tabs
+    // when they land. Errors from the supporting calls become a banner
+    // above the job instead of blanking it.
+    const settle = async <T,>(promise: Promise<T>) => {
+      try {
+        return { ok: true as const, value: await promise };
+      } catch (error) {
+        return { ok: false as const, error };
+      }
+    };
+    const jobPromise = settle(
+      apiFetch<{ bundle: JobBundle; stcValidation: StcValidationItem[] }>(`/jobs/${id}`)
+    );
+    const referencePromise = settle(apiFetch<ReferenceBundle>('/reference'));
+    const settingsPromise = settle(
+      apiFetch<{ accreditations: Accreditation[]; equipmentLibrary: EquipmentLibraryItem[] }>(
+        '/settings/company'
+      )
+    );
+
+    const jobResult = await jobPromise;
+    if (!isCurrent()) return;
+    if (jobResult.ok) {
+      setBundle(jobResult.value.bundle);
+      setStcValidation(jobResult.value.stcValidation);
+      setLoading(false);
+    } else {
+      setError(jobResult.error instanceof Error ? jobResult.error.message : 'Failed to load job record.');
       setLoading(false);
     }
-  }, [id]);
 
+    const [referenceResult, settingsResult] = await Promise.all([referencePromise, settingsPromise]);
+    if (!isCurrent()) return;
+    if (referenceResult.ok) setReference(referenceResult.value);
+    if (settingsResult.ok) {
+      setAccreditations(settingsResult.value.accreditations);
+      setEquipmentLibrary(settingsResult.value.equipmentLibrary);
+    }
+    if (jobResult.ok && referenceResult.ok && settingsResult.ok) {
+      setListCache(`job-detail:${id}`, {
+        bundle: jobResult.value.bundle,
+        stcValidation: jobResult.value.stcValidation,
+        reference: referenceResult.value,
+        accreditations: settingsResult.value.accreditations,
+        equipmentLibrary: settingsResult.value.equipmentLibrary,
+      });
+    } else if (jobResult.ok && (!referenceResult.ok || !settingsResult.ok)) {
+      const supportError = !referenceResult.ok ? referenceResult.error : !settingsResult.ok ? settingsResult.error : null;
+      setError(
+        supportError instanceof Error
+          ? supportError.message
+          : 'Some supporting job data could not be loaded.'
+      );
+    }
+  }, [id]);
   useEffect(() => {
     load();
   }, [load]);

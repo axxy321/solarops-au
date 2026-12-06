@@ -18,6 +18,9 @@ export const ServicePage: React.FC = () => {
     service_type: 'WARRANTY_CHECK' as 'WARRANTY_CHECK' | 'BATTERY_HEALTH' | 'INVERTER_REPLACEMENT',
     due_date: new Date().toISOString().slice(0, 10),
     notes: '',
+    scheduled_at: '',
+    estimated_cost_aud: '',
+    warranty_claim_ref: '',
   });
 
   const load = useCallback(async () => {
@@ -45,7 +48,18 @@ export const ServicePage: React.FC = () => {
     e.preventDefault();
     setBusy(true);
     try {
-      await apiFetch('/services', { method: 'POST', body: JSON.stringify(form) });
+      await apiFetch('/services', {
+        method: 'POST',
+        body: JSON.stringify({
+          job_id: form.job_id,
+          service_type: form.service_type,
+          due_date: form.due_date,
+          notes: form.notes,
+          scheduled_at: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : null,
+          estimated_cost_aud: form.estimated_cost_aud === '' ? undefined : Number(form.estimated_cost_aud),
+          warranty_claim_ref: form.warranty_claim_ref || undefined,
+        }),
+      });
       setOpen(false);
       await load();
     } catch (err) {
@@ -58,6 +72,15 @@ export const ServicePage: React.FC = () => {
   const handleDone = async (id: string) => {
     await apiFetch(`/services/${id}/done`, { method: 'PATCH' });
     await load();
+  };
+
+  const handleStatus = async (id: string, status: string) => {
+    try {
+      await apiFetch(`/services/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Service update failed.');
+    }
   };
 
   return (
@@ -95,6 +118,7 @@ export const ServicePage: React.FC = () => {
                 <th className="py-3 px-4">Job #</th>
                 <th className="py-3 px-4">Service Type</th>
                 <th className="py-3 px-4">Due Date</th>
+                <th className="py-3 px-4">Visit / Cost</th>
                 <th className="py-3 px-4">Notes</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Action</th>
@@ -110,12 +134,32 @@ export const ServicePage: React.FC = () => {
                   </td>
                   <td className="py-3 px-4 font-medium">{s.service_type.replace(/_/g, ' ')}</td>
                   <td className="py-3 px-4 font-mono text-xs">{s.due_date}</td>
+                  <td className="py-3 px-4 text-xs text-slate-600">
+                    {s.scheduled_at ? new Date(s.scheduled_at).toLocaleString('en-AU') : 'Not scheduled'}
+                    {Number(s.estimated_cost_aud || 0) > 0 ? ` · Est $${Number(s.estimated_cost_aud).toFixed(2)}` : ''}
+                    {Number(s.actual_cost_aud || 0) > 0 ? ` · Actual $${Number(s.actual_cost_aud).toFixed(2)}` : ''}
+                    {s.warranty_claim_ref ? ` · Warranty ${s.warranty_claim_ref}` : ''}
+                    {s.assigned_user_id ? ' · Assigned' : ''}
+                  </td>
                   <td className="py-3 px-4 text-slate-600">{s.notes || '—'}</td>
                   <td className="py-3 px-4">
                     <StatusText status={s.status} />
                   </td>
                   <td className="py-3 px-4 text-right">
-                    {s.status === 'OPEN' && (
+                    {['OPEN', 'SCHEDULED', 'IN_PROGRESS'].includes(s.status) && (
+                      <select
+                        aria-label="Service status"
+                        value={s.status}
+                        onChange={(e) => handleStatus(s.id, e.target.value)}
+                        className="mr-3 rounded-md border border-slate-300 px-2 py-1 text-xs bg-white"
+                      >
+                        <option value="OPEN">Open</option>
+                        <option value="SCHEDULED">Scheduled</option>
+                        <option value="IN_PROGRESS">In progress</option>
+                        <option value="CANCELLED">Cancelled</option>
+                      </select>
+                    )}
+                    {s.status !== 'DONE' && s.status !== 'CANCELLED' && (
                       <button
                         type="button"
                         onClick={() => handleDone(s.id)}
@@ -177,6 +221,20 @@ export const ServicePage: React.FC = () => {
               onChange={(e) => setForm({ ...form, due_date: e.target.value })}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Visit Date/Time</label>
+              <input type="datetime-local" value={form.scheduled_at} onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Estimated Cost (AUD)</label>
+              <input type="number" min="0" step="0.01" value={form.estimated_cost_aud} onChange={(e) => setForm({ ...form, estimated_cost_aud: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Warranty Claim Reference</label>
+            <input value={form.warranty_claim_ref} onChange={(e) => setForm({ ...form, warranty_claim_ref: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>

@@ -341,7 +341,7 @@ export const HandoversListPage: React.FC = () => {
     <div>
       <PageHeader
         title="Handover Packs"
-        subtitle="Customer handover PDFs including as-built specs, serials, warranties, and monitoring logins."
+        subtitle="Customer handover PDFs including as-built specs, serials, warranties, and non-secret monitoring portal details."
       />
       {error && <ErrorState message={error} onRetry={load} />}
       {loading ? (

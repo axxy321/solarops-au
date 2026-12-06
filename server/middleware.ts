@@ -111,6 +111,44 @@ export function requirePerm(action: PermissionAction) {
   };
 }
 
+
+function envAllowlist(name: string): Set<string> {
+  return new Set(
+    (process.env[name] || '')
+      .split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+/**
+ * Global CER/DNSP/state-scheme reference data is platform-owned, not
+ * tenant-owned. A tenant OWNER/ADMIN role therefore grants no reference
+ * write access. Only an explicitly allowlisted platform operator may
+ * edit it. Auth IDs are preferred; emails are supported for operators
+ * who have not yet recorded their Supabase auth UUID. With neither env
+ * var set, nobody can edit global reference data through the API.
+ */
+export function isPlatformAdmin(authUser?: { authId: string; email: string }): boolean {
+  if (!authUser) return false;
+  const authIds = envAllowlist('PLATFORM_ADMIN_AUTH_IDS');
+  const emails = envAllowlist('PLATFORM_ADMIN_EMAILS');
+  return (
+    authIds.has(authUser.authId.trim().toLowerCase()) ||
+    emails.has(authUser.email.trim().toLowerCase())
+  );
+}
+
+export function requirePlatformAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (!isPlatformAdmin(req.authUser)) {
+    return res.status(403).json({
+      code: 'PLATFORM_ADMIN_REQUIRED',
+      error: 'Global compliance reference data is read-only for tenant accounts. Platform administrator access is required.',
+    });
+  }
+  return next();
+}
+
 export async function writeAuditLog(params: {
   companyId: string;
   jobId?: string | null;
