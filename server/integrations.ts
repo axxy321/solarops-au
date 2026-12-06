@@ -191,6 +191,7 @@ export async function sendTransactionalEmail(params: {
   to: string;
   subject: string;
   html: string;
+  text?: string;
   replyTo?: string;
   attachments?: Array<{ filename: string; content: Buffer }>;
 }): Promise<{ sent: boolean; configured: boolean; id?: string; reason?: string; provider?: string }> {
@@ -199,7 +200,7 @@ export async function sendTransactionalEmail(params: {
     try {
       const info = await smtpTransport().sendMail({
         from: status.sender, to: params.to, replyTo: params.replyTo,
-        subject: params.subject, html: params.html, attachments: params.attachments,
+        subject: params.subject, html: params.html, text: params.text, attachments: params.attachments,
       });
       return { sent: true, configured: true, id: info.messageId, provider: 'smtp' };
     } catch (err) {
@@ -212,7 +213,7 @@ export async function sendTransactionalEmail(params: {
     const resend = new Resend(apiKey);
     const { data, error } = await resend.emails.send({
       from: getResendFromEmail(), to: [params.to], replyTo: params.replyTo,
-      subject: params.subject, html: params.html, attachments: params.attachments,
+      subject: params.subject, html: params.html, text: params.text, attachments: params.attachments,
     });
     if (error) return { sent: false, configured: true, provider: 'resend', reason: error.message };
     return { sent: true, configured: true, id: data?.id, provider: 'resend' };

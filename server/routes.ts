@@ -79,6 +79,7 @@ import { registerGapRoutes } from './gapRoutes.ts';
 import { loadGrowthRebateAlerts, registerGrowthRoutes } from './growthRoutes.ts';
 import { registerCsvImportRoutes } from './csvImport.ts';
 import { registerCronBackupRoute } from './cronBackup.ts';
+import { registerMarketingSendRoute } from './marketingSend.ts';
 import { registerPlatformAdminRoutes } from './platformAdmin.ts';
 import {
   ABN_ALREADY_REGISTERED_MESSAGE,
@@ -4151,6 +4152,7 @@ export function createApiRouter(): Router {
   });
   registerCsvImportRoutes(router);
   registerCronBackupRoute(router);
+  registerMarketingSendRoute(router);
   registerPlatformAdminRoutes(router);
 
   return router;
