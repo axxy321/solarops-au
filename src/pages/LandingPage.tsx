@@ -800,6 +800,9 @@ export const LandingPage: React.FC = () => {
             <Link to="/login" className="hover:text-[#0B1F3A] font-semibold whitespace-nowrap">
               Sign In
             </Link>
+            <Link to="/admin/login" className="text-slate-400 hover:text-[#0B1F3A] whitespace-nowrap">
+              Admin
+            </Link>
           </div>
         </div>
       </footer>

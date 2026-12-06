@@ -627,7 +627,14 @@ export const AuthPage: React.FC = () => {
           )}
         </motion.div>
 
-        <div className="w-full max-w-lg mx-auto" />
+        <div className="w-full max-w-lg mx-auto text-right">
+          <Link
+            to="/admin/login"
+            className="text-[11px] font-medium text-slate-400 hover:text-[#0B1F3A] transition-colors"
+          >
+            Platform admin sign-in
+          </Link>
+        </div>
       </div>
     </div>
   );

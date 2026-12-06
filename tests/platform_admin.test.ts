@@ -317,4 +317,33 @@ describe('platform admin API and UI gating', () => {
     expect(layout).toContain("{ to: '/admin', label: 'Platform Admin'");
     expect(authContext).toContain('setPlatformAdmin(data.isPlatformAdmin === true)');
   });
+
+  it('has a separate admin login page that verifies isPlatformAdmin via /me', () => {
+    const app = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
+    const adminLogin = fs.readFileSync(
+      path.join(process.cwd(), 'src/pages/AdminLoginPage.tsx'),
+      'utf8',
+    );
+    const landing = fs.readFileSync(
+      path.join(process.cwd(), 'src/pages/LandingPage.tsx'),
+      'utf8',
+    );
+    // Public admin login route; unauthenticated /admin goes there, and
+    // the normal installer login is preserved.
+    expect(app).toContain('<Route path="/admin/login" element={<AdminLoginPage />} />');
+    expect(app).toContain(
+      '<Route path="/admin" element={<Navigate to="/admin/login" replace />} />',
+    );
+    expect(app).toContain('<Route path="/login" element={<AuthPage />} />');
+    // Clear platform-admin sign-in, verified against /me before entry.
+    expect(adminLogin).toContain('Platform Admin sign-in');
+    expect(adminLogin).toContain("fetch('/api/me'");
+    expect(adminLogin).toContain('json.isPlatformAdmin !== true');
+    expect(adminLogin).toContain("navigate('/admin', { replace: true })");
+    // Non-admin accounts are signed back out with an access-denied notice.
+    expect(adminLogin).toContain('await signOut()');
+    expect(adminLogin).toContain('Access denied. That account is not a platform admin');
+    // Discreet footer entry point.
+    expect(landing).toContain('<Link to="/admin/login"');
+  });
 });

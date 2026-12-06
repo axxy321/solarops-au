@@ -24,6 +24,7 @@ import { ComplaintsPage, ServicePage } from './pages/ServiceComplaintsPages.tsx'
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { ReferenceAdminPage } from './pages/ReferenceAdminPage.tsx';
 import { PlatformAdminPage } from './pages/PlatformAdminPage.tsx';
+import { AdminLoginPage } from './pages/AdminLoginPage.tsx';
 import { OperationsPage } from './pages/OperationsPage.tsx';
 import { AcceptancePage } from './pages/AcceptancePage.tsx';
 import { PrivacyPage, TermsPage } from './pages/LegalPage.tsx';
@@ -120,6 +121,8 @@ const AppRoutes: React.FC = () => {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
@@ -133,7 +136,11 @@ const AppRoutes: React.FC = () => {
     return (
       <Routes>
         <Route path="/onboarding" element={<OnboardingPage />} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
         {platformAdmin && <Route path="/admin" element={<PlatformAdminPage />} />}
+        {!platformAdmin && (
+          <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
+        )}
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
@@ -147,7 +154,25 @@ const AppRoutes: React.FC = () => {
 
   return (
     <Routes>
+      <Route path="/admin/login" element={<AdminLoginPage />} />
       {platformAdmin && <Route path="/admin" element={<PlatformAdminPage />} />}
+      {!platformAdmin && (
+        <Route
+          path="/admin"
+          element={
+            profileResolved ? (
+              <Navigate to="/admin/login" replace />
+            ) : (
+              // Optimistic workspace render before /me returns: platform
+              // admin status is not known yet, so wait instead of
+              // bouncing an admin to the login page and back.
+              <div className="min-h-screen flex items-center justify-center bg-slate-50" role="status" aria-live="polite">
+                <p className="text-xs font-semibold text-slate-600">Checking admin access…</p>
+              </div>
+            )
+          }
+        />
+      )}
       <Route
         path="/*"
         element={(
