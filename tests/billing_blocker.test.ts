@@ -64,6 +64,10 @@ describe('billing blocker', () => {
     expect(mw).toContain("method === 'GET'");
     expect(mw).toContain("'/billing/paddle/checkout'");
     expect(mw).toContain("'/settings/data-requests'");
+    expect(mw).not.toContain("path === '/settings/company'");
+    const gap = fs.readFileSync(path.join(process.cwd(), 'server/gapRoutes.ts'), 'utf8');
+    expect(gap).toContain("code: 'BILLING_REQUIRED'");
+    expect(gap).toContain('billingAccessForCompany(billingCompany as Row)');
   });
 
   it('buy-plan popup lists all AUD prices with Paddle checkout', () => {
@@ -77,5 +81,13 @@ describe('billing blocker', () => {
     expect(modal).toContain('/billing/paddle/checkout');
     expect(modal).toContain('read-only');
     expect(modal).toContain('export');
+  });
+});
+
+describe('billing fail-closed dates', () => {
+  it('blocks paused/canceled and unknown trial/past-due dates', () => {
+    for (const status of ['PAUSED','CANCELED']) expect(billingAccessForCompany({...base,subscription_plan:'SOLO',subscription_status:status,created_at:'2026-12-07T00:00:00.000Z'})).toMatchObject({allowed:false});
+    expect(billingAccessForCompany({...base,subscription_status:'TRIALING',trial_ends_at:null,created_at:'2026-12-07T00:00:00.000Z'})).toMatchObject({allowed:false,code:'TRIAL_END_UNKNOWN'});
+    expect(billingAccessForCompany({...base,subscription_plan:'SOLO',subscription_status:'PAST_DUE',subscription_past_due_since:null,created_at:'2026-12-07T00:00:00.000Z'})).toMatchObject({allowed:false,code:'PAST_DUE_GRACE_EXPIRED'});
   });
 });

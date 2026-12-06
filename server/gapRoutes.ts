@@ -333,6 +333,10 @@ export function registerGapRoutes(router: Router, deps: GapRouteDeps): void {
         });
       }
       const admin = getAdminClient();
+      const { data: billingCompany } = await admin.from('companies').select('*').eq('id', link.company_id).maybeSingle();
+      if (!billingCompany || !billingAccessForCompany(billingCompany as Row).allowed) {
+        return res.status(402).json({ code: 'BILLING_REQUIRED', error: 'This installer workspace needs an active plan before acceptance can be recorded. Please contact the installer.' });
+      }
       const nowIso = new Date().toISOString();
       const ip = clientIp(req as any);
       const userAgent = String(req.headers['user-agent'] || '').slice(0, 512);

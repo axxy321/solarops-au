@@ -1216,22 +1216,15 @@ export function evaluateSubscriptionAccess(
       if (state.trialEndsAt && Date.parse(state.trialEndsAt) <= now.getTime()) {
         return deny('TRIAL_EXPIRED', 'Trial has ended. Choose a plan to continue.', state.trialEndsAt);
       }
-      return allow(
-        'TRIALING',
-        'Trial is in progress.',
-        state.trialEndsAt,
-        state.trialEndsAt ? undefined : 'Trial end date is unknown; expiry cannot be enforced.'
-      );
+      if (!state.trialEndsAt || Number.isNaN(Date.parse(state.trialEndsAt))) {
+        return deny('TRIAL_END_UNKNOWN', 'Trial end date is missing. Choose a plan to continue.');
+      }
+      return allow('TRIALING', 'Trial is in progress.', state.trialEndsAt);
     }
     case 'PAST_DUE': {
       const graceDays = options.pastDueGraceDays ?? 7;
-      if (!state.pastDueSince) {
-        return allow(
-          'PAST_DUE_GRACE',
-          'Payment is past due.',
-          null,
-          'Past-due start date is unknown; grace period cannot be enforced.'
-        );
+      if (!state.pastDueSince || Number.isNaN(Date.parse(state.pastDueSince))) {
+        return deny('PAST_DUE_GRACE_EXPIRED', 'Payment is past due and the grace period cannot be verified.');
       }
       const graceEndsAt = new Date(
         Date.parse(state.pastDueSince) + graceDays * 24 * 60 * 60 * 1000

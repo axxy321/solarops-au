@@ -636,14 +636,12 @@ describe('plan limits and enforcement decisions', () => {
     });
   });
 
-  it('warns instead of silently passing when trial/grace dates are unknown', () => {
+  it('fails closed when trial/grace dates are unknown', () => {
     const trial = evaluateSubscriptionAccess(subscription({ status: 'TRIALING', trialEndsAt: null }), { now: NOW });
-    expect(trial.allowed).toBe(true);
-    expect(trial.warning).toMatch(/unknown/);
+    expect(trial).toMatchObject({allowed:false,code:'TRIAL_END_UNKNOWN'});
     const pastDue = evaluateSubscriptionAccess(subscription({ status: 'PAST_DUE', pastDueSince: null }), {
       now: NOW,
     });
-    expect(pastDue.allowed).toBe(true);
-    expect(pastDue.warning).toMatch(/unknown/);
+    expect(pastDue).toMatchObject({allowed:false,code:'PAST_DUE_GRACE_EXPIRED'});
   });
 });

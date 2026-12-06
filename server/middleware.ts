@@ -145,7 +145,7 @@ export async function requireCompany(req: AuthedRequest, res: Response, next: Ne
     // Billing blocker: a workspace with no bought plan (trial expired,
     // inactive, paused/canceled, or past-due grace expired) is read-only.
     // Reads, PDFs and data export (GET) stay available; buying a plan,
-    // data requests, company settings and platform reference edits are
+    // data requests and platform reference edits are
     // exempt so the workspace can always recover or leave.
     const method = (req.method || 'GET').toUpperCase();
     const path = req.path || '';
@@ -155,7 +155,6 @@ export async function requireCompany(req: AuthedRequest, res: Response, next: Ne
       method === 'OPTIONS' ||
       path === '/billing/paddle/checkout' ||
       path === '/settings/data-requests' ||
-      path === '/settings/company' ||
       path.startsWith('/reference/') ||
       path === '/setup/seed-reference';
     if (!billingExempt) {
