@@ -73,6 +73,21 @@ const WORKFLOW_CHAPTERS = [
   },
 ];
 
+export const WHAT_WE_PROVIDE = [
+  ['Management dashboard', 'Jobs, customers, deadlines, overdue work, invoices and operations in one view.'],
+  ['Customers and leads', 'Customer records, lead follow-ups, tasks and communication log.'],
+  ['Survey, design and STC calculation', 'Site survey, system design and transparent solar/battery STC maths.'],
+  ['Quotes and acceptance', 'Versioned quotes, PDF and customer acceptance link.'],
+  ['Contract and DNSP tracking', 'Contract snapshot, deposit tracking, DNSP status and export-limit checks.'],
+  ['Scheduling and install evidence', 'Crew scheduling, assigned installer view, checklist, photos and serials.'],
+  ['CER evidence and STC pack', 'Photo/labelling/document readiness checks, STC Agent Pack ZIP/PDF and claim tracking.'],
+  ['Handover', 'Customer handover pack with warranty and monitoring details.'],
+  ['Invoices, payments and Xero', 'Deposit/progress/final GST invoices, partial payments, balances and Xero sync.'],
+  ['Service and warranty', 'Service jobs, warranty records, complaints and response deadlines.'],
+  ['Team roles', 'Owner, Admin, Sales, Finance and Installer access; installers see assigned jobs.'],
+  ['Import, export and reports', 'CSV import with preview, structured data export and operations reports.'],
+] as const;
+
 const COMPLIANCE_SPECS = [
   {
     area: 'CER STC Engine',
@@ -214,6 +229,8 @@ export const LandingPage: React.FC = () => {
             >
               Pricing
             </a>
+            <a href="#what-we-provide" className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">What we provide</a>
+            <Link to="/manual" className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0">Manual</Link>
             <Link
               to="/stc-trust"
               className="hover:text-[#0B1F3A] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
@@ -348,6 +365,23 @@ export const LandingPage: React.FC = () => {
               <h3 className="font-bold text-[#0B1F3A]">What it does not replace yet</h3>
               <p className="mt-2 text-sm text-slate-600 leading-relaxed">SolarOps AU records and checks the job; DNSP, STC and state-scheme features are tracking and record tools only. It does not auto-submit applications for you and does not claim NETCC approval — DNSP and STC submissions are made manually by the installer or retailer with the relevant Australian DNSP, Clean Energy Regulator, scheme administrator or trader, and the installer or retailer remains responsible for their accuracy, eligibility and deadlines. It also does not take customer card payments. Basic stock reservations and crew scheduling are included. Customer email, Xero sync and card payments have setup limits explained below — external submissions still happen in your existing portals.</p>
             </div>
+          </div>
+        </section>
+
+        <section id="what-we-provide" className="py-16 bg-slate-50/70 border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <p className="text-xs font-semibold text-amber-700">What we provide</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">Everything for the job, in points.</h2>
+            <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">SolarOps AU is built and operated from India for Australian installers. It manages records and evidence; DNSP and STC submissions stay manual — no auto-submit to CER or a DNSP.</p>
+            <ul className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {WHAT_WE_PROVIDE.map(([title, detail]) => (
+                <li key={title} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-5">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <span><strong className="block text-sm text-[#0B1F3A]">{title}</strong><span className="mt-1 block text-sm leading-relaxed text-slate-600">{detail}</span></span>
+                </li>
+              ))}
+            </ul>
+            <Link to="/manual" className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#0B1F3A] underline underline-offset-4">Read the step-by-step manual <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </section>
 
@@ -785,6 +819,8 @@ export const LandingPage: React.FC = () => {
             <a href="#pricing" className="hover:text-[#0B1F3A] whitespace-nowrap">
               Pricing
             </a>
+            <a href="#what-we-provide" className="hover:text-[#0B1F3A] whitespace-nowrap">What we provide</a>
+            <Link to="/manual" className="hover:text-[#0B1F3A] whitespace-nowrap">Manual</Link>
             <Link to="/stc-trust" className="hover:text-[#0B1F3A] whitespace-nowrap">
               STC Maths
             </Link>

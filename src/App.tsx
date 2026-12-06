@@ -30,6 +30,7 @@ import { OperationsPage } from './pages/OperationsPage.tsx';
 import { AcceptancePage } from './pages/AcceptancePage.tsx';
 import { PrivacyPage, TermsPage } from './pages/LegalPage.tsx';
 import { StcTrustPage } from './pages/StcTrustPage.tsx';
+import { ManualPage } from './pages/ManualPage.tsx';
 import { MfaChallengePage } from './pages/MfaChallengePage.tsx';
 
 const AppRoutes: React.FC = () => {
@@ -127,6 +128,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
+        <Route path="/manual" element={<ManualPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
@@ -145,6 +147,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
+        <Route path="/manual" element={<ManualPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="*" element={<Navigate to="/onboarding" replace />} />
       </Routes>
@@ -202,6 +205,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
+        <Route path="/manual" element={<ManualPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin/reference" element={<ReferenceAdminPage />} />

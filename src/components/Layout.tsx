@@ -10,6 +10,7 @@ import {
   FileCheck2,
   FileSpreadsheet,
   HardHat,
+  HelpCircle,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -60,6 +61,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/service', label: 'Service', icon: Wrench },
       { to: '/complaints', label: 'Complaints', icon: AlertCircle },
       { to: '/settings', label: 'Settings', icon: Settings },
+      { to: '/manual', label: 'Manual', icon: HelpCircle },
       { to: '/admin/reference', label: 'Reference Data', icon: Database },
     ],
   },
@@ -79,6 +81,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/service': 'Service',
   '/complaints': 'Complaints',
   '/settings': 'Settings',
+  '/manual': 'Manual',
   '/admin/reference': 'Reference Data',
   '/admin': 'Platform Admin',
 };
@@ -124,6 +127,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             items: [
               { to: '/installs', label: 'Field Installs', icon: HardHat },
               { to: '/jobs', label: 'Assigned Jobs', icon: Briefcase },
+              { to: '/manual', label: 'Manual', icon: HelpCircle },
             ],
           },
         ]
