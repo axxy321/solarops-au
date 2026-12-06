@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { InvoiceStore } from '../server/routes.ts';
 import { insertInvoiceWithRetry } from '../server/routes.ts';
-import { exchangeXeroCodeForTenant } from '../server/integrations.ts';
+import {
+  exchangeXeroCodeForTenant,
+  getXeroOAuthConnectUrl,
+  XERO_OAUTH_SCOPES,
+} from '../server/integrations.ts';
 
 function makeStore(collideTimes: number, failCode?: string) {
   let seq = 1001;
@@ -63,6 +67,40 @@ describe('Invoice number allocation (B5: concurrent creates must not duplicate)'
       insertInvoiceWithRetry(store, 'company-1', { job_id: 'job-1', total: 110 })
     ).rejects.toThrow('duplicate key');
     expect(attempts()).toBe(1);
+  });
+});
+
+describe('Xero OAuth scopes (granular, no deprecated accounting.transactions)', () => {
+  it('requests exactly the granular scopes in the connect URL', () => {
+    const keys = [
+      'XERO_CLIENT_ID',
+      'XERO_CLIENT_SECRET',
+      'XERO_REDIRECT_URI',
+      'INTEGRATION_TOKEN_ENCRYPTION_KEY',
+      'OAUTH_STATE_SECRET',
+    ] as const;
+    const prev = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+    process.env.XERO_CLIENT_ID = 'xero-client-id';
+    process.env.XERO_CLIENT_SECRET = 'xero-client-secret';
+    process.env.XERO_REDIRECT_URI = 'https://solarops-au.vercel.app/api/integrations/xero/callback';
+    process.env.INTEGRATION_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    process.env.OAUTH_STATE_SECRET = 's'.repeat(40);
+    try {
+      const result = getXeroOAuthConnectUrl('company-1');
+      expect(result.configured).toBe(true);
+      const scope = new URL(result.url!).searchParams.get('scope');
+      expect(scope).toBe(
+        'openid profile email accounting.invoices accounting.payments accounting.contacts offline_access'
+      );
+      expect(scope).toBe(XERO_OAUTH_SCOPES);
+      expect(scope).not.toContain('accounting.transactions');
+      expect(scope).not.toContain('accounting.settings');
+    } finally {
+      for (const k of keys) {
+        if (prev[k] === undefined) delete process.env[k];
+        else process.env[k] = prev[k];
+      }
+    }
   });
 });
 

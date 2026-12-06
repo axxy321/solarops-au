@@ -210,6 +210,14 @@ export async function sendTransactionalEmail(params: {
   }
 }
 
+/**
+ * Granular Xero scopes (accounting.transactions is deprecated and now
+ * returns invalid_scope for new apps). Code only calls Invoices, Payments
+ * and Contacts, so no accounting.settings.read is requested.
+ */
+export const XERO_OAUTH_SCOPES =
+  'openid profile email accounting.invoices accounting.payments accounting.contacts offline_access';
+
 function xeroOAuthEnv() {
   return {
     clientId: (process.env.XERO_CLIENT_ID || '').trim(),
@@ -258,7 +266,7 @@ export function getXeroOAuthConnectUrl(companyId: string): {
       reason: 'Xero connection setup is not complete yet.',
     };
   }
-  const scopes = encodeURIComponent('openid profile email accounting.transactions accounting.contacts offline_access');
+  const scopes = encodeURIComponent(XERO_OAUTH_SCOPES);
   const url = `https://login.xero.com/identity/connect/authorize?response_type=code&client_id=${encodeURIComponent(
     clientId
   )}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${scopes}&state=${encodeURIComponent(state)}`;
