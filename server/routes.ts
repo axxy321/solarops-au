@@ -2491,6 +2491,7 @@ export function createApiRouter(): Router {
           job_id: req.params.id,
           commissioning_notes: parsed.data.commissioning_notes,
           commissioning_checklist_json: chk,
+          ...(parsed.data.stc_documents_json ? { stc_documents_json: parsed.data.stc_documents_json } : {}),
           installer_signature_name: parsed.data.installer_signature_name || '',
           installer_signature_data: parsed.data.installer_signature_data || '',
           installer_signed_at: sigPresent ? new Date().toISOString() : null,
@@ -2675,7 +2676,7 @@ export function createApiRouter(): Router {
         validation,
       });
     }
-    if (parsed.data.claim_status === 'SUBMITTED' && !parsed.data.rec_registry_ref.trim()) {
+    if (['SUBMITTED','APPROVED'].includes(parsed.data.claim_status) && !parsed.data.rec_registry_ref.trim()) {
       return res.status(400).json({ error: 'Real REC Registry reference is required when submitting STC claim.' });
     }
 

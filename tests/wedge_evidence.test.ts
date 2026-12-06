@@ -281,7 +281,7 @@ function photo(partial: Partial<EvidencePhoto>): EvidencePhoto {
   };
 }
 
-const ALL_CATEGORIES = ['ROOF', 'MID_INSTALL', 'TESTING', 'INSTALLER_SELFIE', 'SWITCHBOARD', 'SERIAL_LABEL'] as const;
+const ALL_CATEGORIES = ['INSTALLER_SETUP','INSTALLER_MID','INSTALLER_COMMISSIONING','COMPLETION','SERIAL_LABEL','LABELLING_METER_BOX','LABELLING_SWITCHBOARD','LABELLING_BATTERY'] as const;
 
 describe('evaluateEvidenceReadiness', () => {
   const design = { panel_qty: 2, inverter_qty: 1, battery_qty: 0 };
@@ -307,22 +307,21 @@ describe('evaluateEvidenceReadiness', () => {
 
   it('lists missing categories, serial shortfall and checklist gaps as blockers', () => {
     const readiness = evaluateEvidenceReadiness({
-      photos: [photo({ category: 'ROOF', has_gps: false, gps_lat: null, gps_lng: null, has_timestamp: false, taken_at: null })],
+      photos: [photo({ category: 'INSTALLER_SETUP', has_gps: false, gps_lat: null, gps_lng: null, has_timestamp: false, taken_at: null })],
       equipment: [{ type: 'PANEL' }],
       design,
       install: { commissioning_checklist_json: { isolators: true }, installer_signature_name: '', installer_signed_at: null },
     });
     expect(readiness.missingCategories).toContain('SERIAL_LABEL');
-    expect(readiness.blockers.join('\n')).toMatch(/Missing mandatory install photo: SWITCHBOARD/);
+    expect(readiness.blockers.join('\n')).toMatch(/Missing mandatory CER install photo: INSTALLER_MID/);
     expect(readiness.blockers.join('\n')).toMatch(/PANEL serials incomplete: 1\/2/);
     expect(readiness.blockers.join('\n')).toMatch(/INVERTER serials incomplete: 0\/1/);
     expect(readiness.blockers.join('\n')).toMatch(/no SERIAL_LABEL photo/);
     expect(readiness.blockers.join('\n')).toMatch(/Commissioning checklist incomplete/);
     expect(readiness.blockers.join('\n')).toMatch(/sign-off/);
-    // GPS/timestamp gaps warn, they do not block.
-    expect(readiness.warnings.join('\n')).toMatch(/ROOF: GPS geotag missing/);
-    expect(readiness.warnings.join('\n')).toMatch(/ROOF: capture timestamp missing/);
-    expect(readiness.blockers.join('\n')).not.toMatch(/geotag/);
+    // CER: GPS/timestamp gaps block readiness.
+    expect(readiness.blockers.join('\n')).toMatch(/INSTALLER_SETUP: GPS geotag missing/);
+    expect(readiness.blockers.join('\n')).toMatch(/INSTALLER_SETUP: capture timestamp missing/);
   });
 
   it('photoEvidenceStatus requires both flag and value', () => {
@@ -432,7 +431,7 @@ describe('buildEvidencePack', () => {
     expect(manifestJson.photos[0].sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(manifestJson.photos[1]).toMatchObject({ included: false, downloadError: 'Object not found', hasGps: false });
     expect(manifestJson.notes.join(' ')).toMatch(/could NOT be downloaded/);
-    expect(manifest.blockers.join('\n')).toMatch(/Missing mandatory install photo/);
+    expect(manifest.blockers.join('\n')).toMatch(/Missing mandatory CER install photo/);
     expect(entries.get('serials.csv')!.toString()).toContain('"SN,1"');
     expect(JSON.parse(entries.get('handover.json')!.toString()).status).toBe('not_generated');
   });

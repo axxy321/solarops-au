@@ -46,7 +46,7 @@ const WORKFLOW_CHAPTERS = [
     index: '03.',
     title: 'On-Site Field Evidence & Serials',
     description:
-      'Installers capture six required photo categories, enter panel, inverter, and battery serials, and complete commissioning sign-off from their phone.',
+      'Installers capture CER installer/serial/labelling photo categories, enter panel, inverter, and battery serials, and complete commissioning sign-off from their phone.',
     image: BATTERY_IMAGE,
     imageAlt: 'Wall-mounted residential hybrid solar inverter and battery storage system in Australia',
     details: [
@@ -87,7 +87,7 @@ const COMPLIANCE_SPECS = [
   },
   {
     area: 'STC 8-Point Readiness Check',
-    scope: 'Verifies survey completion, DNSP approval, active installer accreditation, 6 required photo categories, and full serial counts.',
+    scope: 'Verifies survey completion, DNSP approval, active installer accreditation, CER photo categories, and full serial counts.',
   },
   {
     area: 'NETCC Consumer Protection',
@@ -343,7 +343,7 @@ export const LandingPage: React.FC = () => {
             <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">The wedge is the battery job: once a quote is accepted, the job record drives what evidence is still missing — DNSP status, photos, serials, commissioning sign-off — so the STC evidence pack and customer handover are assembled as the work happens, not reconstructed from camera rolls afterwards. The wider record (customers, invoices, service, complaints) is there when you need it.</p>
             <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-5">
               <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">From the accepted quote</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Site survey, design, versioned quote with customer acceptance link, STC calculation, contract snapshot, deposit/progress invoicing and DNSP tracking — the accepted quote sets what the evidence pack must prove.</p></div>
-              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">On site</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Assigned-job field view, six required photo categories, equipment serials, commissioning checklist, installer sign-off and offline capture.</p></div>
+              <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">On site</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">Assigned-job field view, CER installer/serial/labelling photo categories, equipment serials, commissioning checklist, installer sign-off and offline capture.</p></div>
               <div className="rounded-xl border border-slate-200 p-6"><h3 className="font-bold text-[#0B1F3A]">After install</h3><p className="mt-2 text-sm text-slate-600 leading-relaxed">STC evidence pack, state-scheme records, handover PDF, deposit/progress/final GST invoices with partial payments and reminders, service records and complaint deadlines.</p></div>
             </div>
             <div className="mt-5 rounded-xl bg-slate-50 border border-slate-200 p-6">

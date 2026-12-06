@@ -30,16 +30,16 @@ export const STC_TRUST_REFERENCE = {
     { installYear: 2030, deemingYears: 1, effectiveFrom: '2030-01-01', effectiveTo: '2030-12-31' },
   ],
   battery: {
-    stcPerKwh: 8.4,
-    effectiveFrom: '2026-01-01',
-    effectiveTo: null as string | null,
+    stcPerKwh: 6.8,
+    effectiveFrom: '2026-05-01',
+    effectiveTo: '2026-12-31' as string | null,
     tiers: [
       { upToKwh: 14, multiplier: 1.0 },
       { upToKwh: 28, multiplier: 0.6 },
       { upToKwh: 50, multiplier: 0.15 },
     ],
     seedNote:
-      'Editable CER Cheaper Home Batteries reference factor. Admin must verify current CER factor and effective dates before quoting.',
+      'CER schedule: 8.4 Jan-Apr 2026 (no taper), 6.8 May-Dec 2026, 5.7 Jan-Jun 2027, 5.2 Jul-Dec 2027; taper from 1 May 2026, first 50 usable kWh only.',
   },
 } as const;
 
@@ -72,7 +72,7 @@ const BATTERY_FACTOR_ROW: ReferenceBatteryFactor = {
   updated_at: STC_TRUST_REFERENCE.battery.effectiveFrom,
 };
 
-export const BATTERY_WORKED_EXAMPLES = [10, 20].map((usableKwh) => {
+export const BATTERY_WORKED_EXAMPLES = [13.5, 40].map((usableKwh) => {
   const calc = calculateBatteryStcs(usableKwh, BATTERY_FACTOR_ROW);
   return { usableKwh, stcCount: calc.batteryStcCount, formula: calc.formula };
 });
@@ -90,10 +90,10 @@ export const STC_RULE_CHANGE_LOG = [
       'Zone 1 = 1.622, Zone 2 = 1.536, Zone 3 = 1.382, Zone 4 = 1.185. No end date in the seed data.',
   },
   {
-    effectiveFrom: '2026-01-01',
-    item: 'Battery STC factor (seeded, editable)',
+    effectiveFrom: '2026-05-01',
+    item: 'Battery STC factor (CER schedule)',
     detail:
-      '8.4 STCs per usable kWh, tiered: first 14 kWh × 1.0, 14–28 kWh × 0.6, 28–50 kWh × 0.15. No end date in the seed data; verify the current CER factor before quoting.',
+      '6.8 STCs per usable kWh May-Dec 2026, tiered first 14 kWh × 1.0, 14-28 × 0.6, 28-50 × 0.15. Jan-Apr 2026 was 8.4 without taper; Jan-Jun 2027 is 5.7.',
   },
   ...STC_TRUST_REFERENCE.deeming.map((row) => ({
     effectiveFrom: row.effectiveFrom,
@@ -243,8 +243,7 @@ export const StcTrustPage: React.FC = () => (
           <strong className="text-slate-900">
             {STC_TRUST_REFERENCE.battery.stcPerKwh} STCs per usable kWh
           </strong>
-          , effective from {STC_TRUST_REFERENCE.battery.effectiveFrom} with no end date in the
-          seed data, applied in tiers: first 14 usable kWh × 1.0, the next tranche to 28 kWh
+          , effective {STC_TRUST_REFERENCE.battery.effectiveFrom} to {STC_TRUST_REFERENCE.battery.effectiveTo}, applied in tiers: first 14 usable kWh × 1.0, the next tranche to 28 kWh
           × 0.6, and 28–50 kWh × 0.15. The seed data itself carries the warning:{' '}
           <em>&ldquo;{STC_TRUST_REFERENCE.battery.seedNote}&rdquo;</em> Treat the examples
           below as arithmetic on that seeded factor — the installer must verify the current

@@ -49,7 +49,7 @@ export const ReferenceAdminPage: React.FC = () => {
   });
   const [batForm, setBatForm] = useState({
     effective_from: new Date().toISOString().slice(0, 10),
-    stc_per_kwh: 8.4,
+    stc_per_kwh: 6.8,
     notes: '',
   });
 

@@ -242,6 +242,13 @@ export const installUpdateSchema = z.object({
   }),
   installer_signature_name: z.string().trim().optional().default(''),
   installer_signature_data: z.string().optional().default(''),
+  stc_documents_json: z.object({
+    designer_installer_statement: z.boolean(),
+    retailer_statement: z.boolean(),
+    electrical_safety_certificate: z.boolean(),
+    wa_notice_of_completion: z.boolean(),
+    assignment_form_or_owner_rights: z.boolean(),
+  }).optional(),
 });
 
 export const serialItemSchema = z.object({

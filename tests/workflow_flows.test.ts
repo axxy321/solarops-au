@@ -414,6 +414,7 @@ describe('5 Critical Compliance Workflows (End-to-End Domain Verification)', () 
         testing: true,
         monitoring: true,
       },
+      stc_documents_json: { designer_installer_statement:true, retailer_statement:true, electrical_safety_certificate:true, wa_notice_of_completion:true, assignment_form_or_owner_rights:true },
       installer_signature_name: 'Liam Carter',
       installer_signature_data: 'signed',
       installer_signed_at: '2026-03-15T15:25:00Z',
@@ -427,7 +428,7 @@ describe('5 Critical Compliance Workflows (End-to-End Domain Verification)', () 
 
     // Flow 4: STC 8/8 PASS + Real PDF
     const checks = evaluateStcEvidencePack(bundle);
-    expect(checks).toHaveLength(8);
+    expect(checks).toHaveLength(9);
     expect(checks.every((c) => c.status === 'PASS')).toBe(true);
     expect(validateJobStageTransition('STC_READY', bundle).allowed).toBe(true);
     bundle.job.status = 'STC_READY';

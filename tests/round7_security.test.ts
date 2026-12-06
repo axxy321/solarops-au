@@ -109,7 +109,7 @@ const LEGACY_SECRET = 'LegacyMonitoringSecret123';
     ],
     dnsps_applications: [child('dnsp', 'company-a', JOB_A, { dnsps_name: 'Ausgrid', status: 'APPROVED' }), child('dnsp', 'company-b', JOB_B, { dnsps_name: 'Ausgrid', status: 'APPROVED' })],
     installs: [
-      child('install', 'company-a', JOB_A, { install_date: '2026-03-18', installer_id: ACC_A, installer_accreditation_no: 'SAA-A', commissioning_checklist_json: { isolators: true, labels: true, earthing: true, testing: true, monitoring: true }, installer_signature_name: 'Installer A', installer_signed_at: '2026-03-18T00:00:00Z', is_complete: true }),
+      child('install', 'company-a', JOB_A, { install_date: '2026-03-18', installer_id: ACC_A, installer_accreditation_no: 'SAA-A', commissioning_checklist_json: { isolators: true, labels: true, earthing: true, testing: true, monitoring: true }, stc_documents_json: { designer_installer_statement:true, retailer_statement:true, electrical_safety_certificate:true, wa_notice_of_completion:true, assignment_form_or_owner_rights:true }, installer_signature_name: 'Installer A', installer_signed_at: '2026-03-18T00:00:00Z', is_complete: true }),
       child('install', 'company-b', JOB_B, { install_date: '2026-03-18', installer_id: ACC_B, installer_accreditation_no: 'SAA-B', commissioning_checklist_json: { isolators: true, labels: true, earthing: true, testing: true, monitoring: true }, installer_signature_name: 'Installer B', installer_signed_at: '2026-03-18T00:00:00Z', is_complete: true }),
     ],
     equipment_items: [
@@ -117,7 +117,7 @@ const LEGACY_SECRET = 'LegacyMonitoringSecret123';
       { id: 'serial-a-inverter', company_id: 'company-a', job_id: JOB_A, type: 'INVERTER', brand: 'Inverter', model: 'A', serial_number: 'INV-A', scanned_at: '2026-03-18T00:00:00Z' },
       { id: SERIAL_B, company_id: 'company-b', job_id: JOB_B, type: 'PANEL', brand: 'Panel', model: 'B', serial_number: 'PANEL-B', scanned_at: '2026-03-18T00:00:00Z' },
     ],
-    evidence_photos: ['ROOF', 'MID_INSTALL', 'TESTING', 'INSTALLER_SELFIE', 'SWITCHBOARD', 'SERIAL_LABEL'].map((category, i) => ({
+    evidence_photos: ['INSTALLER_SETUP','INSTALLER_MID','INSTALLER_COMMISSIONING','COMPLETION','SERIAL_LABEL','LABELLING_METER_BOX','LABELLING_SWITCHBOARD','LABELLING_BATTERY'].map((category, i) => ({
       id: `photo-a-${i}`,
       company_id: 'company-a',
       job_id: JOB_A,
@@ -126,6 +126,7 @@ const LEGACY_SECRET = 'LegacyMonitoringSecret123';
       gps_lat: -33.86,
       gps_lng: 151.2,
       has_gps: true,
+      has_timestamp: true,
       taken_at: '2026-03-18T00:00:00Z',
       created_at: '2026-03-18T00:00:00Z',
     })),
@@ -387,7 +388,7 @@ describe('round 7 P0 security', () => {
     }
     expect((await call('installer-a', 'PUT', `/jobs/${JOB_A2}/install`, {
       commissioning_checklist_json: { isolators: true, labels: true, earthing: true, testing: true, monitoring: true },
-      installer_signature_name: 'Installer A',
+      stc_documents_json: { designer_installer_statement:true, retailer_statement:true, electrical_safety_certificate:true, wa_notice_of_completion:true, assignment_form_or_owner_rights:true }, installer_signature_name: 'Installer A',
     })).status).toBe(404);
     expect((await call('installer-a', 'POST', `/jobs/${JOB_A2}/serials`, {
       type: 'PANEL', brand: 'Panel', model: 'X', serial_number: 'UNASSIGNED-1',
@@ -399,7 +400,7 @@ describe('round 7 P0 security', () => {
 
     expect((await call('installer-a', 'PUT', `/jobs/${JOB_A}/install`, {
       commissioning_checklist_json: { isolators: true, labels: true, earthing: true, testing: true, monitoring: true },
-      installer_signature_name: 'Installer A',
+      stc_documents_json: { designer_installer_statement:true, retailer_statement:true, electrical_safety_certificate:true, wa_notice_of_completion:true, assignment_form_or_owner_rights:true }, installer_signature_name: 'Installer A',
     })).status).toBe(200);
     expect((await call('installer-a', 'POST', `/jobs/${JOB_A}/serials`, {
       type: 'OTHER', brand: 'Accessory', model: 'X', serial_number: 'ASSIGNED-1',

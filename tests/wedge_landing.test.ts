@@ -47,9 +47,9 @@ describe('STC worked examples match seeded reference data', () => {
       [2030, 1],
     ]);
     expect(STC_TRUST_REFERENCE.battery).toMatchObject({
-      stcPerKwh: 8.4,
-      effectiveFrom: '2026-01-01',
-      effectiveTo: null,
+      stcPerKwh: 6.8,
+      effectiveFrom: '2026-05-01',
+      effectiveTo: '2026-12-31',
     });
     expect(STC_TRUST_REFERENCE.battery.tiers).toEqual([
       { upToKwh: 14, multiplier: 1.0 },
@@ -59,10 +59,9 @@ describe('STC worked examples match seeded reference data', () => {
   });
 
   it('battery examples apply the seeded tiered factor', () => {
-    const [ten, twenty] = BATTERY_WORKED_EXAMPLES;
-    expect(ten).toMatchObject({ usableKwh: 10, stcCount: 84 });
-    // 14 x 8.4 x 1.0 + 6 x 8.4 x 0.6 = 147.84 -> 147
-    expect(twenty).toMatchObject({ usableKwh: 20, stcCount: 147 });
+    const [a,b] = BATTERY_WORKED_EXAMPLES;
+    expect(a).toMatchObject({ usableKwh: 13.5, stcCount: 91 });
+    expect(b).toMatchObject({ usableKwh: 40, stcCount: 164 });
     expect(
       calculateBatteryStcs(20, {
         id: 'x',
@@ -89,7 +88,7 @@ describe('STC worked examples match seeded reference data', () => {
     const text = STC_RULE_CHANGE_LOG.map((e) => `${e.item} ${e.detail}`).join('\n');
     expect(text).toContain('1.382');
     expect(text).toContain('1.185');
-    expect(text).toContain('8.4 STCs per usable kWh');
+    expect(text).toContain('6.8 STCs per usable kWh');
     expect(text).toContain('2030');
   });
 });

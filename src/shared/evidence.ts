@@ -10,7 +10,7 @@
  *   (EXIF or client) — the upload time is never dressed up as capture time.
  */
 import type { JpegExifResult } from './exif.ts';
-import { FORCED_INSTALL_PHOTO_CATEGORIES, type PhotoCategory } from './types.ts';
+import { requiredStcPhotoCategories, type PhotoCategory } from './types.ts';
 
 export interface PhotoEvidenceFields {
   category: string;
@@ -144,7 +144,7 @@ const COMMISSIONING_KEYS = ['isolators', 'labels', 'earthing', 'testing', 'monit
 export interface EvidenceReadinessInput {
   photos: PhotoEvidenceFields[];
   equipment: Array<{ type: string }>;
-  design: { panel_qty: number; inverter_qty: number; battery_qty: number } | null;
+  design: { panel_qty: number; inverter_qty: number; battery_qty: number; battery_kwh?: number } | null;
   install?: {
     commissioning_checklist_json?: Partial<Record<(typeof COMMISSIONING_KEYS)[number], boolean>> | null;
     installer_signature_name?: string | null;
@@ -156,15 +156,18 @@ export function evaluateEvidenceReadiness(input: EvidenceReadinessInput): Eviden
   const blockers: string[] = [];
   const warnings: string[] = [];
 
+  const hasBattery = (input.design?.battery_qty ?? 0) > 0 || (input.design?.battery_kwh ?? 0) > 0;
+  const requiredCategories = requiredStcPhotoCategories(hasBattery);
   const present = new Set(input.photos.map((p) => p.category));
-  const missingCategories = FORCED_INSTALL_PHOTO_CATEGORIES.filter((c) => !present.has(c));
+  const missingCategories = requiredCategories.filter((c) => !present.has(c));
   for (const category of missingCategories) {
-    blockers.push(`Missing mandatory install photo: ${category}.`);
+    blockers.push(`Missing mandatory CER install photo: ${category}.`);
   }
 
   for (const photo of input.photos) {
-    if (!FORCED_INSTALL_PHOTO_CATEGORIES.includes(photo.category as PhotoCategory)) continue;
-    warnings.push(...photoEvidenceStatus(photo).warnings);
+    if (!requiredCategories.includes(photo.category as PhotoCategory)) continue;
+    // CER: all evidence photos must include time/date metadata and geolocation.
+    blockers.push(...photoEvidenceStatus(photo).warnings);
   }
 
   const countOf = (type: string) => input.equipment.filter((e) => e.type === type).length;

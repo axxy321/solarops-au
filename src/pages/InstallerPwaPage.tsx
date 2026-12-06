@@ -22,7 +22,7 @@ import { useOnlineStatus } from '../components/PWAInstall.tsx';
 import { isDuplicateSerial } from '../shared/compliance.ts';
 import { formatAddressLine } from '../shared/format.ts';
 import {
-  FORCED_INSTALL_PHOTO_CATEGORIES,
+  requiredStcPhotoCategories,
   type CommissioningChecklist,
   type EquipmentType,
   type Job,
@@ -41,6 +41,13 @@ const PHOTO_LABELS: Record<PhotoCategory, string> = {
   SWITCHBOARD: 'Switchboard & Main Isolator',
   SERIAL_LABEL: 'Inverter / Battery Serial Label',
   COMMISSIONING: 'Commissioning Screen',
+  INSTALLER_SETUP: 'Installer Selfie — Job Setup',
+  INSTALLER_MID: 'Installer Selfie — Mid-Installation',
+  INSTALLER_COMMISSIONING: 'Installer Selfie — Testing & Commissioning',
+  COMPLETION: 'Completion Photo (matches electrical certificate date)',
+  LABELLING_METER_BOX: 'Battery Labelling — Meter Box Outside',
+  LABELLING_SWITCHBOARD: 'Battery Labelling — Switchboard & Inside Cover',
+  LABELLING_BATTERY: 'Battery Labelling — Battery Front & Sides',
 };
 
 export const InstallerPwaPage: React.FC = () => {
@@ -589,10 +596,10 @@ export const InstallerPwaPage: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 3: FORCED PHOTO STEPS (6 MANDATORY) */}
+      {/* TAB 3: CER PHOTO STEPS (MANDATORY) */}
       {tab === 'photos' && bundle && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {FORCED_INSTALL_PHOTO_CATEGORIES.map((cat) => {
+          {requiredStcPhotoCategories((bundle.design?.battery_qty ?? 0) > 0 || (bundle.design?.battery_kwh ?? 0) > 0).map((cat) => {
             const catPhotos = bundle.photos.filter((p) => p.category === cat);
             const hasOne = catPhotos.length > 0;
             const anyMissingGps = catPhotos.some((p) => !p.has_gps);

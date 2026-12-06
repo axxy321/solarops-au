@@ -38,18 +38,17 @@ const DEEMING_ROWS = [
 ];
 
 const BATTERY_ROWS = [
-  {
-    effective_from: '2026-01-01',
-    effective_to: null,
-    stc_per_kwh: 8.4,
-    max_kwh_tier_rules_json: [
-      { upToKwh: 14, multiplier: 1.0 },
-      { upToKwh: 28, multiplier: 0.6 },
-      { upToKwh: 50, multiplier: 0.15 },
-    ],
-    notes: 'Editable CER Cheaper Home Batteries reference factor. Admin must verify current CER factor and effective dates before quoting.',
-    updated_by_name: 'CER Reference Seed',
-  },
+  { effective_from: '2025-07-01', effective_to: '2025-12-31', stc_per_kwh: 9.3, max_kwh_tier_rules_json: [{ upToKwh: 50, multiplier: 1.0 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2026-01-01', effective_to: '2026-04-30', stc_per_kwh: 8.4, max_kwh_tier_rules_json: [{ upToKwh: 50, multiplier: 1.0 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2026-05-01', effective_to: '2026-12-31', stc_per_kwh: 6.8, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2027-01-01', effective_to: '2027-06-30', stc_per_kwh: 5.7, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2027-07-01', effective_to: '2027-12-31', stc_per_kwh: 5.2, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2028-01-01', effective_to: '2028-06-30', stc_per_kwh: 4.6, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2028-07-01', effective_to: '2028-12-31', stc_per_kwh: 4.1, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2029-01-01', effective_to: '2029-06-30', stc_per_kwh: 3.6, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2029-07-01', effective_to: '2029-12-31', stc_per_kwh: 3.1, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2030-01-01', effective_to: '2030-06-30', stc_per_kwh: 2.6, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
+  { effective_from: '2030-07-01', effective_to: '2030-12-31', stc_per_kwh: 2.1, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
 ];
 
 const DNSP_ROWS = [

@@ -34,6 +34,13 @@ export const JobInstallStcTab: React.FC<{
     failure_reason: bundle.stcClaim?.failure_reason || '',
   });
 
+  const [docs, setDocs] = useState({
+    designer_installer_statement: Boolean(bundle.install?.stc_documents_json?.designer_installer_statement),
+    retailer_statement: Boolean(bundle.install?.stc_documents_json?.retailer_statement),
+    electrical_safety_certificate: Boolean(bundle.install?.stc_documents_json?.electrical_safety_certificate),
+    wa_notice_of_completion: Boolean(bundle.install?.stc_documents_json?.wa_notice_of_completion),
+    assignment_form_or_owner_rights: Boolean(bundle.install?.stc_documents_json?.assignment_form_or_owner_rights),
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -75,6 +82,21 @@ export const JobInstallStcTab: React.FC<{
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleSaveDocs = async () => {
+    setBusy(true); setError(null);
+    try {
+      await apiFetch(`/jobs/${bundle.job.id}/install`, { method: 'PUT', body: JSON.stringify({
+        commissioning_notes: bundle.install?.commissioning_notes || '',
+        commissioning_checklist_json: bundle.install?.commissioning_checklist_json || { isolators:false, labels:false, earthing:false, testing:false, monitoring:false },
+        installer_signature_name: bundle.install?.installer_signature_name || '',
+        installer_signature_data: bundle.install?.installer_signature_data || '',
+        stc_documents_json: docs,
+      })});
+      setNotice('CER documents checklist saved.'); await onSaved();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save documents checklist.'); }
+    finally { setBusy(false); }
   };
 
   const handleSaveStc = async (e: React.FormEvent) => {
@@ -342,6 +364,14 @@ export const JobInstallStcTab: React.FC<{
           ))}
         </div>
 
+        <div className="mb-6 rounded-md border border-slate-200 p-4">
+          <h4 className="text-xs font-bold text-slate-700 mb-2">CER documents signed/held before creating STCs</h4>
+          {([['designer_installer_statement','Designer + installer compliance statement'],['retailer_statement','Retailer statement'],['electrical_safety_certificate','Certificate of electrical safety'],['wa_notice_of_completion','WA Notice of Completion (WA only)'],['assignment_form_or_owner_rights','STC assignment form / owner rights confirmed']] as const).map(([k,label]) => (
+            <label key={k} className="flex items-center gap-2 text-sm py-1"><input type="checkbox" checked={docs[k]} onChange={(e)=>setDocs({...docs,[k]:e.target.checked})} />{label}</label>
+          ))}
+          <button type="button" disabled={busy} onClick={handleSaveDocs} className="mt-3 rounded-md border border-slate-300 px-4 py-2 text-xs font-semibold">Save Documents Checklist</button>
+          <p className="mt-2 text-xs text-slate-500">SolarOps records that documents are held; submission is manual in REC Registry / via your STC agent. Keep documents available for CER request for 5 years.</p>
+        </div>
         <form onSubmit={handleSaveStc} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Claim Type</label>

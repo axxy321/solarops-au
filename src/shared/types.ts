@@ -35,7 +35,14 @@ export type PhotoCategory =
   | 'INSTALLER_SELFIE'
   | 'SWITCHBOARD'
   | 'SERIAL_LABEL'
-  | 'COMMISSIONING';
+  | 'COMMISSIONING'
+  | 'INSTALLER_SETUP'
+  | 'INSTALLER_MID'
+  | 'INSTALLER_COMMISSIONING'
+  | 'COMPLETION'
+  | 'LABELLING_METER_BOX'
+  | 'LABELLING_SWITCHBOARD'
+  | 'LABELLING_BATTERY';
 
 export type StcClaimType = 'SOLAR' | 'BATTERY' | 'BOTH';
 export type StcClaimStatus = 'NOT_READY' | 'READY' | 'SUBMITTED' | 'APPROVED' | 'FAILED';
@@ -65,13 +72,32 @@ export const JOB_STAGE_ORDER: JobStatus[] = [
 ];
 
 export const FORCED_INSTALL_PHOTO_CATEGORIES: PhotoCategory[] = [
-  'ROOF',
-  'MID_INSTALL',
-  'TESTING',
-  'INSTALLER_SELFIE',
-  'SWITCHBOARD',
+  'INSTALLER_SETUP',
+  'INSTALLER_MID',
+  'INSTALLER_COMMISSIONING',
+  'COMPLETION',
   'SERIAL_LABEL',
 ];
+
+export const BATTERY_LABELLING_PHOTO_CATEGORIES: PhotoCategory[] = [
+  'LABELLING_METER_BOX',
+  'LABELLING_SWITCHBOARD',
+  'LABELLING_BATTERY',
+];
+
+export function requiredStcPhotoCategories(hasBattery: boolean): PhotoCategory[] {
+  return hasBattery
+    ? [...FORCED_INSTALL_PHOTO_CATEGORIES, ...BATTERY_LABELLING_PHOTO_CATEGORIES]
+    : [...FORCED_INSTALL_PHOTO_CATEGORIES];
+}
+
+export interface StcDocumentsChecklist {
+  designer_installer_statement: boolean;
+  retailer_statement: boolean;
+  electrical_safety_certificate: boolean;
+  wa_notice_of_completion: boolean;
+  assignment_form_or_owner_rights: boolean;
+}
 
 export interface Company {
   id: string;
@@ -366,6 +392,7 @@ export interface InstallRecord {
   commissioning_notes: string;
   install_photos_required_checklist_json: Record<string, boolean>;
   commissioning_checklist_json: CommissioningChecklist;
+  stc_documents_json?: Partial<StcDocumentsChecklist> | null;
   installer_signature_name: string;
   installer_signature_data: string;
   installer_signed_at: string | null;

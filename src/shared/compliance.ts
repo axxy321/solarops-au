@@ -1,6 +1,7 @@
 import {
   Accreditation,
   FORCED_INSTALL_PHOTO_CATEGORIES,
+  requiredStcPhotoCategories,
   JOB_STAGE_ORDER,
   JobBundle,
   JobStatus,
@@ -444,22 +445,26 @@ export function evaluateStcEvidencePack(bundle: JobBundle): StcValidationItem[] 
       : 'Installer SAA accreditation number missing.',
   });
 
-  // 5. All 6 Forced Photo Categories
+  // 5. CER photo evidence: installer selfies (setup/mid/commissioning),
+  // completion, serial labels, plus battery critical labelling. All must
+  // carry geolocation + time/date metadata.
+  const hasBattery = (design?.battery_qty ?? 0) > 0 || (design?.battery_kwh ?? 0) > 0;
+  const requiredPhotos = requiredStcPhotoCategories(hasBattery);
   const uploadedCategories = new Set(bundle.photos.map((p) => p.category));
-  const missingPhotos = FORCED_INSTALL_PHOTO_CATEGORIES.filter((cat) => !uploadedCategories.has(cat));
-  const missingGpsCount = bundle.photos.filter(
-    (p) => FORCED_INSTALL_PHOTO_CATEGORIES.includes(p.category) && !p.has_gps
-  ).length;
+  const missingPhotos = requiredPhotos.filter((cat) => !uploadedCategories.has(cat));
+  const badMetadata = bundle.photos.filter(
+    (p) => requiredPhotos.includes(p.category) && (!p.has_gps || !p.gps_lat || !p.gps_lng || !p.has_timestamp || !p.taken_at)
+  );
   items.push({
     key: 'forced_photos',
-    label: 'Mandatory Install Photos (6 Categories)',
-    status: missingPhotos.length === 0 ? 'PASS' : 'FAIL',
+    label: hasBattery ? 'CER Photos incl. Battery Labelling' : 'CER Installer/Serial Photos',
+    status: missingPhotos.length === 0 && badMetadata.length === 0 ? 'PASS' : 'FAIL',
     detail:
-      missingPhotos.length === 0
-        ? missingGpsCount > 0
-          ? `All 6 categories uploaded (${missingGpsCount} photo warning: GPS missing).`
-          : 'All 6 required categories uploaded with GPS & timestamp.'
-        : `Missing photos: ${missingPhotos.join(', ')}`,
+      missingPhotos.length > 0
+        ? `Missing photos: ${missingPhotos.join(', ')}`
+        : badMetadata.length > 0
+          ? `${badMetadata.length} required photo(s) missing geolocation and/or time/date metadata.`
+          : 'All required CER photo categories uploaded with geolocation & timestamp.',
   });
 
   // 6. Equipment Serials match Design Qty
@@ -509,6 +514,23 @@ export function evaluateStcEvidencePack(bundle: JobBundle): StcValidationItem[] 
     detail: hasSig
       ? `Signed by ${install!.installer_signature_name} on ${install!.installer_signed_at!.slice(0, 10)}`
       : 'Installer signature and timestamp required.',
+  });
+
+  // 9. CER documents signed before creating STCs
+  const docs = install?.stc_documents_json ?? {};
+  const missingDocs: string[] = [];
+  if (!docs.designer_installer_statement) missingDocs.push('designer/installer compliance statement');
+  if (!docs.retailer_statement) missingDocs.push('retailer statement');
+  if (!docs.electrical_safety_certificate) missingDocs.push('certificate of electrical safety');
+  if (bundle.job.state === 'WA' && !docs.wa_notice_of_completion) missingDocs.push('WA Notice of Completion');
+  if (!docs.assignment_form_or_owner_rights) missingDocs.push('STC assignment form / owner rights confirmed');
+  items.push({
+    key: 'cer_documents',
+    label: 'CER Statements & Electrical Certificate',
+    status: missingDocs.length === 0 ? 'PASS' : 'FAIL',
+    detail: missingDocs.length === 0
+      ? 'Required statements/certificate recorded as signed/held.'
+      : `Missing: ${missingDocs.join(', ')}.`,
   });
 
   return items;

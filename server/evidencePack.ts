@@ -203,7 +203,8 @@ export function buildEvidencePack(input: {
   const notes = [
     'Photo files are the original uploaded bytes (no recompression); embedded EXIF is preserved where the camera wrote it.',
     'GPS/timestamp values in this manifest are the stored evidence_photos columns. EXIF values win at upload; device-claimed values are the fallback. The schema does not record which source supplied a stored value.',
-    'Missing EXIF/GPS/timestamp is a warning, not proof a photo is invalid.',
+    'CER requires time/date metadata and geolocation on evidence photos; missing metadata is listed as a blocker.',
+    'Pack is for manual REC Registry / STC-agent submission; SolarOps does not auto-submit. Keep CER documents available for 5 years.',
   ];
   if (failedDownloads.length > 0) {
     notes.push(
@@ -276,6 +277,7 @@ export function buildEvidencePack(input: {
     evidenceWarnings: readiness.warnings,
     serialCoverage: readiness.serialCoverage,
     serialLabelPhotos: readiness.serialLabelPhotos,
+    stcDocuments: bundle.install?.stc_documents_json ?? {},
     totalSerials: readiness.totalSerials,
   };
 
