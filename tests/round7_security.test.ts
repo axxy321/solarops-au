@@ -78,8 +78,8 @@ const LEGACY_SECRET = 'LegacyMonitoringSecret123';
       user('u-owner-b', 'auth-owner-b', 'company-b', 'OWNER'),
     ],
     companies: [
-      { id: 'company-a', name: 'Company A', abn: '12345678012', email: 'a@example.test', phone: '0400000000', stc_price_aud: 39, next_job_seq: 1003, next_invoice_seq: 1001 },
-      { id: 'company-b', name: 'Company B', abn: '12345678012', email: 'b@example.test', phone: '0400000000', stc_price_aud: 39, next_job_seq: 1003, next_invoice_seq: 1001 },
+      { id: 'company-a', name: 'Company A', abn: '12345678012', email: 'a@example.test', phone: '0400000000', stc_price_aud: 39, next_job_seq: 1003, next_invoice_seq: 1001, created_at: '2026-03-01T00:00:00Z' },
+      { id: 'company-b', name: 'Company B', abn: '12345678012', email: 'b@example.test', phone: '0400000000', stc_price_aud: 39, next_job_seq: 1003, next_invoice_seq: 1001, created_at: '2026-03-01T00:00:00Z' },
     ],
     customers: [
       { id: 'customer-a', company_id: 'company-a', first_name: 'A', last_name: 'Customer', email: 'a.customer@example.test', phone: '0400000000', address: '1 Test Street', suburb: 'Sydney', state: 'NSW', postcode: '2000', deleted_at: null },

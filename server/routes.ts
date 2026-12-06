@@ -858,7 +858,10 @@ export function createApiRouter(): Router {
       return res.json({
         authUser: req.authUser,
         isPlatformAdmin: isPlatformAdmin(req.authUser),
-        memberships: memberships || [],
+        memberships: (memberships || []).map((m: Row) => ({
+          ...m,
+          billing: m.company ? billingAccessForCompany(m.company as Row) : null,
+        })),
         pendingInvites: pendingInvites || [],
       });
     } catch (err) {
@@ -1651,7 +1654,7 @@ export function createApiRouter(): Router {
       .gte('created_at', monthStart.toISOString());
     const jobDecision = jobDecisionForCompany(req.company as Row, jobsThisMonth ?? 0);
     if (!jobDecision.allowed) {
-      return res.status(403).json({ code: jobDecision.code, error: jobDecision.reason });
+      return res.status(jobDecision.code === 'JOB_LIMIT_REACHED' ? 403 : 402).json({ code: jobDecision.code === 'JOB_LIMIT_REACHED' ? jobDecision.code : 'BILLING_REQUIRED', billingCode: jobDecision.code, error: jobDecision.reason, billing: jobDecision });
     }
 
     const nextSeq = req.company!.next_job_seq || 1001;

@@ -134,6 +134,7 @@ describe('money derivation from DB rows', () => {
 describe('billing enforcement mapping', () => {
   const legacy = {
     id: 'c1',
+    created_at: '2026-12-05T00:00:00.000Z',
     subscription_plan: 'FREE_TRIAL',
     subscription_status: 'INACTIVE',
     trial_ends_at: null,

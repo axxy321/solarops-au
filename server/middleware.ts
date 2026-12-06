@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { getAdminClient, verifySupabaseToken, formatDbError } from './supabase.ts';
 import { hasPermission, PermissionAction } from '../src/shared/compliance.ts';
 import type { Company, CompanyUser } from '../src/shared/types.ts';
+import { billingAccessForCompany, type Row } from './gapClosure.ts';
 
 export interface AuthedRequest extends Request {
   authUser?: { authId: string; email: string; aal?: string };
@@ -140,6 +141,34 @@ export async function requireCompany(req: AuthedRequest, res: Response, next: Ne
     req.companyUser = member;
     req.company = company as Company;
     req.companyId = member.company_id;
+
+    // Billing blocker: a workspace with no bought plan (trial expired,
+    // inactive, paused/canceled, or past-due grace expired) is read-only.
+    // Reads, PDFs and data export (GET) stay available; buying a plan,
+    // data requests, company settings and platform reference edits are
+    // exempt so the workspace can always recover or leave.
+    const method = (req.method || 'GET').toUpperCase();
+    const path = req.path || '';
+    const billingExempt =
+      method === 'GET' ||
+      method === 'HEAD' ||
+      method === 'OPTIONS' ||
+      path === '/billing/paddle/checkout' ||
+      path === '/settings/data-requests' ||
+      path === '/settings/company' ||
+      path.startsWith('/reference/') ||
+      path === '/setup/seed-reference';
+    if (!billingExempt) {
+      const billing = billingAccessForCompany(company as unknown as Row);
+      if (!billing.allowed) {
+        return res.status(402).json({
+          code: 'BILLING_REQUIRED',
+          billingCode: billing.code,
+          error: `${billing.reason} Buy a plan to continue making changes. Your existing data stays readable and exportable.`,
+          billing,
+        });
+      }
+    }
     return next();
   } catch (err) {
     const mapped = formatDbError(err);

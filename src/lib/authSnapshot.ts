@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import type { Company, CompanyUser } from '../shared/types.ts';
+import type { BillingAccess, Company, CompanyUser } from '../shared/types.ts';
 import { setAuthContext } from './api.ts';
 import { decodeAalClaim, wasMfaRequired } from './mfaGate.ts';
 
@@ -23,6 +23,7 @@ import { decodeAalClaim, wasMfaRequired } from './mfaGate.ts';
 
 export interface MembershipWithCompany extends CompanyUser {
   company: Company;
+  billing?: BillingAccess | null;
 }
 
 export interface OptimisticAuth {

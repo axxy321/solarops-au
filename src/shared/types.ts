@@ -99,6 +99,17 @@ export interface StcDocumentsChecklist {
   assignment_form_or_owner_rights: boolean;
 }
 
+export interface BillingAccess {
+  allowed: boolean;
+  code: string;
+  reason: string;
+  status: string;
+  planId: string | null;
+  accessUntil: string | null;
+  grandfathered?: boolean;
+  warning?: string;
+}
+
 export interface Company {
   id: string;
   name: string;

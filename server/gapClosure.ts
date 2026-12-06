@@ -397,19 +397,38 @@ export function subscriptionStateFromCompany(company: Row): SubscriptionState {
 }
 
 /**
- * Companies created before billing enforcement existed have plan FREE_TRIAL,
- * status INACTIVE and no trial dates. They are grandfathered (allowed, with
- * an explicit code) instead of being locked out by a deploy. Once a trial
- * end date or a Paddle subscription exists, real enforcement applies.
+ * Explicit grandfathering only: workspaces created before billing
+ * enforcement shipped (cutoff below), or company IDs the operator lists in
+ * BILLING_GRANDFATHERED_COMPANY_IDS, with plan FREE_TRIAL / status INACTIVE
+ * and no trial dates or Paddle subscription. A workspace created on/after
+ * the cutoff in that same shape is NOT grandfathered — it is blocked with
+ * NO_SUBSCRIPTION until a plan is bought. Once a trial end date or a
+ * Paddle subscription exists, real enforcement applies either way.
  */
-export function isLegacyGrandfathered(company: Row): boolean {
+export const BILLING_ENFORCEMENT_CUTOFF = '2026-12-06T00:00:00.000Z';
+
+export function isLegacyGrandfathered(
+  company: Row,
+  env: Record<string, string | undefined> = process.env
+): boolean {
   const state = subscriptionStateFromCompany(company);
-  return (
-    state.status === 'INACTIVE' &&
-    !state.trialEndsAt &&
-    !state.paddleSubscriptionId &&
-    !state.paddleCustomerId
+  if (
+    state.status !== 'INACTIVE' ||
+    state.trialEndsAt ||
+    state.paddleSubscriptionId ||
+    state.paddleCustomerId
+  ) {
+    return false;
+  }
+  const allowlisted = new Set(
+    (env.BILLING_GRANDFATHERED_COMPANY_IDS || '')
+      .split(',')
+      .map((value) => value.trim())
+      .filter(Boolean)
   );
+  if (company?.id && allowlisted.has(String(company.id))) return true;
+  const createdAt = company?.created_at ? Date.parse(String(company.created_at)) : NaN;
+  return !Number.isNaN(createdAt) && createdAt < Date.parse(BILLING_ENFORCEMENT_CUTOFF);
 }
 
 export function billingAccessForCompany(
@@ -422,7 +441,7 @@ export function billingAccessForCompany(
       allowed: true,
       code: 'LEGACY_GRANDFATHERED',
       reason:
-        'This workspace predates trial/billing enforcement and has no trial end date or Paddle subscription recorded, so access is not blocked.',
+        'This workspace is explicitly grandfathered (created before billing enforcement or operator-allowlisted) and has no trial end date or Paddle subscription recorded, so access is not blocked.',
       status: state.status,
       planId: state.planId,
       accessUntil: null,

@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './lib/authContext.tsx';
 import { readStoredSession } from './lib/authSnapshot.ts';
 import { resolveAuthRouteState } from './lib/authRouting.ts';
 import { AppLayout } from './components/Layout.tsx';
+import { BillingBlockerModal } from './components/BillingBlockerModal.tsx';
 import { LandingPage } from './pages/LandingPage.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
 import { OnboardingPage } from './pages/OnboardingPage.tsx';
@@ -176,6 +177,13 @@ const AppRoutes: React.FC = () => {
       <Route
         path="/*"
         element={(
+          <>
+          {activeMembership?.billing && (
+            <BillingBlockerModal
+              billing={activeMembership.billing}
+              canManageBilling={activeMembership.role === 'OWNER'}
+            />
+          )}
           <AppLayout>
             <Routes>
               <Route path="/dashboard" element={<DashboardPage />} />
@@ -200,6 +208,7 @@ const AppRoutes: React.FC = () => {
               <Route path="*" element={<Navigate to={defaultRoute} replace />} />
             </Routes>
           </AppLayout>
+          </>
         )}
       />
     </Routes>

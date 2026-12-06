@@ -230,6 +230,9 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (!res.ok) {
+    if (res.status === 402 && json.code === 'BILLING_REQUIRED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('solarops:billing-required'));
+    }
     throw new ApiError(
       String(json.error || `Request failed (${res.status})`),
       res.status,
