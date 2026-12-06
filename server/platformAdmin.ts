@@ -9,6 +9,8 @@ export interface PlatformIntegrationConfig {
   paddleConfigured: boolean;
   paddleEnvironment: string;
   resendConfigured: boolean;
+  smtpConfigured?: boolean;
+  emailConfigured?: boolean;
   customerEmailReady: boolean;
   xeroConfigured: boolean;
 }
@@ -229,6 +231,8 @@ export function buildPlatformAdminOverview(
         Boolean(nullableText(company.paddle_subscription_id)),
       ).length,
       resendConfigured: integrationConfig.resendConfigured,
+      smtpConfigured: Boolean(integrationConfig.smtpConfigured),
+      emailConfigured: Boolean(integrationConfig.emailConfigured ?? integrationConfig.resendConfigured),
       customerEmailReady: integrationConfig.customerEmailReady,
       xeroConfigured: integrationConfig.xeroConfigured,
       xeroConnectedCompanies,
@@ -363,6 +367,8 @@ export function registerPlatformAdminRoutes(router: Router): void {
               paddleConfigured: config.paddleConfigured,
               paddleEnvironment: config.paddleEnvironment,
               resendConfigured: config.resendConfigured,
+              smtpConfigured: config.smtpConfigured,
+              emailConfigured: config.emailConfigured,
               customerEmailReady: config.email.customerEmailReady,
               xeroConfigured: config.xeroConfigured,
             },

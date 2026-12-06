@@ -210,7 +210,7 @@ export function PrivacyPage() {
           also be disclosed to service providers the operator uses to run
           SolarOps AU — including hosting, database, file-storage, email,
           payment and, where a customer business connects it, accounting
-          providers (for example Supabase, Vercel, Resend, Paddle and Xero) —
+          providers (for example Supabase, Vercel, GoDaddy Professional Email (Titan SMTP), Paddle and Xero) —
           only as needed for them to provide their services.
           {operator.serviceProviders &&
             ` Current provider and sub-processor details: ${operator.serviceProviders}`}

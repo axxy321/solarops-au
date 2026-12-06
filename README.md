@@ -12,7 +12,7 @@ SolarOps AU is a production multi-tenant SaaS + offline Installer PWA engineered
 - **Backend**: Express (`server.ts`), Zod validation on frontend & backend, `pdf-lib` real server-side PDF generation
 - **Database, Auth & Private Storage**: Supabase PostgreSQL (strict `company_id` Row Level Security), Supabase Auth, Supabase Storage (`solarops-private` bucket with signed URLs only)
 - **Billing**: Paddle Billing API (sandbox by default, HMAC-SHA256 webhook verification)
-- **Email**: Resend transactional emails (Handover Packs & Team Invites)
+- **Email**: SMTP transactional emails (GoDaddy Professional Email/Titan; Resend fallback only) (Handover Packs & Team Invites)
 - **Accounting**: Xero OAuth with signed state + AES-256-GCM encrypted token storage; invoice/payment sync only reports success when Xero returns an ID (truthful `Not connected` until configured)
 - **Testing**: Vitest unit & PDF test suite
 

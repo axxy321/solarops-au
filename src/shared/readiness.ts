@@ -26,6 +26,9 @@ export interface OperatorPublicConfig {
 
 export interface EmailSenderStatus {
   configured: boolean;
+  provider: 'smtp' | 'resend' | 'none';
+  smtpConfigured: boolean;
+  resendConfigured: boolean;
   sender: string;
   senderDomain: string | null;
   validSender: boolean;
@@ -115,12 +118,21 @@ export function parseSenderAddress(sender: string): string | null {
   return address.toLowerCase();
 }
 
+export function smtpConfigured(env: EnvLike): boolean {
+  return Boolean(clean(env.SMTP_HOST) && clean(env.SMTP_USER) && clean(env.SMTP_PASS));
+}
+
 export function emailSenderStatus(env: EnvLike): EmailSenderStatus {
-  const configured = Boolean(clean(env.RESEND_API_KEY));
-  const sender = clean(env.RESEND_FROM_EMAIL) || 'SolarOps AU <onboarding@resend.dev>';
+  const smtp = smtpConfigured(env);
+  const resend = Boolean(clean(env.RESEND_API_KEY));
+  const provider = smtp ? 'smtp' : resend ? 'resend' : 'none';
+  const configured = provider !== 'none';
+  const sender = smtp
+    ? clean(env.SMTP_FROM) || `SolarOps AU <${clean(env.SMTP_USER)}>`
+    : clean(env.RESEND_FROM_EMAIL) || 'SolarOps AU <onboarding@resend.dev>';
   const address = parseSenderAddress(sender);
   const senderDomain = address?.split('@')[1] || null;
-  const ownerOnly = senderDomain === 'resend.dev';
+  const ownerOnly = provider === 'resend' && senderDomain === 'resend.dev';
   const validSender = Boolean(address);
   let warning: string | null = null;
   if (!configured) warning = 'Email delivery is not configured yet.';
@@ -131,13 +143,13 @@ export function emailSenderStatus(env: EnvLike): EmailSenderStatus {
   }
   return {
     configured,
+    provider,
+    smtpConfigured: smtp,
+    resendConfigured: resend,
     sender,
     senderDomain,
     validSender,
     ownerOnly,
-    // A non-resend.dev sender still needs DNS verification in Resend; this
-    // flag means the software configuration is shaped for customer email,
-    // not that DNS has been proven from here.
     customerEmailReady: configured && validSender && !ownerOnly,
     warning,
   };

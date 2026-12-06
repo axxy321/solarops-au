@@ -314,7 +314,7 @@ export function buildTestEmail(params: { companyName: string; recipientEmail: st
     subject: `SolarOps AU Email Delivery Test — ${params.companyName}`,
     html: renderEmailLayout({
       title: 'Email Delivery Verified',
-      preheader: 'Resend transactional email is active for your SolarOps AU workspace.',
+      preheader: 'Transactional email is active for your SolarOps AU workspace.',
       bodyHtml: `
         <p style="margin:0 0 14px;">Transactional email delivery is active for <strong>${company}</strong>.</p>
         <p style="margin:0 0 14px;">This test email was delivered to <strong>${recipient}</strong>. You can now send OTP sign-in codes, password resets, quotes, handover packs, tax invoices, and team invitations directly from SolarOps AU.</p>

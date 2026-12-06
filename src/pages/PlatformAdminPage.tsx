@@ -74,6 +74,8 @@ interface PlatformOverview {
     paddleEnvironment: string;
     companiesWithPaddleSubscription: number;
     resendConfigured: boolean;
+    smtpConfigured?: boolean;
+    emailConfigured?: boolean;
     customerEmailReady: boolean;
     xeroConfigured: boolean;
     xeroConnectedCompanies: number;
@@ -273,7 +275,7 @@ export const PlatformAdminPage: React.FC = () => {
               <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div>Paddle configured: <strong>{yesNo(overview.integrationReadiness.paddleConfigured)}</strong> ({overview.integrationReadiness.paddleEnvironment})</div>
                 <div>Companies with Paddle subscription: <strong>{overview.integrationReadiness.companiesWithPaddleSubscription}</strong></div>
-                <div>Resend configured: <strong>{yesNo(overview.integrationReadiness.resendConfigured)}</strong></div>
+                <div>Email configured: <strong>{yesNo(overview.integrationReadiness.emailConfigured ?? overview.integrationReadiness.resendConfigured)}</strong> (SMTP: {yesNo(Boolean(overview.integrationReadiness.smtpConfigured))})</div>
                 <div>Customer email ready: <strong>{yesNo(overview.integrationReadiness.customerEmailReady)}</strong></div>
                 <div>Xero configured: <strong>{yesNo(overview.integrationReadiness.xeroConfigured)}</strong></div>
                 <div>Xero connected companies: <strong>{overview.integrationReadiness.xeroConnectedCompanies}</strong></div>

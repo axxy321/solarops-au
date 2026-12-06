@@ -681,6 +681,8 @@ export interface PublicAppConfig {
   paddleEnvironment: 'sandbox' | 'production';
   paddleConfigured: boolean;
   resendConfigured: boolean;
+  smtpConfigured: boolean;
+  emailConfigured: boolean;
   xeroConfigured: boolean;
   aiConfigured: boolean;
   operator: OperatorPublicConfig;

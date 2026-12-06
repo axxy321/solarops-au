@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
+import { emailSenderStatus } from '../src/shared/readiness.ts';
 import { getPaddleEnvironment } from './supabase.ts';
 import { createOAuthState, getIntegrationConfiguration } from './integrationLifecycle.ts';
 
@@ -170,43 +172,52 @@ export function getResendFromEmail(): string {
   return (process.env.RESEND_FROM_EMAIL || 'SolarOps AU <onboarding@resend.dev>').trim();
 }
 
+type SmtpTransport = { sendMail: (msg: Record<string, unknown>) => Promise<{ messageId?: string }> };
+let smtpTransportOverride: SmtpTransport | null = null;
+export function __setSmtpTransportForTests(t: SmtpTransport | null) { smtpTransportOverride = t; }
+
+function smtpTransport(): SmtpTransport {
+  if (smtpTransportOverride) return smtpTransportOverride;
+  const port = Number(process.env.SMTP_PORT || 465);
+  return nodemailer.createTransport({
+    host: (process.env.SMTP_HOST || '').trim(),
+    port: Number.isFinite(port) ? port : 465,
+    secure: String(process.env.SMTP_SECURE || 'true').toLowerCase() !== 'false',
+    auth: { user: (process.env.SMTP_USER || '').trim(), pass: process.env.SMTP_PASS || '' },
+  }) as unknown as SmtpTransport;
+}
+
 export async function sendTransactionalEmail(params: {
   to: string;
   subject: string;
   html: string;
   replyTo?: string;
   attachments?: Array<{ filename: string; content: Buffer }>;
-}): Promise<{ sent: boolean; configured: boolean; id?: string; reason?: string }> {
-  const apiKey = (process.env.RESEND_API_KEY || '').trim();
-  if (!apiKey) {
-    return {
-      sent: false,
-      configured: false,
-      reason: 'Email delivery is not configured yet.',
-    };
+}): Promise<{ sent: boolean; configured: boolean; id?: string; reason?: string; provider?: string }> {
+  const status = emailSenderStatus(process.env);
+  if (status.provider === 'smtp') {
+    try {
+      const info = await smtpTransport().sendMail({
+        from: status.sender, to: params.to, replyTo: params.replyTo,
+        subject: params.subject, html: params.html, attachments: params.attachments,
+      });
+      return { sent: true, configured: true, id: info.messageId, provider: 'smtp' };
+    } catch (err) {
+      return { sent: false, configured: true, provider: 'smtp', reason: err instanceof Error ? err.message : 'Failed to send email via SMTP.' };
+    }
   }
-
+  const apiKey = (process.env.RESEND_API_KEY || '').trim();
+  if (!apiKey) return { sent: false, configured: false, provider: 'none', reason: 'Email delivery is not configured yet.' };
   try {
     const resend = new Resend(apiKey);
-    const from = getResendFromEmail();
     const { data, error } = await resend.emails.send({
-      from,
-      to: [params.to],
-      replyTo: params.replyTo,
-      subject: params.subject,
-      html: params.html,
-      attachments: params.attachments,
+      from: getResendFromEmail(), to: [params.to], replyTo: params.replyTo,
+      subject: params.subject, html: params.html, attachments: params.attachments,
     });
-    if (error) {
-      return { sent: false, configured: true, reason: error.message };
-    }
-    return { sent: true, configured: true, id: data?.id };
+    if (error) return { sent: false, configured: true, provider: 'resend', reason: error.message };
+    return { sent: true, configured: true, id: data?.id, provider: 'resend' };
   } catch (err) {
-    return {
-      sent: false,
-      configured: true,
-      reason: err instanceof Error ? err.message : 'Failed to send email.',
-    };
+    return { sent: false, configured: true, provider: 'resend', reason: err instanceof Error ? err.message : 'Failed to send email.' };
   }
 }
 

@@ -645,9 +645,7 @@ export const LandingPage: React.FC = () => {
               <div className="rounded-xl border border-slate-200 p-6">
                 <h3 className="font-bold text-[#0B1F3A]">Customer email needs setup</h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Emailing quotes, invoices and reminders to customers requires a verified sending
-                  domain to be configured first. Until that setup is complete, download PDFs and
-                  send them from your own email.
+                  Quotes, invoices, reminders and sign-in codes are sent by SMTP from the SolarOps AU domain email once configured. If email delivery is not configured, download PDFs and send them from your own email.
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 p-6">

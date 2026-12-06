@@ -239,7 +239,7 @@ export const AuthPage: React.FC = () => {
   // visible, instead of letting the user tap a dead button (round 2,
   // bug 9). When config has not loaded yet, leave the buttons enabled and
   // let the server answer.
-  const emailUnavailable = Boolean(config && !config.resendConfigured && (mode === 'reset' || mode === 'otp'));
+  const emailUnavailable = Boolean(config && !config.emailConfigured && (mode === 'reset' || mode === 'otp'));
 
   return (
     <div className="min-h-screen grid lg:grid-cols-12 bg-slate-50">
@@ -577,8 +577,8 @@ export const AuthPage: React.FC = () => {
                   {emailUnavailable && (
                     <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                       {mode === 'reset'
-                        ? 'Password reset emails are not available until email delivery is configured. Ask your workspace admin to connect an email provider (Resend) in Settings.'
-                        : 'Email sign-in codes are not available until email delivery is configured. Ask your workspace admin to connect an email provider (Resend) in Settings.'}
+                        ? 'Password reset emails are not available until email delivery is configured. Ask your workspace admin to connect SMTP email in Settings.'
+                        : 'Email sign-in codes are not available until email delivery is configured. Ask your workspace admin to connect SMTP email in Settings.'}
                     </p>
                   )}
 

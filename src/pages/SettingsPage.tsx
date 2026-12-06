@@ -60,10 +60,14 @@ interface SettingsPayload {
       oauth: { configured: boolean; url?: string; reason?: string };
     };
     paddle: { configured: boolean; environment: string };
-    resend: {
+    email: {
       configured: boolean;
+      smtpConfigured?: boolean;
+      provider?: string;
       email?: {
         configured: boolean;
+        provider?: string;
+        smtpConfigured?: boolean;
         sender: string;
         senderDomain: string | null;
         validSender: boolean;
@@ -1354,36 +1358,36 @@ export const SettingsPage: React.FC = () => {
                 <h3 className="text-base font-bold text-[#0B1F3A]">Transactional Email</h3>
                 <span
                   className={`text-xs font-bold ${
-                    data.integrations.resend.configured ? 'text-emerald-700' : 'text-slate-500'
+                    data.integrations.email.configured ? 'text-emerald-700' : 'text-slate-500'
                   }`}
                 >
-                  {data.integrations.resend.configured ? 'Connected' : 'Not connected'}
+                  {data.integrations.email.configured ? 'Connected' : 'Not connected'}
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-600 leading-relaxed">
                 Powers Email OTP sign-in, password reset codes, quotes, handover packs, tax invoices, and team invitations.
               </p>
-              {data.integrations.resend.email && (
+              {data.integrations.email.email && (
                 <div className="mt-3 space-y-2 text-xs text-slate-600">
                   <p>
                     <span className="font-semibold">Sender:</span>{' '}
-                    <code className="break-all">{data.integrations.resend.email.sender}</code>
+                    <code className="break-all">{data.integrations.email.email.sender}</code>
                   </p>
                   <p>
                     Customer email:{' '}
-                    {data.integrations.resend.email.customerEmailReady
-                      ? 'sender domain is configured for customer email (domain must be verified in Resend)'
+                    {data.integrations.email.email.customerEmailReady
+                      ? 'ready for customer email via ' + (data.integrations.email.provider || 'email')
                       : 'not ready'}
                   </p>
-                  {data.integrations.resend.email.warning && (
+                  {data.integrations.email.email.warning && (
                     <p className="rounded border border-amber-200 bg-amber-50 p-2.5 text-amber-800">
-                      {data.integrations.resend.email.warning}
+                      {data.integrations.email.email.warning}
                     </p>
                   )}
                 </div>
               )}
             </div>
-            {data.integrations.resend.configured ? (
+            {data.integrations.email.configured ? (
               <button
                 type="button"
                 disabled={busy}

@@ -190,7 +190,7 @@ describe('landing transparency', () => {
   it('discloses email, Xero, Paddle, data exit and support limits', async () => {
     const landing = await read('src/pages/LandingPage.tsx');
     expect(landing).toContain('Customer email needs setup');
-    expect(landing).toContain('verified sending');
+    expect(landing).toContain('SMTP from the SolarOps AU domain email');
     expect(landing).toContain('connect its own Xero organisation');
     expect(landing).toContain('sales and bank account codes');
     expect(landing).toContain('Verify your first invoice and payment sync');

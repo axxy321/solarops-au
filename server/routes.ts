@@ -646,7 +646,7 @@ export function createApiRouter(): Router {
         storageBucketReady: false,
         optionalIntegrations: {
           paddle: cfg.paddleConfigured,
-          resend: cfg.resendConfigured,
+          email: cfg.emailConfigured, smtp: cfg.smtpConfigured, resend: cfg.resendConfigured,
           xero: cfg.xeroConfigured,
         },
       });
@@ -673,7 +673,7 @@ export function createApiRouter(): Router {
         storageBucketReady,
         optionalIntegrations: {
           paddle: cfg.paddleConfigured,
-          resend: cfg.resendConfigured,
+          email: cfg.emailConfigured, smtp: cfg.smtpConfigured, resend: cfg.resendConfigured,
           xero: cfg.xeroConfigured,
         },
       });
@@ -685,7 +685,7 @@ export function createApiRouter(): Router {
         storageBucketReady: false,
         optionalIntegrations: {
           paddle: cfg.paddleConfigured,
-          resend: cfg.resendConfigured,
+          email: cfg.emailConfigured, smtp: cfg.smtpConfigured, resend: cfg.resendConfigured,
           xero: cfg.xeroConfigured,
         },
       });
@@ -703,7 +703,7 @@ export function createApiRouter(): Router {
     }
   });
 
-  // Real Supabase Auth registration + Resend OTP Login & Password Reset
+  // Real Supabase Auth registration + email OTP Login & Password Reset
   const registerSchema = z.object({
     email: z.string().trim().email('Valid work email is required'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
@@ -742,8 +742,8 @@ export function createApiRouter(): Router {
         const status = msg.toLowerCase().includes('already') ? 409 : 400;
         return res.status(status).json({ error: msg });
       }
-      // Send non-blocking welcome email when Resend is configured
-      if (getPublicAppConfig().resendConfigured) {
+      // Send non-blocking welcome email when email is configured
+      if (getPublicAppConfig().emailConfigured) {
         const appUrl = (process.env.APP_URL || '').replace(/\/$/, '');
         const welcome = buildWelcomeEmail({ appUrl });
         void sendTransactionalEmail({ to: email, subject: welcome.subject, html: welcome.html });
@@ -760,7 +760,7 @@ export function createApiRouter(): Router {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Valid email is required.' });
     }
-    if (!getPublicAppConfig().resendConfigured) {
+    if (!getPublicAppConfig().emailConfigured) {
       return res.status(503).json({
         error: 'Email sign-in is not available until email delivery is configured.',
       });
@@ -827,7 +827,7 @@ export function createApiRouter(): Router {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Valid email is required.' });
     }
-    if (!getPublicAppConfig().resendConfigured) {
+    if (!getPublicAppConfig().emailConfigured) {
       return res.status(503).json({
         error: 'Password reset emails are not available until email delivery is configured.',
       });
@@ -1416,8 +1416,15 @@ export function createApiRouter(): Router {
           configured: getPublicAppConfig().paddleConfigured,
           environment: getPublicAppConfig().paddleEnvironment,
         },
+        email: {
+          configured: getPublicAppConfig().emailConfigured,
+          smtpConfigured: getPublicAppConfig().smtpConfigured,
+          provider: getPublicAppConfig().email.provider,
+          email: getPublicAppConfig().email,
+        },
+        // Back-compat alias for older clients.
         resend: {
-          configured: getPublicAppConfig().resendConfigured,
+          configured: getPublicAppConfig().emailConfigured,
           email: getPublicAppConfig().email,
         },
         operator: getPublicAppConfig().operator,
