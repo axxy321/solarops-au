@@ -36,11 +36,10 @@ export const OnboardingPage: React.FC = () => {
 
   useEffect(() => {
     if (!schemaNotInitialized || sqlData) return;
-    fetch('/api/setup/sql')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) setSqlData(data);
-      })
+    // /setup/sql requires auth — apiFetch attaches the session token;
+    // a bare fetch 401s and the Copy Setup SQL button never appears.
+    apiFetch<{ schemaSql: string; seedSql: string; combinedSql: string }>('/setup/sql')
+      .then((data) => setSqlData(data))
       .catch(() => {});
   }, [schemaNotInitialized, sqlData]);
 

@@ -163,7 +163,7 @@ export const DashboardPage: React.FC = () => {
             </Link>
 
             <Link
-              to="/settings"
+              to="/settings?tab=accreditations"
               className="group p-6 hover:bg-slate-50/80 transition-colors"
             >
               <div className="flex items-center justify-between">

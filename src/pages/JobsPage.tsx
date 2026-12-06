@@ -108,6 +108,16 @@ export const JobsPage: React.FC = () => {
     load();
   }, [load]);
 
+  // Keep filters in sync when navigating to /jobs?q=... / ?status=... /
+  // ?create=1 while already on this page (global search, dashboard cards):
+  // React Router reuses this component, so useState initialisers alone
+  // would ignore the new URL.
+  useEffect(() => {
+    setSearch(searchParams.get('q') || '');
+    setStatusFilter(searchParams.get('status') || 'ALL');
+    if (searchParams.get('create') === '1') setCreateOpen(true);
+  }, [searchParams]);
+
   // The Create Job modal must never decide "no customers" from a list that
   // is still loading (or stale from an earlier visit): refresh the customer
   // list every time the modal opens, so a customer created moments ago —

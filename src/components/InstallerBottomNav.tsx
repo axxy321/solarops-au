@@ -51,7 +51,10 @@ export const InstallerBottomNav: React.FC = () => {
         <button
           key={k}
           type="button"
-          onClick={() => navigate(`/installs?tab=${k}`)}
+          onClick={() => {
+            const jobId = searchParams.get('jobId');
+            navigate(jobId ? `/installs?tab=${k}&jobId=${encodeURIComponent(jobId)}` : `/installs?tab=${k}`);
+          }}
           className={`flex flex-col items-center justify-center min-h-[44px] ${
             activeTab === k ? 'text-[#0B1F3A] font-bold' : 'text-slate-500'
           }`}

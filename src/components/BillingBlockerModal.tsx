@@ -99,7 +99,7 @@ export const BillingBlockerModal: React.FC<{
         )}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <a
-            href="/settings"
+            href="/settings?tab=security"
             className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             Settings &amp; data export

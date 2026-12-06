@@ -153,7 +153,11 @@ export function mfaStatusLabel(available: boolean, factors: MfaFactorSummary[]):
 
 export const SettingsPage: React.FC = () => {
   const { refreshProfile, supabase, session } = useAuth();
-  const [tab, setTab] = useState<SettingsTab>('profile');
+  const [tab, setTab] = useState<SettingsTab>(() => {
+    const requested = new URLSearchParams(window.location.search).get('tab');
+    const valid: SettingsTab[] = ['profile','security','team','accreditations','equipment','pricebook','integrations','billing'];
+    return valid.includes(requested as SettingsTab) ? (requested as SettingsTab) : 'profile';
+  });
   // Seed from the list cache so revisits render the last-known settings
   // instantly instead of a skeleton (round 4, bug 1) — same pattern as
   // Dashboard/Customers. The background load revalidates.
