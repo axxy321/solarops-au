@@ -948,7 +948,7 @@ ${paymentLines.length ? `<p>${paymentLines.map(escapeHtml).join('<br>')}</p>` : 
       return res.json({
         migrationRequired,
         tasks: tasks.rows,
-        communications: communications.rows,
+        communications: communications.rows.filter((row) => !String(row.subject || '').startsWith('[growth:')),
         scheduleEvents: scheduleEvents.rows,
         inventory: inventory.rows,
         reservations: reservations.rows,

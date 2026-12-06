@@ -737,8 +737,14 @@ export function sanitizeExportRows(table: string, rows: Row[]): Row[] {
   const strip = new Set(EXPORT_STRIP_FIELDS[table] || []);
   return rows.map((row) => {
     const out: Row = {};
+    // Growth state lives in communication_logs JSON bodies; portal-link
+    // bodies contain token hashes and must never leave in an export.
+    const growthRow =
+      table === 'communication_logs' && String(row.subject || '').startsWith('[growth:');
     for (const [k, v] of Object.entries(row)) {
-      if (!strip.has(k)) out[k] = v;
+      if (strip.has(k)) continue;
+      if (growthRow && k === 'body') continue;
+      out[k] = v;
     }
     return out;
   });

@@ -18,6 +18,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  TrendingUp,
   Users,
   Wrench,
   X,
@@ -58,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Care & Workspace',
     items: [
+      { to: '/growth', label: 'Growth', icon: TrendingUp },
       { to: '/service', label: 'Service', icon: Wrench },
       { to: '/complaints', label: 'Complaints', icon: AlertCircle },
       { to: '/settings', label: 'Settings', icon: Settings },
@@ -78,6 +80,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/stc': 'STC Claims',
   '/handovers': 'Handovers',
   '/invoices': 'Invoices',
+  '/growth': 'Growth',
   '/service': 'Service',
   '/complaints': 'Complaints',
   '/settings': 'Settings',

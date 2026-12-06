@@ -20,9 +20,24 @@ interface DashboardData {
     openComplaints: number;
   };
   expiringAccreditations: Array<
-    Accreditation & { expiryInfo: { status: 'EXPIRED' | 'EXPIRING_SOON' | 'VALID'; daysRemaining: number } }
+    Accreditation & { expiryInfo: { status: 'EXPIRED' | 'EXPIRING_SOON' | 'VALID'; daysUntilChange: number } }
   >;
   recentJobs: Job[];
+  rebateAlerts?: Array<{
+    jobId: string;
+    jobNumber: string;
+    customerName: string;
+    changeDate: string;
+    currentFactor: number;
+    nextFactor: number;
+    batteryKwh: number;
+    currentStcs: number;
+    nextStcs: number;
+    stcsAtRisk: number;
+    valueAtRiskAud: number | null;
+    daysUntilChange: number;
+    severity: string;
+  }>;
 }
 
 export const DashboardPage: React.FC = () => {
@@ -197,9 +212,43 @@ export const DashboardPage: React.FC = () => {
                     <span className="font-mono text-xs font-semibold text-red-800 tabular-nums">
                       {acc.expiryInfo.status === 'EXPIRED'
                         ? `EXPIRED (${formatDateAU(acc.expiry_date)})`
-                        : `Expires in ${acc.expiryInfo.daysRemaining} days (${formatDateAU(acc.expiry_date)})`}
+                        : `Expires in ${acc.expiryInfo.daysUntilChange} days (${formatDateAU(acc.expiry_date)})`}
                     </span>
                   </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Battery rebate step-down alerts (only when the API sends them) */}
+          {data.rebateAlerts && data.rebateAlerts.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-amber-900 font-semibold text-sm">
+                  <AlertTriangle className="h-4 w-4 text-amber-700" />
+                  Battery Rebate Step-Down Alerts
+                </div>
+                <Link to="/growth" className="text-xs font-semibold text-[#0B1F3A] hover:underline">
+                  View Growth
+                </Link>
+              </div>
+              <div className="mt-3 divide-y divide-amber-200/70 text-sm">
+                {data.rebateAlerts.map((alert) => (
+                  <Link
+                    key={alert.jobId}
+                    to={`/jobs/${alert.jobId}`}
+                    className="py-2 flex flex-wrap items-center justify-between gap-2 hover:underline"
+                  >
+                    <span className="font-medium text-amber-950">
+                      {alert.jobNumber} · {alert.customerName} · {alert.batteryKwh} kWh battery
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-amber-800 tabular-nums">
+                      Factor {alert.currentFactor} → {alert.nextFactor} on {formatDateAU(alert.changeDate)} (
+                      {alert.daysUntilChange} {alert.daysUntilChange === 1 ? 'day' : 'days'}) · {alert.stcsAtRisk} STCs
+                      at risk
+                      {alert.valueAtRiskAud != null ? ` · ${formatAud(alert.valueAtRiskAud)}` : ''}
+                    </span>
+                  </Link>
                 ))}
               </div>
             </div>

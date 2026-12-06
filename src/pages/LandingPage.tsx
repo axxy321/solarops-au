@@ -86,6 +86,11 @@ export const WHAT_WE_PROVIDE = [
   ['Service and warranty', 'Service jobs, warranty records, complaints and response deadlines.'],
   ['Team roles', 'Owner, Admin, Sales, Finance and Installer access; installers see assigned jobs.'],
   ['Import, export and reports', 'CSV import with preview, structured data export and operations reports.'],
+  ['Rebate deadline and repricing alerts', 'Alerts flag recorded rebate/scheme deadlines and quotes that may need repricing review. Verify current rules and eligibility yourself — prices are never changed for you.'],
+  ['Follow-up queue', 'Day 1, Day 3 and Day 7 quote/lead follow-up drafts in one queue. You review and send each draft yourself; only contact people with consent and honour opt-outs.'],
+  ['Customer status portal link', 'Share a customer status link so the customer can view their job progress. You choose when to share it.'],
+  ['Review and referral drafts', 'Post-handover review and referral request drafts for you to review and send manually — nothing is sent for you.'],
+  ['Battery retrofit reactivation', 'A list of past solar customers who may suit a battery retrofit, with draft outreach you review and send yourself, subject to consent and opt-outs.'],
   ['AI assist', 'AI evidence-photo QC assist, follow-up drafts and job next-actions. AI never auto-approves STC claims or auto-sends messages — a person reviews and signs off.'],
 ] as const;
 

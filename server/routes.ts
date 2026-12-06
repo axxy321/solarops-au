@@ -76,6 +76,7 @@ import {
   verifyOAuthState,
 } from './integrationLifecycle.ts';
 import { registerGapRoutes } from './gapRoutes.ts';
+import { loadGrowthRebateAlerts, registerGrowthRoutes } from './growthRoutes.ts';
 import { registerCsvImportRoutes } from './csvImport.ts';
 import { registerCronBackupRoute } from './cronBackup.ts';
 import { registerPlatformAdminRoutes } from './platformAdmin.ts';
@@ -1302,6 +1303,15 @@ export function createApiRouter(): Router {
         .map((a) => ({ ...a, expiryInfo: getAccreditationExpiryStatus(a.expiry_date) }))
         .filter((a) => a.expiryInfo.status === 'EXPIRED' || a.expiryInfo.status === 'EXPIRING_SOON');
 
+      const rebateAlerts = await loadGrowthRebateAlerts(
+        admin,
+        cid,
+        req.company?.stc_price_aud !== null && req.company?.stc_price_aud !== undefined
+          ? Number(req.company.stc_price_aud)
+          : null,
+        jobs as Row[]
+      );
+
       return res.json({
         kpis: {
           jobsThisMonth,
@@ -1313,8 +1323,14 @@ export function createApiRouter(): Router {
           overdueInvoices,
           accreditationsExpiringSoon: expiringAccreditations.length,
           openComplaints: openComplaints.length,
+          rebateAlertCount: rebateAlerts.length,
+          rebateValueAtRiskAud:
+            req.company?.stc_price_aud === null || req.company?.stc_price_aud === undefined
+              ? null
+              : round2(rebateAlerts.reduce((sum, alert) => sum + (alert.valueAtRiskAud || 0), 0)),
         },
         expiringAccreditations,
+        rebateAlerts,
         recentJobs: jobs.slice(0, 12),
       });
     } catch (err) {
@@ -4122,6 +4138,9 @@ export function createApiRouter(): Router {
   registerGapRoutes(router, {
     requireAccessibleJob: requireAccessibleJob as never,
     loadAuthorizedJobBundle,
+  });
+  registerGrowthRoutes(router, {
+    requireAccessibleJob: requireAccessibleJob as never,
   });
   registerCsvImportRoutes(router);
   registerCronBackupRoute(router);

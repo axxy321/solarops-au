@@ -32,6 +32,8 @@ import { PrivacyPage, TermsPage } from './pages/LegalPage.tsx';
 import { StcTrustPage } from './pages/StcTrustPage.tsx';
 import { ManualPage } from './pages/ManualPage.tsx';
 import { MfaChallengePage } from './pages/MfaChallengePage.tsx';
+import { GrowthPage } from './pages/GrowthPage.tsx';
+import { CustomerPortalPage } from './pages/CustomerPortalPage.tsx';
 
 const AppRoutes: React.FC = () => {
   const {
@@ -130,6 +132,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/manual" element={<ManualPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
+        <Route path="/portal/:token" element={<CustomerPortalPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
@@ -149,6 +152,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/manual" element={<ManualPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
+        <Route path="/portal/:token" element={<CustomerPortalPage />} />
         <Route path="*" element={<Navigate to="/onboarding" replace />} />
       </Routes>
     );
@@ -207,6 +211,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/manual" element={<ManualPage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
+        <Route path="/portal/:token" element={<CustomerPortalPage />} />
+        <Route path="/growth" element={<GrowthPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin/reference" element={<ReferenceAdminPage />} />
               <Route path="*" element={<Navigate to={defaultRoute} replace />} />
