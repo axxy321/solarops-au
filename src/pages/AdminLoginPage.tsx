@@ -18,7 +18,7 @@ const ACCESS_DENIED_KEY = 'solarops:admin-access-denied';
  * workspace login can never linger on the admin side.
  */
 export const AdminLoginPage: React.FC = () => {
-  const { config, supabase, session, platformAdmin, profileResolved, signOut } = useAuth();
+  const { config, supabase, session, platformAdmin, platformAdminResolved, profileResolved, signOut } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,10 +48,10 @@ export const AdminLoginPage: React.FC = () => {
   // MFA challenge, which replaces this page until it passes): go
   // straight to the admin dashboard.
   useEffect(() => {
-    if (session && profileResolved && platformAdmin) {
+    if (session && profileResolved && platformAdminResolved && platformAdmin) {
       navigate('/admin', { replace: true });
     }
-  }, [session, profileResolved, platformAdmin, navigate]);
+  }, [session, profileResolved, platformAdminResolved, platformAdmin, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,8 +118,8 @@ export const AdminLoginPage: React.FC = () => {
     }
   };
 
-  const checkingSession = Boolean(session && !profileResolved);
-  const signedInNotAdmin = Boolean(session && profileResolved && !platformAdmin && !busy);
+  const checkingSession = Boolean(session && (!profileResolved || !platformAdminResolved));
+  const signedInNotAdmin = Boolean(session && profileResolved && platformAdminResolved && !platformAdmin && !busy);
 
   return (
     <div className="min-h-screen bg-[#0B1F3A] flex flex-col">

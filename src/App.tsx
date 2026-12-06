@@ -46,6 +46,7 @@ const AppRoutes: React.FC = () => {
     schemaNotInitialized,
     activeMembership,
     platformAdmin,
+    platformAdminResolved,
     mfaRequired,
     refreshProfile,
     signOut,
@@ -145,7 +146,18 @@ const AppRoutes: React.FC = () => {
         <Route path="/admin/login" element={<AdminLoginPage />} />
         {platformAdmin && <Route path="/admin" element={<PlatformAdminPage />} />}
         {!platformAdmin && (
-          <Route path="/admin" element={<Navigate to="/admin/login" replace />} />
+          <Route
+            path="/admin"
+            element={
+              platformAdminResolved ? (
+                <Navigate to="/admin/login" replace />
+              ) : (
+                <div className="min-h-screen flex items-center justify-center bg-slate-50" role="status" aria-live="polite">
+                  <p className="text-xs font-semibold text-slate-600">Checking admin access…</p>
+                </div>
+              )
+            }
+          />
         )}
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
@@ -168,7 +180,7 @@ const AppRoutes: React.FC = () => {
         <Route
           path="/admin"
           element={
-            profileResolved ? (
+            platformAdminResolved ? (
               <Navigate to="/admin/login" replace />
             ) : (
               // Optimistic workspace render before /me returns: platform

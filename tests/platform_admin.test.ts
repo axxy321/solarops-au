@@ -347,3 +347,20 @@ describe('platform admin API and UI gating', () => {
     expect(landing).toContain('<Link to="/admin/login"');
   });
 });
+
+describe('admin access-denied flash guard', () => {
+  it('shows neutral checking state until /me resolves platform admin', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
+    const auth = read('src/lib/authContext.tsx');
+    const app = read('src/App.tsx');
+    const login = read('src/pages/AdminLoginPage.tsx');
+    expect(auth).toContain('platformAdminResolved');
+    expect(auth).toContain('setPlatformAdminResolved(true)');
+    expect(app).toContain('Checking admin access…');
+    expect(app).toContain('platformAdminResolved ?');
+    expect(login).toContain('!platformAdminResolved');
+    expect(login).toContain('platformAdminResolved && !platformAdmin');
+  });
+});
