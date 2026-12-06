@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, RefreshCw, X } from 'lucide-react';
@@ -34,7 +34,7 @@ export const EmptyState: React.FC<{
     <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-[#0B1F3A] mb-4">
       {icon}
     </div>
-    <h3 className="text-base font-semibold text-[#0B1F3A]">{title}</h3>
+    <h2 className="text-base font-semibold text-[#0B1F3A]">{title}</h2>
     <p className="mt-1.5 max-w-md text-sm text-slate-600 leading-relaxed">{description}</p>
     {actionLabel && onAction && (
       <button
@@ -53,6 +53,7 @@ export const ErrorState: React.FC<{ message: string; onRetry?: () => void }> = (
     initial={{ opacity: 0, y: -4 }}
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.18 }}
+    role="alert"
     className="rounded-xl border border-red-200 bg-red-50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
   >
     <div className="flex items-start gap-3">
@@ -76,7 +77,7 @@ export const ErrorState: React.FC<{ message: string; onRetry?: () => void }> = (
 );
 
 export const TableSkeleton: React.FC<{ rows?: number; cols?: number }> = ({ rows = 5, cols = 5 }) => (
-  <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+  <div role="status" aria-label="Loading" aria-busy="true" className="rounded-xl border border-slate-200 bg-white overflow-hidden">
     <div
       className="border-b border-slate-200 bg-slate-50 px-4 py-3 grid gap-4"
       style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
@@ -158,13 +159,23 @@ export const Modal: React.FC<{
   children: React.ReactNode;
   maxWidth?: string;
 }> = ({ open, title, onClose, children, maxWidth = 'max-w-xl' }) => {
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+      previouslyFocused?.focus?.();
+    };
   }, [open, onClose]);
 
   // Portal to body so transformed/backdrop-blur ancestors cannot become
@@ -183,6 +194,7 @@ export const Modal: React.FC<{
           className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/55 backdrop-blur-[2px] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
           role="dialog"
           aria-modal="true"
+          aria-labelledby={titleId}
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -192,12 +204,13 @@ export const Modal: React.FC<{
             className={`flex max-h-[calc(100dvh-2rem)] w-full ${maxWidth} flex-col rounded-xl border border-slate-200 bg-white shadow-xl`}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-              <h2 className="text-base font-bold text-[#0B1F3A]">{title}</h2>
+              <h2 id={titleId} className="text-base font-bold text-[#0B1F3A]">{title}</h2>
               <button
+                ref={closeRef}
                 type="button"
                 onClick={onClose}
-                aria-label="Close modal"
-                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                aria-label="Close dialog"
+                className="flex h-10 w-10 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>

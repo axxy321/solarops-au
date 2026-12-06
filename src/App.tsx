@@ -8,6 +8,7 @@ import { resolveAuthRouteState } from './lib/authRouting.ts';
 import { AppLayout } from './components/Layout.tsx';
 import { BillingBlockerModal } from './components/BillingBlockerModal.tsx';
 import { LandingPage } from './pages/LandingPage.tsx';
+import { NotFoundPage } from './pages/NotFoundPage.tsx';
 
 // Route-level code splitting: the landing page (SEO/LCP surface) stays in the
 // main bundle; every other page loads on demand.
@@ -150,7 +151,10 @@ const AppRoutes: React.FC = () => {
         <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/portal/:token" element={<CustomerPortalPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        {['/dashboard', '/jobs', '/jobs/:id', '/customers', '/quotes', '/dnsps', '/installs', '/stc', '/handovers', '/invoices', '/service', '/complaints', '/operations', '/growth', '/settings', '/admin/reference', '/onboarding'].map((path) => (
+          <Route key={path} path={path} element={<Navigate to="/login" replace />} />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     );
   }
@@ -183,7 +187,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/accept/:token" element={<AcceptancePage />} />
         <Route path="/portal/:token" element={<CustomerPortalPage />} />
-        <Route path="*" element={<Navigate to="/onboarding" replace />} />
+        <Route path="/" element={<Navigate to="/onboarding" replace />} />
+        <Route path="*" element={<NotFoundPage homeTo="/onboarding" homeLabel="Continue setup" />} />
       </Routes>
     );
   }
@@ -247,7 +252,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/growth" element={<GrowthPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/admin/reference" element={<ReferenceAdminPage />} />
-              <Route path="*" element={<Navigate to={defaultRoute} replace />} />
+              <Route path="/" element={<Navigate to={defaultRoute} replace />} />
+              <Route path="*" element={<NotFoundPage homeTo={defaultRoute} homeLabel="Back to dashboard" />} />
             </Routes>
           </AppLayout>
           </>

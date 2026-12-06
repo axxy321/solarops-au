@@ -287,7 +287,7 @@ export const SettingsPage: React.FC = () => {
       await load();
       setNotice(
         res.migrationRequired
-          ? 'Company profile saved. Payment details need database migration 002 before they can be stored.'
+          ? 'Company profile saved. Payment details could not be stored yet — please contact SolarOps AU support.'
           : 'Company profile, STC price & payment details saved.'
       );
     } catch (err) {
@@ -310,7 +310,7 @@ export const SettingsPage: React.FC = () => {
       await load();
       setNotice(
         res.migrationRequired
-          ? 'Xero account codes need database migration 003 before they can be stored for your company. Nothing was saved for these fields.'
+          ? 'Xero account codes could not be stored yet, so nothing was saved for these fields. Please contact SolarOps AU support.'
           : 'Xero account codes saved for your company.'
       );
     } catch (err) {
@@ -1422,8 +1422,8 @@ export const SettingsPage: React.FC = () => {
                     ? ` Access until ${formatDateAU(data.billing.accessUntil)}.`
                     : ''}
                   {!data.integrations.paddle.configured
-                    ? ' Paddle is not configured on this server (sandbox/unconfigured), so checkout cannot complete yet.'
-                    : ` Paddle environment: ${data.integrations.paddle.environment}.`}
+                    ? ' Online checkout is not available yet, so a plan cannot be purchased here right now.'
+                    : ''}
                 </p>
               )}
             </div>

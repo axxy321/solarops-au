@@ -162,7 +162,8 @@ describe('xero readiness', () => {
     const settings = await readFile(path.join(root, 'src/pages/SettingsPage.tsx'), 'utf8');
     expect(settings).toContain("your own Xero");
     expect(settings).toContain('Examples only');
-    expect(settings).toContain('migration 003');
+    expect(settings).toContain('could not be stored yet');
+    expect(settings).not.toContain('migration 003');
   });
 });
 

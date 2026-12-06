@@ -177,7 +177,7 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
       });
       setNotice(
         res.migrationRequired
-          ? 'Final invoice created. Deposit/progress invoices need database migration 002.'
+          ? 'Final invoice created. Deposit and progress invoices are not available yet on this workspace.'
           : `${invoiceKind.charAt(0) + invoiceKind.slice(1).toLowerCase()} invoice created from accepted quote. Total invoiced can never exceed the accepted quote.`
       );
       await onSaved();
