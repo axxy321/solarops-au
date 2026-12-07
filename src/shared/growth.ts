@@ -271,6 +271,8 @@ export interface RebateAlert extends RebateAlertCalc {
   quoteId: string | null;
   quoteStatus: string | null;
   quoteValidUntil: string | null;
+  /** Install record date (YYYY-MM-DD), or null when not installed/recorded. */
+  installDate: string | null;
   message: string;
 }
 
@@ -306,6 +308,8 @@ export function computeRebateAlerts(input: {
   stcPriceAud?: number | null;
   now?: Date | string;
   horizonDays?: number;
+  /** Install date (YYYY-MM-DD) per job id, from the installs table. */
+  installDatesByJobId?: Record<string, string | null>;
 }): RebateAlert[] {
   const designByJob = new Map<string, RowLike>();
   for (const design of input.designs || []) {
@@ -355,6 +359,7 @@ export function computeRebateAlerts(input: {
       quoteId: quote ? str(quote, 'id') : null,
       quoteStatus: quote ? str(quote, 'status') : null,
       quoteValidUntil: quote ? str(quote, 'valid_until', 'validUntil') : null,
+      installDate: input.installDatesByJobId ? input.installDatesByJobId[jobId] ?? null : null,
       message:
         `Battery STC factor drops ${calc.currentFactor} to ${calc.nextFactor} on ${calc.changeDate} ` +
         `(${calc.daysUntilChange} days). Installing after that date loses ${calc.stcsAtRisk} STCs` +

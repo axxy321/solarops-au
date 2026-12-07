@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ApiError, apiFetch, getListCache, setListCache } from '../lib/api.ts';
 import { validateJobStageTransition } from '../shared/compliance.ts';
+import type { PreLodgementResult } from '../shared/preLodgement.ts';
 import {
   JOB_STAGE_ORDER,
   type Accreditation,
@@ -47,6 +48,7 @@ interface ReferenceBundle {
 interface JobDetailCache {
   bundle: JobBundle;
   stcValidation: StcValidationItem[];
+  preLodgement: PreLodgementResult | null;
   reference: ReferenceBundle;
   accreditations: Accreditation[];
   equipmentLibrary: EquipmentLibraryItem[];
@@ -71,6 +73,9 @@ export const JobDetailPage: React.FC = () => {
   );
   const [stcValidation, setStcValidation] = useState<StcValidationItem[]>(
     () => getListCache<JobDetailCache>(`job-detail:${id}`)?.stcValidation ?? []
+  );
+  const [preLodgement, setPreLodgement] = useState<PreLodgementResult | null>(
+    () => getListCache<JobDetailCache>(`job-detail:${id}`)?.preLodgement ?? null
   );
   const [reference, setReference] = useState<ReferenceBundle>(
     () => getListCache<JobDetailCache>(`job-detail:${id}`)?.reference ?? EMPTY_REFERENCE
@@ -102,6 +107,7 @@ export const JobDetailPage: React.FC = () => {
     if (cached) {
       setBundle(cached.bundle);
       setStcValidation(cached.stcValidation);
+      setPreLodgement(cached.preLodgement ?? null);
       setReference(cached.reference);
       setAccreditations(cached.accreditations);
       setEquipmentLibrary(cached.equipmentLibrary);
@@ -125,7 +131,7 @@ export const JobDetailPage: React.FC = () => {
       }
     };
     const jobPromise = settle(
-      apiFetch<{ bundle: JobBundle; stcValidation: StcValidationItem[] }>(`/jobs/${id}`)
+      apiFetch<{ bundle: JobBundle; stcValidation: StcValidationItem[]; preLodgement: PreLodgementResult | null }>(`/jobs/${id}`)
     );
     const referencePromise = settle(apiFetch<ReferenceBundle>('/reference'));
     const settingsPromise = settle(
@@ -139,6 +145,7 @@ export const JobDetailPage: React.FC = () => {
     if (jobResult.ok) {
       setBundle(jobResult.value.bundle);
       setStcValidation(jobResult.value.stcValidation);
+      setPreLodgement(jobResult.value.preLodgement ?? null);
       setLoading(false);
     } else {
       setError(jobResult.error instanceof Error ? jobResult.error.message : 'Failed to load job record.');
@@ -156,6 +163,7 @@ export const JobDetailPage: React.FC = () => {
       setListCache(`job-detail:${id}`, {
         bundle: jobResult.value.bundle,
         stcValidation: jobResult.value.stcValidation,
+        preLodgement: jobResult.value.preLodgement ?? null,
         reference: referenceResult.value,
         accreditations: settingsResult.value.accreditations,
         equipmentLibrary: settingsResult.value.equipmentLibrary,
@@ -359,9 +367,11 @@ export const JobDetailPage: React.FC = () => {
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">STC Checks</span>
+              <span className="text-slate-500">Pre-lodgement Checks</span>
               <span className="font-mono font-semibold">
-                {stcValidation.filter((v) => v.status === 'PASS').length}/{stcValidation.length} PASS
+                {preLodgement
+                  ? `${preLodgement.passed}/${preLodgement.total} PASS`
+                  : `${stcValidation.filter((v) => v.status === 'PASS').length}/${stcValidation.length} PASS`}
               </span>
             </div>
           </div>
@@ -449,6 +459,7 @@ export const JobDetailPage: React.FC = () => {
                 <JobInstallStcTab
                   bundle={bundle}
                   stcValidation={stcValidation}
+                  preLodgement={preLodgement}
                   accreditations={accreditations}
                   onSaved={load}
                 />

@@ -16,6 +16,7 @@ import {
 import { apiFetch, formatAud } from '../lib/api.ts';
 import { formatDateAU, formatDateTimeAU } from '../lib/formatDate.ts';
 import { EmptyState, ErrorState, PageHeader, TableSkeleton, formatStatusLabel } from '../components/UI.tsx';
+import { Jan2027DeadlineBanner } from '../components/Jan2027DeadlineBanner.tsx';
 
 export interface RebateAlert {
   jobId: string;
@@ -31,6 +32,8 @@ export interface RebateAlert {
   valueAtRiskAud: number | null;
   daysUntilChange: number;
   severity: string;
+  /** Install record date, or null when not installed/recorded. */
+  installDate?: string | null;
 }
 
 interface FollowUpItem {
@@ -327,6 +330,16 @@ export const GrowthPage: React.FC = () => {
           <ul className="mt-4 space-y-3">
             {data.rebateAlerts.map((alert) => (
               <li key={alert.jobId} className={`rounded-lg border p-4 ${severityClass(alert.severity)}`}>
+                {alert.changeDate === '2027-01-01' && (
+                  <div className="mb-3">
+                    <Jan2027DeadlineBanner
+                      batteryKwh={alert.batteryKwh}
+                      installDate={alert.installDate}
+                      jobId={alert.jobId}
+                      jobNumber={alert.jobNumber}
+                    />
+                  </div>
+                )}
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <Link to={`/jobs/${alert.jobId}`} className="font-semibold hover:underline">
                     {alert.jobNumber} · {alert.customerName}

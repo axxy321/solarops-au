@@ -6,6 +6,8 @@ import { CheckCircle2, Download, HardHat, ShieldCheck, Smartphone, Sparkles, XCi
 import { apiFetch, downloadProtectedPdf as downloadProtectedFile, formatAud } from '../../lib/api.ts';
 import { getAccreditationExpiryStatus } from '../../shared/compliance.ts';
 import { evaluateEvidenceReadiness, photoEvidenceStatus } from '../../shared/evidence.ts';
+import type { PreLodgementResult } from '../../shared/preLodgement.ts';
+import { PreLodgementPanel } from './PreLodgementPanel.tsx';
 import { buildStcHandoffDraft, stcHandoffMailto } from '../../shared/stcHandoff.ts';
 import type { Accreditation, JobBundle, StcValidationItem } from '../../shared/types.ts';
 import { StatusText, formatStatusLabel } from '../UI.tsx';
@@ -13,9 +15,10 @@ import { StatusText, formatStatusLabel } from '../UI.tsx';
 export const JobInstallStcTab: React.FC<{
   bundle: JobBundle;
   stcValidation: StcValidationItem[];
+  preLodgement: PreLodgementResult | null;
   accreditations: Accreditation[];
   onSaved: () => Promise<void>;
-}> = ({ bundle, stcValidation, accreditations, onSaved }) => {
+}> = ({ bundle, stcValidation, preLodgement, accreditations, onSaved }) => {
   const installers = accreditations.filter((a) => ['INSTALL', 'BATTERY', 'DESIGN_INSTALL'].includes(a.accreditation_type));
   const [schedInstallerId, setSchedInstallerId] = useState(bundle.job.assigned_installer_id || '');
   const [schedDate, setSchedDate] = useState(bundle.job.scheduled_date || new Date().toISOString().slice(0, 10));
@@ -66,6 +69,11 @@ export const JobInstallStcTab: React.FC<{
   const [notice, setNotice] = useState<string | null>(null);
 
   const failedChecks = stcValidation.filter((v) => v.status === 'FAIL');
+  const [signoffTicked, setSignoffTicked] = useState(false);
+  // Ready / Submitted / Approved also need the human pre-lodgement
+  // sign-off (ticked here, or recorded earlier on this job).
+  const canMarkReady =
+    failedChecks.length === 0 && (signoffTicked || Boolean(preLodgement?.signoff));
   const evidence = evaluateEvidenceReadiness({
     photos: bundle.photos,
     equipment: bundle.equipment,
@@ -146,7 +154,7 @@ export const JobInstallStcTab: React.FC<{
     try {
       await apiFetch(`/jobs/${bundle.job.id}/stc`, {
         method: 'PUT',
-        body: JSON.stringify(stcForm),
+        body: JSON.stringify({ ...stcForm, pre_lodgement_signoff: signoffTicked }),
       });
       setNotice('STC claim tracker updated.');
       await onSaved();
@@ -366,7 +374,12 @@ export const JobInstallStcTab: React.FC<{
         </div>
       </div>
 
-      {/* MODULE 8: STC Evidence Pack + Claim Tracker */}
+      {/* MODULE 8: Pre-lodgement 26-check panel + STC Evidence Pack + Claim Tracker */}
+      <PreLodgementPanel
+        preLodgement={preLodgement}
+        signoffTicked={signoffTicked}
+        onSignoffChange={setSignoffTicked}
+      />
       <div className="rounded-lg border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 mb-5">
           <div>
@@ -479,14 +492,14 @@ export const JobInstallStcTab: React.FC<{
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
             >
               <option value="NOT_READY">Not Ready</option>
-              <option value="READY" disabled={failedChecks.length > 0}>
-                Ready {failedChecks.length > 0 ? '(Blocked: failed checks)' : ''}
+              <option value="READY" disabled={!canMarkReady}>
+                Ready {failedChecks.length > 0 ? '(Blocked: failed checks)' : !canMarkReady ? '(Requires pre-lodgement sign-off)' : ''}
               </option>
-              <option value="SUBMITTED" disabled={failedChecks.length > 0}>
-                Submitted {failedChecks.length > 0 ? '(Blocked: failed checks)' : ''}
+              <option value="SUBMITTED" disabled={!canMarkReady}>
+                Submitted {failedChecks.length > 0 ? '(Blocked: failed checks)' : !canMarkReady ? '(Requires pre-lodgement sign-off)' : ''}
               </option>
-              <option value="APPROVED" disabled={failedChecks.length > 0}>
-                Approved
+              <option value="APPROVED" disabled={!canMarkReady}>
+                Approved {!canMarkReady ? '(Requires pre-lodgement sign-off)' : ''}
               </option>
               <option value="FAILED">Failed / Audited</option>
             </select>

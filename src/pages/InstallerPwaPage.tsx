@@ -106,6 +106,35 @@ export const InstallerPwaPage: React.FC = () => {
     model: '',
     serial_number: '',
   });
+  // Cross-job reuse warning for the serial being entered (warn only — saving is never blocked).
+  const [serialReuseWarning, setSerialReuseWarning] = useState<{
+    serialNumber: string;
+    otherJobNumber: string;
+  } | null>(null);
+
+  const checkSerialReuse = useCallback(
+    async (serial: string) => {
+      const value = serial.trim();
+      if (!selectedJobId || !navigator.onLine || value.length < 3) {
+        setSerialReuseWarning(null);
+        return;
+      }
+      try {
+        const res = await apiFetch<{ serial: string; reusedOn: Array<{ jobId: string; jobNumber: string }> }>(
+          `/jobs/${selectedJobId}/serials/check?serial=${encodeURIComponent(value)}`,
+        );
+        setSerialReuseWarning(
+          res.reusedOn.length > 0
+            ? { serialNumber: res.serial, otherJobNumber: res.reusedOn[0].jobNumber }
+            : null,
+        );
+      } catch {
+        // Live check is best-effort: the server still checks on save.
+        setSerialReuseWarning(null);
+      }
+    },
+    [selectedJobId],
+  );
 
   const refreshQueueCounts = useCallback(async () => {
     try {
@@ -279,7 +308,10 @@ export const InstallerPwaPage: React.FC = () => {
         setSerialForm((prev) => ({ ...prev, serial_number: '' }));
         setNotice('Serial saved offline on this device (Sync Pending).');
       } else {
-        await apiFetch(`/jobs/${selectedJobId}/serials`, {
+        const res = await apiFetch<{
+          item: { id: string };
+          reuseWarning: { serialNumber: string; otherJobId: string; otherJobNumber: string } | null;
+        }>(`/jobs/${selectedJobId}/serials`, {
           method: 'POST',
           body: JSON.stringify({
             ...serialForm,
@@ -287,8 +319,13 @@ export const InstallerPwaPage: React.FC = () => {
           }),
         });
         setSerialForm((prev) => ({ ...prev, serial_number: '' }));
+        setSerialReuseWarning(null);
         await loadBundle(selectedJobId);
-        setNotice('Serial verified and saved.');
+        setNotice(
+          res.reuseWarning
+            ? `Serial saved. Warning: ${res.reuseWarning.serialNumber} is also recorded on job ${res.reuseWarning.otherJobNumber} (same company) — check it is not the same physical unit claimed twice.`
+            : 'Serial verified and saved.',
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save serial number.');
@@ -712,10 +749,21 @@ export const InstallerPwaPage: React.FC = () => {
               <input
                 required
                 value={serialForm.serial_number}
-                onChange={(e) => setSerialForm({ ...serialForm, serial_number: e.target.value })}
+                onChange={(e) => {
+                  setSerialForm({ ...serialForm, serial_number: e.target.value });
+                  setSerialReuseWarning(null);
+                }}
+                onBlur={(e) => void checkSerialReuse(e.target.value)}
                 placeholder="Scan barcode or type exact serial"
                 className="w-full min-h-[52px] rounded-md border border-slate-300 px-4 text-lg font-mono uppercase"
               />
+              {serialReuseWarning && (
+                <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900">
+                  Warning: serial {serialReuseWarning.serialNumber} is already recorded on job{' '}
+                  {serialReuseWarning.otherJobNumber} (same company). Check it is not the same physical
+                  unit claimed twice. Saving is not blocked.
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -725,6 +773,7 @@ export const InstallerPwaPage: React.FC = () => {
                 try {
                   const value = await scanBarcodeOnce();
                   setSerialForm((prev) => ({ ...prev, serial_number: value }));
+                  void checkSerialReuse(value);
                   setNotice('Barcode scanned. Check it matches the label, then save.');
                 } catch (err) {
                   setError(err instanceof Error ? err.message : 'Barcode scan failed.');

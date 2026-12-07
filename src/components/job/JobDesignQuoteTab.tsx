@@ -14,6 +14,7 @@ import type {
 } from '../../shared/types.ts';
 import { createQuoteSchema, designSchema } from '../../shared/validators.ts';
 import { StatusText } from '../UI.tsx';
+import { Jan2027DeadlineBanner } from '../Jan2027DeadlineBanner.tsx';
 import { formatDateAU } from '../../lib/formatDate.ts';
 
 interface ReferenceBundle {
@@ -711,6 +712,28 @@ export const JobDesignQuoteTab: React.FC<{
             </div>
           ) : (
             <>
+            {/* Jan 2027 step-down: open battery quotes only. The install date
+                is the confirmed install date, or the scheduled date when the
+                install has not happened yet. Prices are never changed here. */}
+            {(() => {
+              const openBatteryQuote = bundle.quotes.find(
+                (q) => (q.status === 'DRAFT' || q.status === 'SENT') && q.battery_stc_count > 0,
+              );
+              if (!openBatteryQuote) return null;
+              const installDate = bundle.install?.install_date?.slice(0, 10) || null;
+              const scheduledDate = bundle.job.scheduled_date?.slice(0, 10) || null;
+              return (
+                <div className="mb-3">
+                  <Jan2027DeadlineBanner
+                    batteryKwh={Number(bundle.design?.battery_kwh || 0)}
+                    installDate={installDate || scheduledDate}
+                    dateKind={installDate ? 'install' : 'scheduled'}
+                    jobId={bundle.job.id}
+                    jobNumber={bundle.job.job_number}
+                  />
+                </div>
+              );
+            })()}
             <p className="mb-3 text-xs text-slate-600">
               To get customer-signed acceptance, use <strong>Send Customer Acceptance Link</strong> on a quote version below.
             </p>

@@ -196,16 +196,21 @@ export async function loadGrowthRebateAlerts(
   stcPriceAud: number | null,
   jobs: Row[]
 ): Promise<RebateAlert[]> {
-  const [designsRes, quotesRes, referenceRes] = await Promise.all([
+  const [designsRes, quotesRes, referenceRes, installsRes] = await Promise.all([
     admin.from('designs').select('*').eq('company_id', companyId),
     admin.from('quotes').select('*').eq('company_id', companyId),
     admin.from('reference_battery_factors').select('*'),
+    admin.from('installs').select('job_id, install_date').eq('company_id', companyId),
   ]);
   if (designsRes.error) throw designsRes.error;
   if (quotesRes.error) throw quotesRes.error;
   const customers = jobs
     .filter((job) => job.customer_id)
     .map((job) => ({ id: job.customer_id, ...((job.customer as Row) || {}) }));
+  const installDatesByJobId: Record<string, string | null> = {};
+  for (const row of ((installsRes.data as Row[]) || [])) {
+    installDatesByJobId[String(row.job_id)] = row.install_date ? String(row.install_date).slice(0, 10) : null;
+  }
   return computeRebateAlerts({
     jobs,
     designs: (designsRes.data as Row[]) || [],
@@ -213,6 +218,7 @@ export async function loadGrowthRebateAlerts(
     customers,
     batteryFactorRows: referenceRes.error ? [] : ((referenceRes.data as Row[]) || []),
     stcPriceAud,
+    installDatesByJobId,
   });
 }
 
@@ -270,7 +276,7 @@ export function registerGrowthRoutes(router: Router, deps: GrowthRouteDeps): voi
     async (req: AuthedRequest, res) => {
       const admin = getAdminClient();
       const cid = req.companyId!;
-      const [jobsRes, designsRes, quotesRes, customersRes, referenceRes, logs, handoversRes] =
+      const [jobsRes, designsRes, quotesRes, customersRes, referenceRes, logs, handoversRes, installsRes] =
         await Promise.all([
           admin.from('jobs').select('*').eq('company_id', cid).is('archived_at', null),
           admin.from('designs').select('*').eq('company_id', cid),
@@ -284,6 +290,7 @@ export function registerGrowthRoutes(router: Router, deps: GrowthRouteDeps): voi
           admin.from('reference_battery_factors').select('*'),
           loadGrowthLogs(admin, cid),
           admin.from('handovers').select('job_id').eq('company_id', cid),
+          admin.from('installs').select('job_id, install_date').eq('company_id', cid),
         ]);
 
       for (const result of [jobsRes, designsRes, quotesRes, customersRes]) {
@@ -311,6 +318,12 @@ export function registerGrowthRoutes(router: Router, deps: GrowthRouteDeps): voi
           : null;
       const profiles = logs.state.profilesByCustomerId;
 
+      const installDatesByJobId: Record<string, string | null> = {};
+      for (const row of ((installsRes.data as Row[]) || [])) {
+        installDatesByJobId[String(row.job_id)] = row.install_date
+          ? String(row.install_date).slice(0, 10)
+          : null;
+      }
       const rebateAlerts = computeRebateAlerts({
         jobs,
         designs,
@@ -318,6 +331,7 @@ export function registerGrowthRoutes(router: Router, deps: GrowthRouteDeps): voi
         customers,
         batteryFactorRows: referenceRows,
         stcPriceAud,
+        installDatesByJobId,
       });
       const followUpQueue = computeFollowUpQueue({
         jobs,

@@ -293,6 +293,8 @@ export const stcUpdateSchema = z.object({
   rec_registry_ref: z.string().trim().optional().default(''),
   claim_status: z.enum(['NOT_READY', 'READY', 'SUBMITTED', 'APPROVED', 'FAILED']),
   failure_reason: z.string().trim().optional().default(''),
+  /** Human pre-lodgement sign-off: the signer reviewed all 26 checks in the panel. */
+  pre_lodgement_signoff: z.boolean().optional().default(false),
 });
 
 export const stateSchemeUpsertSchema = z.object({

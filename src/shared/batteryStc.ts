@@ -129,6 +129,65 @@ export function compareBatteryStepDown(usableKwh: number, date: string): StepDow
   };
 }
 
+export interface Jan2027DeadlineRisk {
+  batteryKwh: number;
+  /** The install/certification date the risk is judged on, or null when none is confirmed. */
+  installDate: string | null;
+  installDateStatus: 'blank' | 'december-2026';
+  currentFactor: number;
+  nextFactor: number;
+  changeDate: '2027-01-01';
+  currentStcs: number;
+  nextStcs: number;
+  stcsAtRisk: number;
+  message: string;
+}
+
+/**
+ * STCs at risk from the 1 January 2027 battery factor step-down
+ * (6.8 → 5.7 STCs per usable kWh). Applies only when the install /
+ * certification date is blank (not confirmed yet) or falls in December
+ * 2026 — an install already dated before December, or already in 2027,
+ * is not "at risk" of this step-down. Returns null otherwise.
+ *
+ * Uses the same CER schedule as the public calculator (13.5 kWh in
+ * December 2026: 91 STCs; from 1 January 2027: 76 STCs — 15 at risk).
+ * This never changes a price: it only reports the STC difference.
+ */
+export function jan2027DeadlineAtRisk(
+  usableKwh: number,
+  installDate: string | null | undefined,
+): Jan2027DeadlineRisk | null {
+  const batteryKwh = Number(usableKwh);
+  if (!Number.isFinite(batteryKwh) || batteryKwh <= 0) return null;
+  const date = (installDate || '').slice(0, 10) || null;
+  if (date && (date < '2026-12-01' || date >= '2027-01-01')) return null;
+  const comparison = compareBatteryStepDown(batteryKwh, date || '2026-12-31');
+  if (!comparison || comparison.stcsAtRisk <= 0) return null;
+  const installDateStatus = date ? 'december-2026' as const : 'blank' as const;
+  const dateLine =
+    installDateStatus === 'blank'
+      ? 'No install date is confirmed yet for this job.'
+      : `Install/certification date is ${date}, in December 2026.`;
+  return {
+    batteryKwh,
+    installDate: date,
+    installDateStatus,
+    currentFactor: comparison.now.factor,
+    nextFactor: comparison.afterNext.factor,
+    changeDate: '2027-01-01',
+    currentStcs: comparison.now.stcCount,
+    nextStcs: comparison.afterNext.stcCount,
+    stcsAtRisk: comparison.stcsAtRisk,
+    message:
+      `${dateLine} Battery STC factor drops ${comparison.now.factor} to ${comparison.afterNext.factor} ` +
+      `on 1 January 2027. This ${batteryKwh} kWh battery is ${comparison.now.stcCount} STCs if installed ` +
+      `and certified in December 2026, and ${comparison.afterNext.stcCount} STCs from 1 January 2027 — ` +
+      `${comparison.stcsAtRisk} STCs at risk. Confirm the install date in writing with the customer. ` +
+      `Quoted prices are not changed automatically.`,
+  };
+}
+
 /**
  * CER clearing-house price cap per STC, in AUD. This is a cap, not a
  * guaranteed or market price: STCs trade at whatever the market pays, and

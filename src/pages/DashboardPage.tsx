@@ -6,6 +6,7 @@ import { apiFetch, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import type { Accreditation, Job } from '../shared/types.ts';
 import { formatAddressLine } from '../shared/format.ts';
 import { EmptyState, ErrorState, PageHeader, StatusText, TableSkeleton, formatStatusLabel } from '../components/UI.tsx';
+import { Jan2027DeadlineBanner } from '../components/Jan2027DeadlineBanner.tsx';
 
 interface DashboardData {
   kpis: {
@@ -37,6 +38,8 @@ interface DashboardData {
     valueAtRiskAud: number | null;
     daysUntilChange: number;
     severity: string;
+    /** Install record date, or null when not installed/recorded. */
+    installDate?: string | null;
   }>;
 }
 
@@ -234,11 +237,21 @@ export const DashboardPage: React.FC = () => {
               </div>
               <div className="mt-3 divide-y divide-amber-200/70 text-sm">
                 {data.rebateAlerts.map((alert) => (
-                  <Link
-                    key={alert.jobId}
-                    to={`/jobs/${alert.jobId}`}
-                    className="py-2 flex flex-wrap items-center justify-between gap-2 hover:underline"
-                  >
+                  <div key={alert.jobId}>
+                    {alert.changeDate === '2027-01-01' && (
+                      <div className="py-2">
+                        <Jan2027DeadlineBanner
+                          batteryKwh={alert.batteryKwh}
+                          installDate={alert.installDate}
+                          jobId={alert.jobId}
+                          jobNumber={alert.jobNumber}
+                        />
+                      </div>
+                    )}
+                    <Link
+                      to={`/jobs/${alert.jobId}`}
+                      className="py-2 flex flex-wrap items-center justify-between gap-2 hover:underline"
+                    >
                     <span className="font-medium text-amber-950">
                       {alert.jobNumber} · {alert.customerName} · {alert.batteryKwh} kWh battery
                     </span>
@@ -248,7 +261,8 @@ export const DashboardPage: React.FC = () => {
                       at risk
                       {alert.valueAtRiskAud != null ? ` · ${formatAud(alert.valueAtRiskAud)}` : ''}
                     </span>
-                  </Link>
+                    </Link>
+                  </div>
                 ))}
               </div>
             </div>

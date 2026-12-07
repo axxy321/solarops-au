@@ -27,6 +27,13 @@ import type {
   ReferenceZoneRating,
 } from '../src/shared/types.ts';
 import {
+  evaluatePreLodgementChecks,
+  findCrossJobSerialReuse,
+  type CrossJobSerial,
+  type PreLodgementResult,
+  type PreLodgementSignoff,
+} from '../src/shared/preLodgement.ts';
+import {
   accreditationSchema,
   complaintCreateSchema,
   createCompanySchema,
@@ -473,6 +480,92 @@ async function loadAuthorizedJobBundle(req: AuthedRequest, res: Response, jobId:
     };
   }
   return bundle;
+}
+
+const PRE_LODGEMENT_SIGNOFF_ACTION = 'PRE_LODGEMENT_SIGNOFF';
+
+/** Latest human pre-lodgement sign-off recorded for this job (audit log), if any. */
+function latestPreLodgementSignoff(bundle: JobBundle): PreLodgementSignoff | null {
+  const entry = bundle.auditLogs.find((log) => log.action === PRE_LODGEMENT_SIGNOFF_ACTION);
+  if (!entry) return null;
+  const value = entry.new_value_json as { passed?: number; failed?: number } | null;
+  return {
+    signedBy: entry.user_name,
+    signedAt: entry.created_at,
+    passed: typeof value?.passed === 'number' ? value.passed : 0,
+    failed: typeof value?.failed === 'number' ? value.failed : 0,
+  };
+}
+
+/**
+ * Server-side pre-lodgement evaluation: reference rows for the STC formula
+ * checks, other-job serials in this company for the reuse check, and the
+ * latest human sign-off from the audit log. A reference/serial load failure
+ * degrades those checks to NOT_CHECKED (never a fake PASS) rather than
+ * failing the job load.
+ */
+async function computePreLodgementForJob(
+  admin: AdminClient,
+  companyId: string,
+  bundle: JobBundle,
+): Promise<PreLodgementResult> {
+  const baseValidation = evaluateStcEvidencePack(bundle);
+  let zoneRows: ReferenceZoneRating[] = [];
+  let deemingRows: ReferenceDeeming[] = [];
+  let batteryFactorRows: ReferenceBatteryFactor[] = [];
+  let crossJobSerials: CrossJobSerial[] | null = null;
+  try {
+    const [zoneRes, deemRes, batRes] = await Promise.all([
+      admin.from('reference_zone_ratings').select('*'),
+      admin.from('reference_deeming').select('*'),
+      admin.from('reference_battery_factors').select('*'),
+    ]);
+    zoneRows = (zoneRes.data || []) as ReferenceZoneRating[];
+    deemingRows = (deemRes.data || []) as ReferenceDeeming[];
+    batteryFactorRows = (batRes.data || []) as ReferenceBatteryFactor[];
+  } catch {
+    // Reference rows stay empty: the STC formula checks report NOT_CHECKED.
+  }
+  const serials = bundle.equipment.map((eq) => eq.serial_number);
+  try {
+    if (serials.length === 0) {
+      crossJobSerials = [];
+    } else {
+      const { data: others } = await admin
+        .from('equipment_items')
+        .select('serial_number, job_id')
+        .eq('company_id', companyId)
+        .neq('job_id', bundle.job.id)
+        .in(
+          'serial_number',
+          serials.map((s) => s.trim().toUpperCase()),
+        );
+      const otherList = (others || []) as Array<{ serial_number: string; job_id: string }>;
+      const jobIds = [...new Set(otherList.map((o) => o.job_id))];
+      const { data: jobs } = jobIds.length
+        ? await admin.from('jobs').select('id, job_number').in('id', jobIds)
+        : { data: [] as Array<{ id: string; job_number: string }> };
+      const numberById = new Map(
+        ((jobs || []) as Array<{ id: string; job_number: string }>).map((j) => [j.id, j.job_number]),
+      );
+      crossJobSerials = otherList.map((o) => ({
+        serial_number: o.serial_number,
+        job_id: o.job_id,
+        job_number: numberById.get(o.job_id) || o.job_id,
+      }));
+    }
+  } catch {
+    crossJobSerials = null; // Not loaded: the reuse check reports NOT_CHECKED.
+  }
+  return evaluatePreLodgementChecks({
+    bundle,
+    baseValidation,
+    zoneRows,
+    deemingRows,
+    batteryFactorRows,
+    crossJobSerials,
+    signoff: latestPreLodgementSignoff(bundle),
+  });
 }
 
 // --- Invoice number allocation with collision retry (B5) ---
@@ -1997,7 +2090,8 @@ export function createApiRouter(): Router {
     const bundle = await loadAuthorizedJobBundle(req, res, req.params.id);
     if (!bundle) return;
     const stcValidation = evaluateStcEvidencePack(bundle);
-    return res.json({ bundle, stcValidation });
+    const preLodgement = await computePreLodgementForJob(getAdminClient(), req.companyId!, bundle);
+    return res.json({ bundle, stcValidation, preLodgement });
   });
 
   router.delete('/jobs/:id', requireAuth, requireCompany, requirePerm('jobs:delete'), async (req: AuthedRequest, res) => {
@@ -2821,6 +2915,34 @@ export function createApiRouter(): Router {
     return res.json({ install: data });
   });
 
+  // Live cross-job serial check for the Field App: warns while entering a
+  // serial, before saving. Never blocks — a serial already on another job
+  // in this company is suspicious, not proof of a bad claim.
+  router.get('/jobs/:id/serials/check', requireAuth, requireCompany, requirePerm('install:upload_evidence'), async (req: AuthedRequest, res) => {
+    const serial = String(req.query.serial || '').trim();
+    if (!serial) return res.status(400).json({ error: 'serial query parameter is required.' });
+    if (!(await requireAccessibleJob(req, res, req.params.id))) return;
+    const admin = getAdminClient();
+    const normalized = serial.toUpperCase();
+    const { data: others, error } = await admin
+      .from('equipment_items')
+      .select('job_id')
+      .eq('company_id', req.companyId!)
+      .neq('job_id', req.params.id)
+      .eq('serial_number', normalized);
+    if (error) return res.status(500).json({ error: error.message });
+    const jobIds = [...new Set(((others || []) as Array<{ job_id: string }>).map((o) => o.job_id))];
+    let reusedOn: Array<{ jobId: string; jobNumber: string }> = [];
+    if (jobIds.length > 0) {
+      const { data: jobs } = await admin.from('jobs').select('id, job_number').in('id', jobIds);
+      reusedOn = ((jobs || []) as Array<{ id: string; job_number: string }>).map((j) => ({
+        jobId: j.id,
+        jobNumber: j.job_number,
+      }));
+    }
+    return res.json({ serial: normalized, reusedOn });
+  });
+
   router.post('/jobs/:id/serials', requireAuth, requireCompany, requirePerm('install:upload_evidence'), async (req: AuthedRequest, res) => {
     const parsed = serialItemSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message });
@@ -2838,11 +2960,36 @@ export function createApiRouter(): Router {
       return res.status(409).json({ error: `Duplicate serial number: ${parsed.data.serial_number} is already scanned for this job.` });
     }
 
+    // Cross-job reuse is a warning, never a block: the same serial on
+    // another job in this company is flagged with that job's reference so
+    // the installer can check it is not the same physical unit.
+    const normalized = parsed.data.serial_number.trim().toUpperCase();
+    let reuseWarning: { serialNumber: string; otherJobId: string; otherJobNumber: string } | null = null;
+    const { data: others } = await admin
+      .from('equipment_items')
+      .select('job_id')
+      .eq('company_id', req.companyId!)
+      .neq('job_id', req.params.id)
+      .eq('serial_number', normalized);
+    if (others && others.length > 0) {
+      const otherJobId = String((others[0] as { job_id: string }).job_id);
+      const { data: otherJob } = await admin
+        .from('jobs')
+        .select('job_number')
+        .eq('id', otherJobId)
+        .maybeSingle();
+      reuseWarning = {
+        serialNumber: normalized,
+        otherJobId,
+        otherJobNumber: (otherJob as { job_number?: string } | null)?.job_number || otherJobId,
+      };
+    }
+
     const { data, error } = await admin
       .from('equipment_items')
       .insert({
         ...parsed.data,
-        serial_number: parsed.data.serial_number.trim().toUpperCase(),
+        serial_number: normalized,
         company_id: req.companyId!,
         job_id: req.params.id,
         scanned_by: req.companyUser!.id,
@@ -2850,7 +2997,7 @@ export function createApiRouter(): Router {
       .select('*')
       .single();
     if (error) return res.status(500).json({ error: error.message });
-    return res.status(201).json({ item: data });
+    return res.status(201).json({ item: data, reuseWarning });
   });
 
   router.delete('/jobs/:id/serials/:serialId', requireAuth, requireCompany, requirePerm('install:upload_evidence'), async (req: AuthedRequest, res) => {
@@ -3160,6 +3307,47 @@ export function createApiRouter(): Router {
         validation,
       });
     }
+
+    // Pre-lodgement 26-check panel: no failed check may be lodged, and a
+    // human must sign off (reviewing the checks, including any NOT_CHECKED
+    // items verified outside SolarOps). The sign-off is recorded in the
+    // audit log under the signing user's name.
+    const preLodgement = await computePreLodgementForJob(getAdminClient(), req.companyId!, bundle);
+    if (['READY', 'SUBMITTED', 'APPROVED'].includes(parsed.data.claim_status)) {
+      if (preLodgement.failed > 0) {
+        return res.status(422).json({
+          error: `Cannot mark STC ${parsed.data.claim_status}: ${preLodgement.failed} pre-lodgement check(s) failed. Review the 26-check panel.`,
+          validation,
+          preLodgement,
+        });
+      }
+      const wantsSignoff = parsed.data.pre_lodgement_signoff === true;
+      if (!wantsSignoff && !preLodgement.signoff) {
+        return res.status(422).json({
+          error:
+            'Human pre-lodgement sign-off is required before marking an STC claim Ready, Submitted or Approved. Review the 26-check panel and tick the sign-off.',
+          validation,
+          preLodgement,
+        });
+      }
+      if (wantsSignoff) {
+        await writeAuditLog({
+          companyId: req.companyId!,
+          jobId: req.params.id,
+          userId: req.companyUser!.id,
+          userName: req.companyUser!.full_name,
+          action: PRE_LODGEMENT_SIGNOFF_ACTION,
+          newValue: {
+            passed: preLodgement.passed,
+            failed: preLodgement.failed,
+            notChecked: preLodgement.notChecked,
+            warnings: preLodgement.warnings,
+            total: preLodgement.total,
+            claimStatus: parsed.data.claim_status,
+          },
+        });
+      }
+    }
     if (['SUBMITTED','APPROVED'].includes(parsed.data.claim_status) && !parsed.data.rec_registry_ref.trim()) {
       return res.status(400).json({ error: 'Real REC Registry reference is required when submitting STC claim.' });
     }
@@ -3204,7 +3392,7 @@ export function createApiRouter(): Router {
       action: `STC_CLAIM_${parsed.data.claim_status}`,
       newValue: { stc_count: stcCount, rec_registry_ref: parsed.data.rec_registry_ref },
     });
-    return res.json({ stcClaim: data, validation });
+    return res.json({ stcClaim: data, validation, preLodgement });
   });
 
   router.get('/jobs/:id/stc/pack.pdf', requireAuth, requireCompany, requirePerm('read:all'), async (req: AuthedRequest, res) => {
