@@ -13,7 +13,7 @@ const shell = fs.readFileSync(shellPath, 'utf8');
 const SITE = 'https://www.ausolarops.website';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const NAV = `<nav aria-label="SolarOps AU"><a href="/">Home</a> · <a href="/guides">Installer guides</a> · <a href="/manual">Manual</a> · <a href="/stc-trust">STC Maths</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/login">Sign in</a></nav>`;
+const NAV = `<nav aria-label="SolarOps AU"><a href="/">Home</a> · <a href="/calculator">Battery STC calculator</a> · <a href="/guides">Installer guides</a> · <a href="/manual">Manual</a> · <a href="/stc-trust">STC Maths</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/login">Sign in</a></nav>`;
 const FOOT = `<footer><p>SolarOps AU · Built and operated from India for Australian solar and battery installers · Pricing in AUD · Support from India · DNSP and STC submissions remain manual.</p></footer>`;
 const page = (h1, intro, sections) =>
   `<main>${NAV}<h1>${esc(h1)}</h1><p>${esc(intro)}</p>` +
@@ -27,7 +27,8 @@ export const PRERENDER_PAGES = [
       'SolarOps AU turns an accepted solar or battery quote into an STC-agent-ready evidence pack and customer handover. Built and operated from India for Australian installers, pricing in AUD. DNSP and STC submissions remain manual; SolarOps AU does not claim NETCC or Clean Energy Regulator approval.',
       [['What we provide', ['Customers, leads, survey, design and transparent STC calculation', 'Versioned quotes with customer acceptance link', 'Contract and DNSP status tracking', 'Install photos, serials, labelling and commissioning sign-off', 'CER evidence readiness checks and STC Agent Pack ZIP/PDF', 'Handover, GST invoices, payment tracking and Xero sync when connected']],
        ['Pricing', ['Pay Per Job founding pilot $19 AUD per active job', 'Solo $129 AUD/month', 'Team $299 AUD/month', 'Business $599 AUD/month']],
-       ['Installer guides', [['Battery STC evidence checklist', '/guides/battery-stc-evidence-checklist'], ['CER photo and labelling guide', '/guides/cer-photo-labelling-guide'], ['DNSP tracking guide', '/guides/dnsp-tracking-guide']]]]) },
+       ['Installer guides', [['Battery STC evidence checklist', '/guides/battery-stc-evidence-checklist'], ['CER photo and labelling guide', '/guides/cer-photo-labelling-guide'], ['DNSP tracking guide', '/guides/dnsp-tracking-guide'], ['January 2027 battery rebate step-down', '/guides/jan-2027-battery-rebate-step-down'], ['NSW CER Installer Portal and CSIP-AUS backstop', '/guides/nsw-cer-installer-portal-csip-aus'], ['STC claim pre-lodgement checklist: 26 checks', '/guides/stc-claim-pre-lodgement-checklist'], ['STC calculator worked examples: solar and battery, step by step', '/guides/stc-calculator-worked-examples']]],
+       ['Battery STC calculator', [['Estimate battery STCs by usable kWh and install date, and see how many are at risk after the next step-down', '/calculator']]]]) },
   { route: '/manual', title: 'How SolarOps AU Works — Step-by-Step Manual',
     description: 'Step-by-step manual for SolarOps AU: customers, survey, quotes, DNSP tracking, install evidence, STC pack, handover and invoices for Australian installers.',
     body: page('How to use SolarOps AU',
@@ -37,7 +38,14 @@ export const PRERENDER_PAGES = [
     description: 'Transparent solar and battery STC worked examples with CER zone ratings, deeming years and battery factors. Verify current rules before relying on a count.',
     body: page('STC maths, shown transparently',
       'Solar STCs use floor(kW × zone rating × deeming years). Zone ratings: 1.622, 1.536, 1.382 and 1.185. A 6.6 kW system in Zone 3 in 2026 is 45 STCs; in Zone 4 it is 39 STCs. Verify postcode-zone exceptions and current CER rules before relying on a count — no software can guarantee CER acceptance.',
-      [['Battery STCs', ['Battery factors step down over time with capacity tapers; check the factor for the installation date', 'Evidence photos, serials, labelling and documents must be complete before creating STCs']]]) },
+      [['Battery STCs', ['Battery factors step down over time with capacity tapers; check the factor for the installation date', 'Run any capacity and date in the battery STC calculator — 13.5 kWh is 91 STCs in December 2026 vs 76 in January 2027', 'Evidence photos, serials, labelling and documents must be complete before creating STCs']]]) },
+  { route: '/calculator', title: 'Battery STC Calculator — SolarOps AU',
+    description: 'Estimate battery STCs by usable kWh and install date, and see how many are at risk after the next CER factor step-down. Estimate only — verify current CER rules.',
+    body: page('How many battery STCs — and how many are at risk after the next step-down?',
+      'Enter the battery usable capacity and the install / certification date. The calculator uses the CER battery factor schedule in our reference data: 6.8 STCs per usable kWh from May to December 2026, 5.7 from January to June 2027, 5.2 from July to December 2027 — tiered 14 kWh at 100%, 14–28 kWh at 60%, 28–50 kWh at 15%, first 50 usable kWh only. Estimate only — verify the current CER factor, usable capacity and eligibility in the REC Registry before quoting or submitting.',
+      [['Worked examples — December 2026 vs January 2027', ['13.5 kWh usable battery: 91 STCs in December 2026, 76 STCs in January 2027 — 15 STCs at risk', '20 kWh usable battery: 119 STCs in December 2026, 100 STCs in January 2027 — 19 STCs at risk', 'The taper does not change in January 2027; only the factor changes from 6.8 to 5.7']],
+       ['Questions', ['What sets the battery STC factor — the quote date or the install date? The factor is set by the installation / certification date under the CER schedule, not the date the quote was written.', 'Is the dollar figure what the customer will be paid? No. The dollar figure is the STC count multiplied by the $40 clearing-house cap — the maximum the CER clearing house pays, not a market price and not a guarantee.']],
+       ['Related', [['January 2027 battery rebate step-down guide', '/guides/jan-2027-battery-rebate-step-down'], ['STC claim pre-lodgement checklist: 26 checks', '/guides/stc-claim-pre-lodgement-checklist'], ['STC Maths, worked examples', '/stc-trust']]]]) },
   { route: '/privacy', title: 'Privacy Policy — SolarOps AU',
     description: 'How SolarOps AU, built and operated from India for Australian solar and battery installers, collects, uses, stores and exports workspace and job data.',
     body: page('Privacy Policy',
@@ -52,25 +60,68 @@ export const PRERENDER_PAGES = [
     description: 'Practical checklists for Australian solar and battery installers: battery STC evidence, CER photo labelling and DNSP tracking. Submissions stay manual.',
     body: page('Solar and battery installer guides',
       'Practical checklists for Australian solar and battery installers. DNSP and STC submissions stay manual and no guide guarantees CER or DNSP approval.',
-      [['Guides', [['Battery STC Evidence Checklist for Australian Installers', '/guides/battery-stc-evidence-checklist'], ['CER Photo and Labelling Guide', '/guides/cer-photo-labelling-guide'], ['DNSP Tracking Guide', '/guides/dnsp-tracking-guide']]]]) },
+      [['Guides', [['Battery STC Evidence Checklist for Australian Installers', '/guides/battery-stc-evidence-checklist'], ['CER Photo and Labelling Guide', '/guides/cer-photo-labelling-guide'], ['DNSP Tracking Guide', '/guides/dnsp-tracking-guide'], ['January 2027 Battery Rebate Step-Down', '/guides/jan-2027-battery-rebate-step-down'], ['NSW CER Installer Portal and CSIP-AUS Backstop', '/guides/nsw-cer-installer-portal-csip-aus'], ['STC Claim Pre-Lodgement Checklist: 26 Checks', '/guides/stc-claim-pre-lodgement-checklist'], ['STC Calculator Worked Examples: Solar and Battery, Step by Step', '/guides/stc-calculator-worked-examples']]]]) },
   { route: '/guides/battery-stc-evidence-checklist', title: 'Battery STC Evidence Checklist for Australian Installers — SolarOps AU',
     description: 'A practical checklist for assembling battery STC evidence: photos, serials, documents and sign-off, with manual submission notes.',
     body: page('Battery STC Evidence Checklist for Australian Installers',
       'Use this checklist before you hand a battery job to your STC agent or submit in the REC Registry. SolarOps AU does not auto-submit to CER and cannot guarantee acceptance.',
       [['On site', ['Installer setup, mid-install and commissioning photos with original timestamp and geolocation metadata', 'Completion, serial-label and battery labelling photos', 'Panel, inverter and battery serials entered exactly as labelled']],
+       ['Worked STC counts — December 2026, factor 6.8, tiered', ['13.5 kWh usable: 91 STCs; 20 kWh: 119 STCs; 40 kWh: 164 STCs; 50 kWh and larger: 174 STCs — only the first 50 usable kWh count', 'January 2027 factor 5.7: the same batteries are 76, 100, 137 and 146 STCs', 'The factor is set by the installation / certification date, not the quote date — verify the current schedule in the REC Registry']],
+       ['What SolarOps AU checks — and what only CER decides', ['SolarOps AU checks the job record: design, accreditation, DNSP status, photos, serials, commissioning, documents and sign-off', 'A passed readiness check is not a CER guarantee — a named person must review the pack and sign off']],
        ['Documents and sign-off', ['Designer/installer and retailer statements, electrical safety certificate, assignment form or owner rights', 'Commissioning and installer sign-off', 'Download the STC Agent Pack, submit manually, record the real REC Registry reference, keep documents 5 years']]]) },
   { route: '/guides/cer-photo-labelling-guide', title: 'CER Photo and Labelling Guide — SolarOps AU',
     description: 'Which install photos to capture for solar and battery evidence packs, and how to avoid unreadable labels and missing metadata.',
     body: page('CER Photo and Labelling Guide: What to Capture On Site',
       'Photo evidence fails jobs when categories are missing, labels are unreadable, or original metadata is stripped. Verify current CER photo requirements before relying on this guide.',
-      [['Capture the full set', ['Installer setup, mid-install and commissioning photos', 'Completion photo and serial-label photos matching entered serials', 'Battery labelling at meter box, switchboard cover and battery front and sides where required']],
-       ['Keep photos usable', ['Upload original files, not screenshots that strip metadata', 'Retake any photo where serials or label text cannot be read']]]) },
+      [['The exact categories SolarOps AU requires', ['Every job: installer setup, installer mid-install, installer commissioning, completion, serial label — 5 forced categories', 'Battery jobs add 3 labelling categories, 8 in total: meter box, switchboard cover, battery itself', 'Every required photo must carry geolocation and time/date metadata']],
+       ['Capture the full set', ['Installer setup, mid-install and commissioning photos', 'Completion photo and serial-label photos matching entered serials', 'Battery labelling at meter box, switchboard cover and battery front and sides where required']],
+       ['Keep photos usable', ['Upload original files, not screenshots that strip metadata', 'Retake any photo where serials or label text cannot be read', 'Retake before leaving site — a complete, readable set on install day still does not guarantee CER acceptance']]]) },
   { route: '/guides/dnsp-tracking-guide', title: 'DNSP Tracking Guide — SolarOps AU',
     description: 'How to track DNSP applications, export limits, portal references and approval status for Australian solar and battery jobs.',
     body: page('DNSP Tracking Guide: From Accepted Quote to Approval',
       'DNSP submission happens in the network portal. SolarOps AU tracks status, export limit and reference on the job.',
       [['Before you apply', ['Accepted quote, contract snapshot and deposit paid or waived recorded', 'Confirm the DNSP for the site and verify exceptions', 'Check requested export against the network standard limit']],
-       ['Apply and track', ['Submit manually in the DNSP portal and record the reference', 'Track Submitted, Waiting Info, Approved or Rejected', 'Do not schedule until Approved or recorded Not Required with a reason']]]) },
+       ['Standard export limits and reference timeframes', ['Every network in the reference seed: 5 kW single phase, 15 kW three phase', 'NSW: Ausgrid 10–20 days, Endeavour Energy 10–20 days, Essential Energy 10–25 days; Queensland: Energex 10–20 days, Ergon 10–25 days; SA Power Networks 5–15 days; Western Power 10–30 days; all other networks in the seed 10–20 days', 'Timeframes and limits come from the SolarOps AU DNSP reference seed, not a live DNSP feed — check the network portal before promising a date']],
+       ['Apply and track', ['Submit manually in the DNSP portal and record the reference', 'Track Submitted, Waiting Info, Approved or Rejected', 'Do not schedule until Approved or recorded Not Required with a reason']],
+       ['What tracking does not do', ['SolarOps AU tracks DNSP status; it does not submit to any DNSP and cannot guarantee approval or a timeframe — the network decides']]]) },
+  { route: '/guides/jan-2027-battery-rebate-step-down', title: 'January 2027 Battery Rebate Step-Down — SolarOps AU', dateModified: '2026-12-08',
+    description: 'The battery STC factor steps down from 6.8 to 5.7 on 1 January 2027: worked examples, the certification-date rule, quote wording and what to do before 31 December 2026.',
+    body: page('January 2027 Battery Rebate Step-Down: What Installers Must Tell Customers Before 31 December 2026',
+      'On 1 January 2027 the CER battery STC factor steps down from 6.8 to 5.7 STCs per usable kWh. The taper does not change. Figures come from the CER factor schedule already in SolarOps AU reference data — verify the current schedule in the REC Registry before quoting.',
+      [['What steps down on 1 January 2027', ['The battery STC factor falls from 6.8 (May–Dec 2026) to 5.7 (Jan–Jun 2027), then to 5.2 on 1 July 2027', '13.5 kWh usable battery: 91 STCs in December 2026, 76 STCs in January 2027 — 15 STCs at risk', '20 kWh usable battery: 119 STCs in December 2026, 100 STCs in January 2027 — 19 STCs at risk']],
+       ['The certification-date rule', ['The factor is set by the installation / certification date under the CER schedule, not the date the quote was written', 'A job quoted in December 2026 but installed and certified in January 2027 uses the January 2027 factor of 5.7', 'Verify the exact date rule in the REC Registry before relying on it']],
+       ['Quote wording', ['State the STC count as an estimate at the factor in force on the installation / certification date', 'The $40 clearing-house cap is a cap, not a guaranteed price — never present a dollar figure as certain']],
+       ['What to do before 31 December 2026', ['Tell customers with December quotes the factor changes on 1 January 2027 and show the STCs at risk for their battery size', 'Schedule only installs you can complete and certify before the cut-off', 'Complete the evidence pack on install day so certification is not held up by missing evidence']],
+       ['After 1 January 2027', ['Re-quote at the 5.7 factor and update templates that still show 6.8', 'The next step-down is 5.2 on 1 July 2027']]]) },
+  { route: '/guides/nsw-cer-installer-portal-csip-aus', title: 'NSW CER Installer Portal and CSIP-AUS Backstop — SolarOps AU', dateModified: '2026-12-08',
+    description: 'NSW DNSP connection steps per network — Ausgrid, Endeavour Energy, Essential Energy — plus what to check on the CSIP-AUS backstop before you rely on it.',
+    body: page('NSW CER Installer Portal and CSIP-AUS Backstop: What Changes for Installers',
+      'Working aid for NSW solar and battery installs. Per-network portal links, standard export limits, required documents and typical timeframes come from the SolarOps AU DNSP reference seed. CSIP-AUS backstop settings and any CER Installer Portal process details are NOT verified against current CER or DNSP publications — confirm them with the relevant DNSP before relying on this guide.',
+      [['Ausgrid — Sydney metro, Central Coast, Hunter', ['Portal: ausgrid.com.au/Connections', 'Standard export limit: 5 kW single phase, 15 kW three phase', 'Typical timeframe in the reference data: 10–20 days', 'Documents: Single Line Diagram, inverter AS/NZS 4777.2 compliance certificate, customer authority form, site switchboard photo']],
+       ['Endeavour Energy — Greater Western Sydney, Illawarra, South Coast, Blue Mountains', ['Portal: endeavourenergy.com.au/connections', 'Standard export limit: 5 kW single phase, 15 kW three phase', 'Typical timeframe in the reference data: 10–20 days', 'Documents: Single Line Diagram, inverter datasheet and compliance, customer authorisation, NMI verification']],
+       ['Essential Energy — regional NSW', ['Portal: essentialenergy.com.au/our-network/connecting-to-the-network', 'Standard export limit: 5 kW single phase, 15 kW three phase', 'Typical timeframe in the reference data: 10–25 days', 'Documents: Single Line Diagram, Essential Connections application, inverter settings confirmation, NMI details']],
+       ['CSIP-AUS backstop — what to check before you rely on it', ['NOT VERIFIED — confirm with the relevant DNSP whether CSIP-AUS applies to the inverter model, what backstop behaviour is required, and how it is commissioned and tested', 'Record the inverter model, its manufacturer-stated CSIP-AUS capability, and the settings applied at commissioning on the job']],
+       ['Manual steps SolarOps AU tracks', ['Submit in the DNSP portal and record the portal reference, requested and approved export', 'Do not schedule until DNSP is Approved or recorded Not Required with a reason']]]) },
+  { route: '/guides/stc-claim-pre-lodgement-checklist', title: 'STC Claim Pre-Lodgement Checklist: 26 Checks — SolarOps AU', dateModified: '2026-12-08',
+    description: '26 checks SolarOps AU runs before an STC claim is lodged: design, accreditation, NMI, DNSP, photos, serials, documents and human sign-off. No CER guarantee.',
+    body: page('STC Claim Pre-Lodgement Checklist: 26 Checks Before You Submit',
+      'Run all 26 checks before you hand a claim to your STC agent or submit in the REC Registry. These are the checks SolarOps AU runs on the job record — a failed check blocks the job moving to STC-ready. A passed checklist is not a CER guarantee: a named person must review the pack and sign off.',
+      [['Design, accreditation and the job record', ['System design recorded and matching the quote and what was installed', 'Designer SAA accreditation number recorded and current', 'Installer SAA accreditation number recorded and not expired on the install date', 'Battery model and usable capacity checked against the datasheet', 'Accepted quote version and signed contract on the job']],
+       ['Customer, site and NMI', ['Customer name, site address and NMI recorded and matching the DNSP / retailer record', 'Install date recorded and not in the future', 'Claim within the 12-month window from the installation date — verify the current CER deadline before lodging', 'Owner rights / STC assignment form signed by the system owner']],
+       ['DNSP and commissioning', ['DNSP approval recorded with portal reference', 'Approved export limit recorded and matching the inverter setting', 'Commissioning checklist complete: isolators, labels, earthing, testing, monitoring', 'Installer on-site sign-off recorded with name and timestamp']],
+       ['Photos, labelling and metadata', ['Installer setup, mid-install and commissioning photos present', 'Completion and serial-label photos present and readable', 'Battery labelling photos at meter box, switchboard cover, battery front and sides where required', 'Every required photo is the original file with timestamp and geolocation metadata', 'Each photo filed in the correct category and matching the job, site and date']],
+       ['Serials and equipment', ['Panel serials recorded, unique, count matches design quantity', 'Inverter serials recorded, unique, count matches design quantity', 'Battery serials recorded, unique, count matches design quantity', 'No serial appears on two jobs or twice on the same job']],
+       ['Documents, sign-off and lodgement', ['Designer / installer statement and retailer statement signed and on file', 'Certificate of electrical safety on file; WA Notice of Completion where the site is in WA', 'A named person has reviewed the whole pack and signed off — AI QC is an assist only', 'REC Registry reference recorded after manual lodgement; documents kept available for CER request for 5 years']]]) },
+  { route: '/guides/stc-calculator-worked-examples', title: 'STC Calculator Worked Examples: Solar and Battery, Step by Step — SolarOps AU', dateModified: '2026-12-08',
+    description: 'Worked solar and battery STC examples with the exact arithmetic: zone ratings, deeming years, battery factors and tapers, rounded down. Estimate only — verify in the REC Registry.',
+    body: page('STC Calculator Worked Examples: Solar and Battery, Step by Step',
+      'Every figure below is arithmetic on the seeded CER reference data in SolarOps AU. Solar STCs are floor(system kW × zone rating × deeming years); battery STCs use the factor for the install / certification date, tiered on usable capacity, rounded down. Estimates only — verify the current CER rules in the REC Registry before quoting or submitting. No CER guarantee.',
+      [['Solar worked examples — 6.6 kW installed in 2026 (5 deeming years)', ['Zone ratings, effective 2026-01-01: Zone 1 = 1.622, Zone 2 = 1.536, Zone 3 = 1.382, Zone 4 = 1.185', 'Zone 1: floor(6.6 × 1.622 × 5) = 53 STCs; Zone 2: 50 STCs; Zone 3: 45 STCs; Zone 4: 39 STCs', 'Rounding is always down, never to nearest; check postcode-zone exceptions']],
+       ['Solar — what changes in 2027', ['Deeming: 2026 installs 5 years, 2027 installs 4 years, 2028 3 years, 2029 2 years, 2030 1 year', '6.6 kW Zone 3 in 2027: floor(6.6 × 1.382 × 4) = 36 STCs, down from 45 in 2026; Zone 4 in 2027: 31 STCs, down from 39']],
+       ['Battery worked examples — December 2026, factor 6.8, tiered', ['Taper: first 14 usable kWh × 1.0, 14–28 kWh × 0.6, 28–50 kWh × 0.15; only the first 50 usable kWh count', '10 kWh: 68 STCs; 13.5 kWh: 91 STCs; 20 kWh: 119 STCs; 28 kWh: 152 STCs; 40 kWh: 164 STCs; 50 kWh and larger: 174 STCs']],
+       ['Battery factor schedule — set by the install / certification date', ['9.3 Jul–Dec 2025 no taper; 8.4 Jan–Apr 2026 no taper; 6.8 May–Dec 2026 tiered; 5.7 Jan–Jun 2027; 5.2 Jul–Dec 2027; then 4.6, 4.1, 3.6, 3.1, 2.6, 2.1 across 2028–2030', 'January 2027: 13.5 kWh falls from 91 to 76 STCs (15 at risk), 20 kWh from 119 to 100 (19 at risk); July 2027 factor 5.2: 13.5 kWh is 70 STCs']],
+       ['Reading a dollar figure — cap only, never a guaranteed price', ['At the $40 clearing-house cap only: 91 STCs is $3,640 of cap value, 76 STCs is $3,040, 15 STCs at risk is $600 of cap value', 'STCs trade at the market price on the day, which can be lower — quote STC counts, not guaranteed dollars']],
+       ['What these examples do not prove', ['They do not check eligibility, accreditation, battery listing, DNSP approval or evidence', 'SolarOps AU prepares the evidence pack; submission is manual through an STC agent or the REC Registry', 'A correct worked example is not a CER guarantee — a named person must review the pack and sign off']]]) },
 ];
 
 function render(p) {
@@ -91,9 +142,25 @@ function render(p) {
       }
       if (p.route.startsWith('/guides/')) {
         ld['@graph'].push({ '@type': 'Article', '@id': `${canonical}#article`, headline: p.title.split(' — ')[0],
-          description: p.description, inLanguage: 'en-AU', dateModified: '2026-12-06',
+          description: p.description, inLanguage: 'en-AU', dateModified: p.dateModified ?? '2026-12-06',
           author: { '@id': `${SITE}/#organization` }, publisher: { '@id': `${SITE}/#organization` },
           mainEntityOfPage: { '@id': `${canonical}#webpage` } });
+      }
+      if (p.route === '/calculator') {
+        // FAQPage must match the visible FAQ on the calculator page.
+        ld['@graph'].push({ '@type': 'FAQPage', '@id': `${canonical}#faq`, mainEntity: [
+          { '@type': 'Question', name: 'What sets the battery STC factor — the quote date or the install date?',
+            acceptedAnswer: { '@type': 'Answer', text: 'The factor is set by the installation / certification date under the CER schedule, not the date the quote was written. A job quoted in December 2026 but installed and certified in January 2027 uses the January 2027 factor of 5.7, not 6.8. Verify the exact date rule in the REC Registry before relying on it.' } },
+          { '@type': 'Question', name: 'How many STCs does a 13.5 kWh battery get in December 2026 vs January 2027?',
+            acceptedAnswer: { '@type': 'Answer', text: '13.5 kWh usable: 91 STCs at the December 2026 factor of 6.8, and 76 STCs at the January 2027 factor of 5.7 — 15 STCs at risk if certification slips past 31 December 2026. A 20 kWh battery is 119 STCs in December 2026 vs 100 in January 2027, 19 at risk.' } },
+          { '@type': 'Question', name: 'Does the taper change in January 2027?',
+            acceptedAnswer: { '@type': 'Answer', text: 'No. Only the factor changes (6.8 to 5.7). The taper stays the same: first 14 usable kWh at 100%, 14–28 kWh at 60%, 28–50 kWh at 15%, and only the first 50 usable kWh count.' } },
+          { '@type': 'Question', name: 'Is the dollar figure on this page what the customer will be paid?',
+            acceptedAnswer: { '@type': 'Answer', text: 'No. The dollar figure is the STC count multiplied by the $40 clearing-house cap — the maximum the CER clearing house pays, not a market price and not a guarantee. STCs trade at the market price on the day, which can be lower. Quote STC counts, not guaranteed dollars.' } },
+        ] });
+        ld['@graph'].push({ '@type': 'WebApplication', '@id': `${canonical}#calculator`, name: 'Battery STC Calculator',
+          applicationCategory: 'BusinessApplication', operatingSystem: 'Web browser', inLanguage: 'en-AU',
+          description: p.description, url: canonical });
       }
       return `<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
     } catch { return m; }

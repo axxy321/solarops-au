@@ -143,7 +143,12 @@ export const StcTrustPage: React.FC = () => (
         SolarOps AU calculates solar STCs the CER way — system size × zone rating × deeming
         years, rounded down — using reference tables, not numbers buried in a spreadsheet.
         The examples below use the seeded reference values and their effective dates so you
-        can redo the arithmetic yourself.
+        can redo the arithmetic yourself. For the same arithmetic as a step-by-step guide,
+        see the{' '}
+        <Link to="/guides/stc-calculator-worked-examples" className="font-semibold text-[#0B1F3A] underline underline-offset-4">
+          STC calculator worked examples guide
+        </Link>
+        .
       </p>
 
       <div
@@ -245,7 +250,11 @@ export const StcTrustPage: React.FC = () => (
             {STC_TRUST_REFERENCE.battery.stcPerKwh} STCs per usable kWh
           </strong>
           , effective {STC_TRUST_REFERENCE.battery.effectiveFrom} to {STC_TRUST_REFERENCE.battery.effectiveTo}, applied in tiers: first 14 usable kWh × 1.0, the next tranche to 28 kWh
-          × 0.6, and 28–50 kWh × 0.15. The seed data itself carries the warning:{' '}
+          × 0.6, and 28–50 kWh × 0.15. Run any capacity and date in the{' '}
+          <Link to="/calculator" className="font-semibold text-[#0B1F3A] underline underline-offset-4">
+            battery STC calculator
+          </Link>{' '}
+          to see STCs now vs after the next step-down. The seed data itself carries the warning:{' '}
           <em>&ldquo;{STC_TRUST_REFERENCE.battery.seedNote}&rdquo;</em> Treat the examples
           below as arithmetic on that seeded factor — the installer must verify the current
           CER battery factor, effective dates, usable capacity and eligibility before quoting.

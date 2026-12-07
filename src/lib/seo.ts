@@ -23,6 +23,11 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
     description:
       'Transparent solar and battery STC worked examples with CER zone ratings, deeming years and battery factors. Verify current rules before relying on a count.',
   },
+  '/calculator': {
+    title: 'Battery STC Calculator — SolarOps AU',
+    description:
+      'Estimate battery STCs by usable kWh and install date, and see how many are at risk after the next CER factor step-down. Estimate only — verify current CER rules.',
+  },
   '/guides': {
     title: 'Solar and Battery Installer Guides — SolarOps AU',
     description: 'Practical checklists for Australian solar and battery installers: battery STC evidence, CER photo labelling and DNSP tracking. Submissions stay manual.',
@@ -38,6 +43,26 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   '/guides/dnsp-tracking-guide': {
     title: 'DNSP Tracking Guide — SolarOps AU',
     description: 'How to track DNSP applications, export limits, portal references and approval status for Australian solar and battery jobs.',
+  },
+  '/guides/jan-2027-battery-rebate-step-down': {
+    title: 'January 2027 Battery Rebate Step-Down — SolarOps AU',
+    description:
+      'The battery STC factor steps down from 6.8 to 5.7 on 1 January 2027: worked examples, the certification-date rule, quote wording and what to do before 31 December 2026.',
+  },
+  '/guides/nsw-cer-installer-portal-csip-aus': {
+    title: 'NSW CER Installer Portal and CSIP-AUS Backstop — SolarOps AU',
+    description:
+      'NSW DNSP connection steps per network — Ausgrid, Endeavour Energy, Essential Energy — plus what to check on the CSIP-AUS backstop before you rely on it.',
+  },
+  '/guides/stc-claim-pre-lodgement-checklist': {
+    title: 'STC Claim Pre-Lodgement Checklist: 26 Checks — SolarOps AU',
+    description:
+      '26 checks SolarOps AU runs before an STC claim is lodged: design, accreditation, NMI, DNSP, photos, serials, documents and human sign-off. No CER guarantee.',
+  },
+  '/guides/stc-calculator-worked-examples': {
+    title: 'STC Calculator Worked Examples: Solar and Battery, Step by Step — SolarOps AU',
+    description:
+      'Worked solar and battery STC examples with the exact arithmetic: zone ratings, deeming years, battery factors and tapers, rounded down. Estimate only — verify in the REC Registry.',
   },
   '/privacy': {
     title: 'Privacy Policy — SolarOps AU',
@@ -70,8 +95,36 @@ export function seoForPath(pathname: string): SeoMeta {
   };
 }
 
-function setMeta(selector: string, attr: string, value: string): void {
-  let el = document.head.querySelector<HTMLMetaElement>(selector);
+/**
+ * Pure helper: adjust the shell's JSON-LD for the current route so a
+ * client-side navigation does not leave the home page's FAQPage (or its
+ * WebPage URL) on a sub-route. Only '/' keeps the home FAQ; every other
+ * route drops FAQPage at runtime (the prerendered static HTML remains the
+ * crawler source of truth for the calculator's own FAQ). Returns the JSON
+ * string, or the input unchanged when it is not parseable.
+ */
+export function adjustLdJsonForPath(rawJson: string, pathname: string, meta: SeoMeta): string {
+  let ld: any;
+  try {
+    ld = JSON.parse(rawJson);
+  } catch {
+    return rawJson;
+  }
+  if (!ld || !Array.isArray(ld['@graph'])) return rawJson;
+  if (pathname !== '/') {
+    ld['@graph'] = ld['@graph'].filter((n: any) => n['@type'] !== 'FAQPage');
+  }
+  const wp = ld['@graph'].find((n: any) => n['@type'] === 'WebPage');
+  if (wp) {
+    wp['@id'] = `${meta.canonical}#webpage`;
+    wp.url = meta.canonical;
+    wp.name = meta.title;
+    wp.description = meta.description;
+  }
+  return JSON.stringify(ld);
+}
+
+function setMeta(selector: string, attr: string, value: string): void {  let el = document.head.querySelector<HTMLMetaElement>(selector);
   if (!el) {
     el = document.createElement('meta');
     const [, key, name] = selector.match(/\[(\w+)="([^"]+)"\]/) ?? [];
@@ -101,4 +154,10 @@ export function applySeo(pathname: string): void {
   document.head.querySelectorAll<HTMLLinkElement>('link[rel="alternate"][hreflang]').forEach((el) => {
     el.href = meta.canonical;
   });
+  // Keep structured data honest on client-side navigation: the shell ships
+  // the home page's FAQPage/WebPage, which must not linger on sub-routes.
+  const ldScript = document.head.querySelector<HTMLScriptElement>('script[type="application/ld+json"]');
+  if (ldScript) {
+    ldScript.textContent = adjustLdJsonForPath(ldScript.textContent ?? '', pathname, meta);
+  }
 }

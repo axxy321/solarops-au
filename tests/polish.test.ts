@@ -41,4 +41,20 @@ describe('polish: no toy-like surfaces', () => {
     expect(ui).toContain('aria-labelledby={titleId}');
     expect(ui).toContain('role="alert"');
   });
+
+  it('calculator default date is the visitor’s local today, not a hardcoded date', () => {
+    const calc = read('src/pages/CalculatorPage.tsx');
+    expect(calc).not.toContain("const TODAY = '2026-12-08'");
+    expect(calc).toContain("toLocaleDateString('en-CA')");
+  });
+
+  it('calculator date field keeps its label and help text associated', () => {
+    const calc = read('src/pages/CalculatorPage.tsx');
+    expect(calc).toContain('htmlFor="install-date"');
+    expect(calc).toContain('id="install-date"');
+    expect(calc).toContain('aria-describedby="date-help"');
+    const au = read('src/components/AuDateInput.tsx');
+    expect(au).toContain('id={id}');
+    expect(au).toContain('aria-describedby={ariaDescribedBy}');
+  });
 });

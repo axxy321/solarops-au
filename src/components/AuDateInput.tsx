@@ -18,8 +18,10 @@ export const AuDateInput: React.FC<{
   onChange: (iso: string) => void;
   required?: boolean;
   className?: string;
+  id?: string;
   'aria-label'?: string;
-}> = ({ value, onChange, required, className, 'aria-label': ariaLabel }) => {
+  'aria-describedby'?: string;
+}> = ({ value, onChange, required, className, id, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy }) => {
   const [text, setText] = useState(() => isoToAuDateInput(value));
   const emitted = useRef(value);
   const ref = useRef<HTMLInputElement>(null);
@@ -39,12 +41,14 @@ export const AuDateInput: React.FC<{
   return (
     <input
       ref={ref}
+      id={id}
       type="text"
       inputMode="numeric"
       autoComplete="off"
       placeholder="dd/mm/yyyy"
       title="Date format: dd/mm/yyyy"
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       aria-invalid={invalid || undefined}
       required={required}
       value={text}
@@ -70,8 +74,10 @@ export const AuDateTimeInput: React.FC<{
   onChange: (localIso: string) => void;
   required?: boolean;
   className?: string;
+  id?: string;
   'aria-label'?: string;
-}> = ({ value, onChange, required, className, 'aria-label': ariaLabel }) => {
+  'aria-describedby'?: string;
+}> = ({ value, onChange, required, className, id, 'aria-label': ariaLabel, 'aria-describedby': ariaDescribedBy }) => {
   const [text, setText] = useState(() => isoToAuDateTimeInput(value));
   const emitted = useRef(value);
   const ref = useRef<HTMLInputElement>(null);
@@ -91,12 +97,14 @@ export const AuDateTimeInput: React.FC<{
   return (
     <input
       ref={ref}
+      id={id}
       type="text"
       inputMode="numeric"
       autoComplete="off"
       placeholder="dd/mm/yyyy hh:mm"
       title="Date and time format: dd/mm/yyyy hh:mm (24-hour)"
       aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
       aria-invalid={invalid || undefined}
       required={required}
       value={text}

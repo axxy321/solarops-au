@@ -1,10 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { seoForPath } from '../src/lib/seo.ts';
+import { adjustLdJsonForPath, seoForPath } from '../src/lib/seo.ts';
 
 const root = process.cwd();
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
+
+// Minimal JPEG dimension reader (SOF0/SOF2 marker).
+function jpegSize(buf: Buffer): { width: number; height: number } {
+  let off = 2;
+  while (off < buf.length - 1) {
+    if (buf[off] !== 0xff) { off += 1; continue; }
+    const marker = buf[off + 1];
+    if (marker === 0xc0 || marker === 0xc2) {
+      return { height: buf.readUInt16BE(off + 5), width: buf.readUInt16BE(off + 7) };
+    }
+    const len = buf.readUInt16BE(off + 2);
+    off += 2 + len;
+  }
+  throw new Error('no SOF marker found');
+}
+
+function pngSize(buf: Buffer): { width: number; height: number } {
+  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+}
 
 describe('SEO', () => {
   it('index.html has canonical, hreflang, OG/Twitter and honest structured data', () => {
@@ -37,7 +56,7 @@ describe('SEO', () => {
 
   it('sitemap lists only public indexable pages with hreflang', () => {
     const sitemap = read('public/sitemap.xml');
-    for (const u of ['/', '/manual', '/stc-trust', '/privacy', '/terms']) {
+    for (const u of ['/', '/manual', '/stc-trust', '/privacy', '/terms', '/guides/stc-calculator-worked-examples']) {
       expect(sitemap).toContain(`<loc>https://www.ausolarops.website${u}</loc>`);
     }
     expect(sitemap).toContain('hreflang="en-AU"');
@@ -69,5 +88,65 @@ describe('SEO', () => {
     const cfg = JSON.parse(read('vercel.json'));
     const noindex = cfg.headers.filter((h: any) => h.headers.some((x: any) => x.key === 'X-Robots-Tag')).map((h: any) => h.source);
     expect(noindex).toEqual(expect.arrayContaining(['/login', '/admin/:path*', '/dashboard', '/accept/:path*', '/portal/:path*']));
+  });
+
+  it('favicon: ICO contains a 48px entry (Google minimum) and a 48x48 PNG is linked', () => {
+    const ico = fs.readFileSync(path.join(root, 'public/favicon.ico'));
+    const count = ico.readUInt16LE(4);
+    const sizes = Array.from({ length: count }, (_, i) => ico[6 + i * 16] || 256);
+    expect(sizes).toEqual(expect.arrayContaining([16, 32, 48]));
+    const png48 = fs.readFileSync(path.join(root, 'public/favicon-48x48.png'));
+    expect(pngSize(png48)).toEqual({ width: 48, height: 48 });
+    const html = read('index.html');
+    expect(html).toContain('sizes="48x48" href="/favicon-48x48.png"');
+    expect(html).toContain('href="/favicon.ico"');
+  });
+
+  it('OG image is a dedicated 1200x630 JPEG under 300 KB, not the 1.2 MB hero', () => {
+    const og = fs.readFileSync(path.join(root, 'public/og-image.jpg'));
+    expect(og[0]).toBe(0xff);
+    expect(og[1]).toBe(0xd8);
+    expect(og.length).toBeLessThan(300 * 1024);
+    expect(jpegSize(og)).toEqual({ width: 1200, height: 630 });
+    const html = read('index.html');
+    expect(html).toContain('property="og:image" content="https://www.ausolarops.website/og-image.jpg"');
+    expect(html).toContain('property="og:image:secure_url" content="https://www.ausolarops.website/og-image.jpg"');
+    expect(html).toContain('property="og:image:type" content="image/jpeg"');
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="630"');
+    expect(html).toContain('name="twitter:image" content="https://www.ausolarops.website/og-image.jpg"');
+    expect(html).not.toContain('property="og:image" content="https://www.ausolarops.website/src/assets');
+  });
+
+  it('home meta description is short enough to display (<=160 chars) everywhere it is defined', () => {
+    const html = read('index.html');
+    const desc = html.match(/<meta name="description" content="([^"]*)" \/>/)![1];
+    expect(desc.length).toBeLessThanOrEqual(160);
+    expect(seoForPath('/').description.length).toBeLessThanOrEqual(160);
+    const prerender = read('scripts/prerender-public.mjs');
+    expect(prerender).not.toContain('Track quoting, DNSP status, install evidence');
+  });
+
+  it('landing images are compressed (hero was 1.2 MB)', () => {
+    for (const f of [
+      'src/assets/images/hero_australian_solar_home_1796453033091.jpg',
+      'src/assets/images/field_battery_install_1796453034024.jpg',
+      'src/assets/images/site_inspection_roof_1796453034636.jpg',
+    ]) {
+      expect(fs.statSync(path.join(root, f)).size).toBeLessThan(400 * 1024);
+    }
+  });
+
+  it('adjustLdJsonForPath keeps home FAQ, strips it on sub-routes, and retargets WebPage', () => {
+    const html = read('index.html');
+    const raw = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1];
+    const home = JSON.parse(adjustLdJsonForPath(raw, '/', seoForPath('/')));
+    expect(home['@graph'].map((n: any) => n['@type'])).toContain('FAQPage');
+    const manual = JSON.parse(adjustLdJsonForPath(raw, '/manual', seoForPath('/manual')));
+    expect(manual['@graph'].map((n: any) => n['@type'])).not.toContain('FAQPage');
+    const wp = manual['@graph'].find((n: any) => n['@type'] === 'WebPage');
+    expect(wp.url).toBe('https://www.ausolarops.website/manual');
+    expect(wp.name).toBe(seoForPath('/manual').title);
+    expect(adjustLdJsonForPath('not json', '/manual', seoForPath('/manual'))).toBe('not json');
   });
 });

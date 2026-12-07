@@ -9,7 +9,8 @@ const read=(p:string)=>fs.readFileSync(path.join(process.cwd(),p),'utf8');
 
 describe('top improvements',()=>{
  it('guides hub: 3 honest guides, seo + sitemap + routes',()=>{
-   expect(GUIDES.map(g=>g.slug)).toEqual(['battery-stc-evidence-checklist','cer-photo-labelling-guide','dnsp-tracking-guide']);
+   for (const slug of ['battery-stc-evidence-checklist','cer-photo-labelling-guide','dnsp-tracking-guide'])
+     expect(GUIDES.map(g=>g.slug)).toContain(slug);
    for(const g of GUIDES){ expect(seoForPath(`/guides/${g.slug}`).robots).toContain('index, follow');
      expect(seoForPath(`/guides/${g.slug}`).canonical).toBe(`https://www.ausolarops.website/guides/${g.slug}`);
      expect(read('public/sitemap.xml')).toContain(`<loc>https://www.ausolarops.website/guides/${g.slug}</loc>`); }

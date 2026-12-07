@@ -305,6 +305,12 @@ export const LandingPage: React.FC = () => {
                   >
                     Check our STC maths
                   </Link>
+                  <Link
+                    to="/calculator"
+                    className="text-sm font-semibold text-[#0B1F3A] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+                  >
+                    Battery STC calculator
+                  </Link>
                 </div>
                 <p className="mt-4 text-xs text-slate-500">
                   $19 AUD per active job for the founding pilot. Monthly plans are there if
@@ -596,7 +602,11 @@ export const LandingPage: React.FC = () => {
                   see the worked examples
                 </Link>{' '}
                 — 6.6 kW in 2026 is 45 STCs in Zone 3 and 39 in Zone 4, with the formula,
-                zone ratings, deeming years and battery factor shown.
+                zone ratings, deeming years and battery factor shown. For batteries,{' '}
+                <Link to="/calculator" className="font-semibold text-[#0B1F3A] underline underline-offset-4">
+                  run the battery STC calculator
+                </Link>{' '}
+                to see STCs now vs after the next step-down.
               </p>
             </motion.div>
 
