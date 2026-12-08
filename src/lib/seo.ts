@@ -33,7 +33,7 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
     description: 'Practical checklists for Australian solar and battery installers: battery STC evidence, CER photo labelling and DNSP tracking. Submissions stay manual.',
   },
   '/guides/battery-stc-evidence-checklist': {
-    title: 'Battery STC Evidence Checklist for Australian Installers — SolarOps AU',
+    title: 'Battery STC Evidence Checklist — SolarOps AU',
     description: 'A practical checklist for assembling battery STC evidence: photos, serials, documents and sign-off, with manual submission notes.',
   },
   '/guides/cer-photo-labelling-guide': {
@@ -60,12 +60,12 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
       '26 checks SolarOps AU runs before an STC claim is lodged: design, accreditation, NMI, DNSP, photos, serials, documents and human sign-off. No CER guarantee.',
   },
   '/guides/stc-calculator-worked-examples': {
-    title: 'STC Calculator Worked Examples: Solar and Battery, Step by Step — SolarOps AU',
+    title: 'STC Calculator Worked Examples — SolarOps AU',
     description:
       'Worked solar and battery STC examples with the exact arithmetic: zone ratings, deeming years, battery factors and tapers, rounded down. Estimate only — verify in the REC Registry.',
   },
   '/guides/stc-agent-handoff-deep-dive': {
-    title: 'STC Agent Handoff Deep-Dive: From Evidence Pack to REC Registry Claim — SolarOps AU',
+    title: 'STC Agent Handoff Deep-Dive — SolarOps AU',
     description:
       'How an STC agent handoff works: the assignment form, the 12-month REC Registry deadline, what goes in the pack, and what SolarOps AU does not do.',
   },

@@ -199,8 +199,8 @@ export const JobInstallStcTab: React.FC<{
 
         <form onSubmit={handleSchedule} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Assign Accredited Installer *</label>
-            <select
+            <label htmlFor="install-assign-accredited-installer" className="block text-xs font-semibold text-slate-700 mb-1">Assign Accredited Installer *</label>
+            <select id="install-assign-accredited-installer"
               required
               value={schedInstallerId}
               onChange={(e) => setSchedInstallerId(e.target.value)}
@@ -219,8 +219,8 @@ export const JobInstallStcTab: React.FC<{
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Scheduled Install Date *</label>
-            <AuDateInput required value={schedDate} onChange={(v) => setSchedDate(v)} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <label htmlFor="install-scheduled-install-date" className="block text-xs font-semibold text-slate-700 mb-1">Scheduled Install Date *</label>
+            <AuDateInput id="install-scheduled-install-date" required value={schedDate} onChange={(v) => setSchedDate(v)} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <button
             type="submit"
@@ -450,10 +450,10 @@ export const JobInstallStcTab: React.FC<{
         <div className="mb-6 rounded-md border border-slate-200 p-4">
           <h4 className="text-xs font-bold text-slate-700 mb-1">STC agent handoff email draft</h4>
           <p className="text-xs text-slate-500 mb-3">Draft only — SolarOps does not send this. Download the pack ZIP/PDF above, attach {handoffDraft.packZipFilename} and {handoffDraft.packPdfFilename}, review the draft, then send it yourself.{handoffDraft.ready ? '' : ' Outstanding blockers are listed in the draft — fix them before submission.'}</p>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
-          <input readOnly value={handoffDraft.subject} className="mb-3 w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs" />
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Email draft</label>
-          <textarea readOnly rows={10} value={handoffDraft.body} className="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs leading-relaxed" />
+          <label htmlFor="install-subject" className="block text-xs font-semibold text-slate-700 mb-1">Subject</label>
+          <input id="install-subject" readOnly value={handoffDraft.subject} className="mb-3 w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs" />
+          <label htmlFor="install-email-draft" className="block text-xs font-semibold text-slate-700 mb-1">Email draft</label>
+          <textarea id="install-email-draft" readOnly rows={10} value={handoffDraft.body} className="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-xs leading-relaxed" />
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => void copyHandoff()} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">{handoffCopied ? 'Copied' : 'Copy draft'}</button>
             <a href={stcHandoffMailto(handoffDraft)} className="rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50">Open in my email app</a>
@@ -470,8 +470,8 @@ export const JobInstallStcTab: React.FC<{
         </div>
         <form onSubmit={handleSaveStc} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Claim Type</label>
-            <select
+            <label htmlFor="install-claim-type" className="block text-xs font-semibold text-slate-700 mb-1">Claim Type</label>
+            <select id="install-claim-type"
               value={stcForm.claim_type}
               onChange={(e) => setStcForm({ ...stcForm, claim_type: e.target.value as 'SOLAR' | 'BATTERY' | 'BOTH' })}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -483,8 +483,8 @@ export const JobInstallStcTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">STC Claim Status</label>
-            <select
+            <label htmlFor="install-stc-claim-status" className="block text-xs font-semibold text-slate-700 mb-1">STC Claim Status</label>
+            <select id="install-stc-claim-status"
               value={stcForm.claim_status}
               onChange={(e) =>
                 setStcForm({ ...stcForm, claim_status: e.target.value as typeof stcForm.claim_status })
@@ -506,10 +506,10 @@ export const JobInstallStcTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="install-rec-registry-reference-real-manual-entry" className="block text-xs font-semibold text-slate-700 mb-1">
               REC Registry Reference (Real Manual Entry)
             </label>
-            <input
+            <input id="install-rec-registry-reference-real-manual-entry"
               value={stcForm.rec_registry_ref}
               onChange={(e) => setStcForm({ ...stcForm, rec_registry_ref: e.target.value })}
               placeholder="Required when submitting to REC Registry"
@@ -518,8 +518,8 @@ export const JobInstallStcTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Failure / Audit Reason (if Failed)</label>
-            <input
+            <label htmlFor="install-failure-audit-reason-if-failed" className="block text-xs font-semibold text-slate-700 mb-1">Failure / Audit Reason (if Failed)</label>
+            <input id="install-failure-audit-reason-if-failed"
               value={stcForm.failure_reason}
               onChange={(e) => setStcForm({ ...stcForm, failure_reason: e.target.value })}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"

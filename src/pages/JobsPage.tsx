@@ -361,7 +361,7 @@ export const JobsPage: React.FC = () => {
       <div className="mb-5 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
+          <input aria-label="Search job number, customer, address, or DNSP"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -369,7 +369,7 @@ export const JobsPage: React.FC = () => {
             className="w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
           />
         </div>
-        <select
+        <select aria-label="Filter by stage"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -381,7 +381,7 @@ export const JobsPage: React.FC = () => {
             </option>
           ))}
         </select>
-        <select
+        <select aria-label="Filter by state"
           value={stateFilter}
           onChange={(e) => setStateFilter(e.target.value)}
           className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -536,8 +536,8 @@ export const JobsPage: React.FC = () => {
               </div>
             )}
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Customer *</label>
-              <select
+              <label htmlFor="jobs-customer" className="block text-xs font-semibold text-slate-700 mb-1">Customer *</label>
+              <select id="jobs-customer"
                 required
                 value={form.customer_id}
                 onChange={(e) => handleCustomerPick(e.target.value)}
@@ -562,8 +562,8 @@ export const JobsPage: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Suburb *</label>
-              <input
+              <label htmlFor="jobs-suburb" className="block text-xs font-semibold text-slate-700 mb-1">Suburb *</label>
+              <input id="jobs-suburb"
                 required
                 value={form.suburb}
                 onChange={(e) => setForm({ ...form, suburb: e.target.value })}
@@ -572,8 +572,8 @@ export const JobsPage: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">State *</label>
-                <select
+                <label htmlFor="jobs-state" className="block text-xs font-semibold text-slate-700 mb-1">State *</label>
+                <select id="jobs-state"
                   value={form.state}
                   onChange={(e) => setForm({ ...form, state: e.target.value as (typeof AU_STATES)[number] })}
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -586,8 +586,8 @@ export const JobsPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Postcode *</label>
-                <input
+                <label htmlFor="jobs-postcode" className="block text-xs font-semibold text-slate-700 mb-1">Postcode *</label>
+                <input id="jobs-postcode"
                   required
                   maxLength={4}
                   value={form.postcode}
@@ -597,8 +597,8 @@ export const JobsPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">DNSP Network</label>
-              <select
+              <label htmlFor="jobs-dnsp-network" className="block text-xs font-semibold text-slate-700 mb-1">DNSP Network</label>
+              <select id="jobs-dnsp-network"
                 value={form.dnsps_name}
                 onChange={(e) => setForm({ ...form, dnsps_name: e.target.value })}
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -614,8 +614,8 @@ export const JobsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Supply Phase *</label>
-              <select
+              <label htmlFor="jobs-supply-phase" className="block text-xs font-semibold text-slate-700 mb-1">Supply Phase *</label>
+              <select id="jobs-supply-phase"
                 value={form.phase_type}
                 onChange={(e) => setForm({ ...form, phase_type: e.target.value as 'SINGLE' | 'THREE' })}
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -625,16 +625,16 @@ export const JobsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Lead Source</label>
-              <input
+              <label htmlFor="jobs-lead-source" className="block text-xs font-semibold text-slate-700 mb-1">Lead Source</label>
+              <input id="jobs-lead-source"
                 value={form.source}
                 onChange={(e) => setForm({ ...form, source: e.target.value })}
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Existing System (kW)</label>
-              <input
+              <label htmlFor="jobs-existing-system-kw" className="block text-xs font-semibold text-slate-700 mb-1">Existing System (kW)</label>
+              <input id="jobs-existing-system-kw"
                 type="number"
                 step="0.1"
                 min="0"
@@ -644,8 +644,8 @@ export const JobsPage: React.FC = () => {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Job Notes</label>
-              <textarea
+              <label htmlFor="jobs-job-notes" className="block text-xs font-semibold text-slate-700 mb-1">Job Notes</label>
+              <textarea id="jobs-job-notes"
                 rows={2}
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}

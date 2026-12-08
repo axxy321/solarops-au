@@ -149,4 +149,20 @@ describe('SEO', () => {
     expect(wp.name).toBe(seoForPath('/manual').title);
     expect(adjustLdJsonForPath('not json', '/manual', seoForPath('/manual'))).toBe('not json');
   });
+
+  it('every public page title is 60 chars or fewer (no search truncation)', async () => {
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    for (const p of PRERENDER_PAGES as Array<{ route: string; title: string }>) {
+      expect(p.title.length, `${p.route} title`).toBeLessThanOrEqual(60);
+    }
+    for (const route of ['/', '/manual', '/stc-trust', '/calculator', '/guides', '/guides/battery-stc-evidence-checklist', '/guides/cer-photo-labelling-guide', '/guides/dnsp-tracking-guide', '/guides/jan-2027-battery-rebate-step-down', '/guides/nsw-cer-installer-portal-csip-aus', '/guides/stc-claim-pre-lodgement-checklist', '/guides/stc-calculator-worked-examples', '/guides/stc-agent-handoff-deep-dive', '/privacy', '/terms']) {
+      expect(seoForPath(route).title.length, `${route} SPA title`).toBeLessThanOrEqual(60);
+    }
+  });
+
+  it('/calculator rewrite serves the prerendered page, not the SPA shell', () => {
+    const vercel = JSON.parse(read('vercel.json'));
+    const rw = vercel.rewrites.find((r: any) => r.source === '/calculator');
+    expect(rw.destination).toBe('/calculator/index.html');
+  });
 });

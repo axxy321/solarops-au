@@ -70,8 +70,8 @@ export const JobAiPanel: React.FC<{ jobId: string }> = ({ jobId }) => {
         </pre>
       )}
       <div className="mt-4 border-t border-slate-100 pt-3 space-y-2">
-        <label className="block text-xs font-semibold text-slate-700">Follow-up draft</label>
-        <select
+        <label htmlFor="ai-follow-up-draft" className="block text-xs font-semibold text-slate-700">Follow-up draft</label>
+        <select id="ai-follow-up-draft"
           value={kind}
           onChange={(e) => setKind(e.target.value as FollowUpKind)}
           className="w-full rounded-md border border-slate-300 px-2 py-2 text-xs bg-white"
@@ -90,7 +90,7 @@ export const JobAiPanel: React.FC<{ jobId: string }> = ({ jobId }) => {
         </button>
         {draft && (
           <>
-            <textarea
+            <textarea aria-label="Follow-up draft text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               rows={7}

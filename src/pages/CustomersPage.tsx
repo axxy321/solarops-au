@@ -312,7 +312,7 @@ export const CustomersPage: React.FC = () => {
       <div className="mb-4 flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1 max-w-md">
           <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
+          <input aria-label="Filter by name, email, suburb, or postcode"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -320,7 +320,7 @@ export const CustomersPage: React.FC = () => {
             className="w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
           />
         </div>
-        <select
+        <select aria-label="Filter by state"
           value={stateFilter}
           onChange={(e) => setStateFilter(e.target.value)}
           className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"

@@ -205,8 +205,8 @@ export const JobContractDnspTab: React.FC<{
             <form onSubmit={handleSignContract} className="space-y-3">
               <p className="text-xs font-bold text-slate-700">Contract Acceptance</p>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Full Legal Name *</label>
-                <input
+                <label htmlFor="contract-customer-full-legal-name" className="block text-xs font-semibold text-slate-700 mb-1">Customer Full Legal Name *</label>
+                <input id="contract-customer-full-legal-name"
                   required
                   value={contractForm.signer_name}
                   onChange={(e) => setContractForm({ ...contractForm, signer_name: e.target.value })}
@@ -214,8 +214,8 @@ export const JobContractDnspTab: React.FC<{
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Signer Email *</label>
-                <input
+                <label htmlFor="contract-customer-signer-email" className="block text-xs font-semibold text-slate-700 mb-1">Customer Signer Email *</label>
+                <input id="contract-customer-signer-email"
                   type="email"
                   required
                   value={contractForm.signer_email}
@@ -224,8 +224,8 @@ export const JobContractDnspTab: React.FC<{
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Deposit Amount (AUD)</label>
-                <input
+                <label htmlFor="contract-deposit-amount-aud" className="block text-xs font-semibold text-slate-700 mb-1">Deposit Amount (AUD)</label>
+                <input id="contract-deposit-amount-aud"
                   type="number"
                   min={0}
                   step="0.01"
@@ -322,8 +322,8 @@ export const JobContractDnspTab: React.FC<{
 
                   {depositForm.deposit_waived && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Waiver Reason *</label>
-                      <input
+                      <label htmlFor="contract-waiver-reason" className="block text-xs font-semibold text-slate-700 mb-1">Waiver Reason *</label>
+                      <input id="contract-waiver-reason"
                         value={depositForm.deposit_waived_reason}
                         onChange={(e) => setDepositForm({ ...depositForm, deposit_waived_reason: e.target.value })}
                         placeholder="Reason for waiving deposit"
@@ -377,8 +377,8 @@ export const JobContractDnspTab: React.FC<{
 
         <form onSubmit={handleSaveDnsp} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">DNSP Network *</label>
-            <select
+            <label htmlFor="contract-dnsp-network" className="block text-xs font-semibold text-slate-700 mb-1">DNSP Network *</label>
+            <select id="contract-dnsp-network"
               required
               value={dnspForm.dnsps_name}
               onChange={(e) => setDnspForm({ ...dnspForm, dnsps_name: e.target.value })}
@@ -394,8 +394,8 @@ export const JobContractDnspTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Application Status *</label>
-            <select
+            <label htmlFor="contract-application-status" className="block text-xs font-semibold text-slate-700 mb-1">Application Status *</label>
+            <select id="contract-application-status"
               value={dnspForm.status}
               onChange={(e) =>
                 setDnspForm({
@@ -415,8 +415,8 @@ export const JobContractDnspTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">DNSP Portal Reference #</label>
-            <input
+            <label htmlFor="contract-dnsp-portal-reference" className="block text-xs font-semibold text-slate-700 mb-1">DNSP Portal Reference #</label>
+            <input id="contract-dnsp-portal-reference"
               value={dnspForm.application_ref}
               onChange={(e) => setDnspForm({ ...dnspForm, application_ref: e.target.value })}
               placeholder="DNSP application reference"
@@ -426,8 +426,8 @@ export const JobContractDnspTab: React.FC<{
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Requested Export (kW)</label>
-              <input
+              <label htmlFor="contract-requested-export-kw" className="block text-xs font-semibold text-slate-700 mb-1">Requested Export (kW)</label>
+              <input id="contract-requested-export-kw"
                 type="number"
                 step="0.5"
                 min={0}
@@ -437,8 +437,8 @@ export const JobContractDnspTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Approved Export (kW)</label>
-              <input
+              <label htmlFor="contract-approved-export-kw" className="block text-xs font-semibold text-slate-700 mb-1">Approved Export (kW)</label>
+              <input id="contract-approved-export-kw"
                 type="number"
                 step="0.5"
                 min={0}
@@ -456,8 +456,8 @@ export const JobContractDnspTab: React.FC<{
 
           {dnspForm.status === 'NOT_REQUIRED' && (
             <div className="sm:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Not Required Reason *</label>
-              <input
+              <label htmlFor="contract-not-required-reason" className="block text-xs font-semibold text-slate-700 mb-1">Not Required Reason *</label>
+              <input id="contract-not-required-reason"
                 required
                 value={dnspForm.not_required_reason}
                 onChange={(e) => setDnspForm({ ...dnspForm, not_required_reason: e.target.value })}
@@ -511,8 +511,8 @@ export const JobContractDnspTab: React.FC<{
           )}
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">DNSP Notes</label>
-            <textarea
+            <label htmlFor="contract-dnsp-notes" className="block text-xs font-semibold text-slate-700 mb-1">DNSP Notes</label>
+            <textarea id="contract-dnsp-notes"
               rows={2}
               value={dnspForm.notes}
               onChange={(e) => setDnspForm({ ...dnspForm, notes: e.target.value })}

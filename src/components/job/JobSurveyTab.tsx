@@ -137,8 +137,8 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
 
       <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Roof Type *</label>
-          <select
+          <label htmlFor="survey-roof-type" className="block text-xs font-semibold text-slate-700 mb-1">Roof Type *</label>
+          <select id="survey-roof-type"
             value={form.roof_type}
             onChange={(e) => setForm({ ...form, roof_type: e.target.value })}
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -152,8 +152,8 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Roof Pitch (degrees) *</label>
-          <input
+          <label htmlFor="survey-roof-pitch-degrees" className="block text-xs font-semibold text-slate-700 mb-1">Roof Pitch (degrees) *</label>
+          <input id="survey-roof-pitch-degrees"
             type="number"
             min={0}
             max={85}
@@ -165,8 +165,8 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Roof Azimuth / Orientation *</label>
-          <input
+          <label htmlFor="survey-roof-azimuth-orientation" className="block text-xs font-semibold text-slate-700 mb-1">Roof Azimuth / Orientation *</label>
+          <input id="survey-roof-azimuth-orientation"
             value={form.roof_azimuth}
             onChange={(e) => setForm({ ...form, roof_azimuth: e.target.value })}
             placeholder="Roof orientation and tilt"
@@ -175,8 +175,8 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Meter / NMI Number *</label>
-          <input
+          <label htmlFor="survey-meter-nmi-number" className="block text-xs font-semibold text-slate-700 mb-1">Meter / NMI Number *</label>
+          <input id="survey-meter-nmi-number"
             value={form.meter_number}
             onChange={(e) => setForm({ ...form, meter_number: e.target.value })}
             placeholder="10–11 digit NMI"
@@ -185,8 +185,8 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Supply Phase *</label>
-          <select
+          <label htmlFor="survey-supply-phase" className="block text-xs font-semibold text-slate-700 mb-1">Supply Phase *</label>
+          <select id="survey-supply-phase"
             value={form.phase_type}
             onChange={(e) => setForm({ ...form, phase_type: e.target.value as 'SINGLE' | 'THREE' })}
             className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -197,13 +197,13 @@ export const JobSurveyTab: React.FC<{ bundle: JobBundle; onSaved: () => Promise<
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Survey Date *</label>
-          <AuDateInput value={form.survey_date} onChange={(v) => setForm({ ...form, survey_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+          <label htmlFor="survey-survey-date" className="block text-xs font-semibold text-slate-700 mb-1">Survey Date *</label>
+          <AuDateInput id="survey-survey-date" value={form.survey_date} onChange={(v) => setForm({ ...form, survey_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
         </div>
 
         <div className="sm:col-span-2">
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Shading &amp; Switchboard Notes</label>
-          <textarea
+          <label htmlFor="survey-shading-and-switchboard-notes" className="block text-xs font-semibold text-slate-700 mb-1">Shading &amp; Switchboard Notes</label>
+          <textarea id="survey-shading-and-switchboard-notes"
             rows={3}
             value={form.shading_notes}
             onChange={(e) => setForm({ ...form, shading_notes: e.target.value })}

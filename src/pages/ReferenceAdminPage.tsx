@@ -232,14 +232,14 @@ export const ReferenceAdminPage: React.FC = () => {
       {tab === 'zones' && (
         <div className="space-y-4">
           {data.canEditReference && (<form onSubmit={handleAddZone} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <input
+            <input aria-label="Postcode prefix or state"
               required
               placeholder="Postcode prefix or State"
               value={zoneForm.postcode_prefix_or_state}
               onChange={(e) => setZoneForm({ ...zoneForm, postcode_prefix_or_state: e.target.value })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <input
+            <input aria-label="Zone (1 to 4)"
               type="number"
               min={1}
               max={4}
@@ -247,14 +247,14 @@ export const ReferenceAdminPage: React.FC = () => {
               onChange={(e) => setZoneForm({ ...zoneForm, zone: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <input
+            <input aria-label="Zone rating"
               type="number"
               step="0.001"
               value={zoneForm.rating}
               onChange={(e) => setZoneForm({ ...zoneForm, rating: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <AuDateInput value={zoneForm.effective_from} onChange={(v) => setZoneForm({ ...zoneForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <AuDateInput aria-label="Effective from" value={zoneForm.effective_from} onChange={(v) => setZoneForm({ ...zoneForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             <button type="submit" disabled={busy} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white">
               Add Zone Rule
             </button>
@@ -299,19 +299,19 @@ export const ReferenceAdminPage: React.FC = () => {
       {tab === 'deeming' && (
         <div className="space-y-4">
           {data.canEditReference && (<form onSubmit={handleAddDeeming} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input
+            <input aria-label="Install year"
               type="number"
               value={deemingForm.install_year}
               onChange={(e) => setDeemingForm({ ...deemingForm, install_year: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <input
+            <input aria-label="Deeming years"
               type="number"
               value={deemingForm.deeming_years}
               onChange={(e) => setDeemingForm({ ...deemingForm, deeming_years: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <AuDateInput value={deemingForm.effective_from} onChange={(v) => setDeemingForm({ ...deemingForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <AuDateInput aria-label="Effective from" value={deemingForm.effective_from} onChange={(v) => setDeemingForm({ ...deemingForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             <button type="submit" disabled={busy} className="rounded-md bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white">
               Add Deeming Year
             </button>
@@ -356,8 +356,8 @@ export const ReferenceAdminPage: React.FC = () => {
       {tab === 'battery' && (
         <div className="space-y-4">
           {data.canEditReference && (<form onSubmit={handleAddBatteryFactor} className="rounded-lg border border-slate-200 bg-white p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <AuDateInput required value={batForm.effective_from} onChange={(v) => setBatForm({ ...batForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
-            <input
+            <AuDateInput aria-label="Effective from" required value={batForm.effective_from} onChange={(v) => setBatForm({ ...batForm, effective_from: v })} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <input aria-label="STCs per kWh"
               type="number"
               step="0.1"
               required
@@ -365,7 +365,7 @@ export const ReferenceAdminPage: React.FC = () => {
               onChange={(e) => setBatForm({ ...batForm, stc_per_kwh: Number(e.target.value) })}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
             />
-            <input
+            <input aria-label="CER update note"
               placeholder="CER update note"
               value={batForm.notes}
               onChange={(e) => setBatForm({ ...batForm, notes: e.target.value })}
@@ -580,7 +580,7 @@ const DnspEditableRow: React.FC<DnspEditorProps> = ({ dnsp, busy, draft, onDraft
       <td className="py-2.5 px-4 font-semibold text-slate-900">{dnsp.dnsps_name}</td>
       <td className="py-2.5 px-4 font-mono text-xs">{dnsp.state}</td>
       <td className="py-2.5 px-4">
-        <input
+        <input aria-label={`1-phase export limit (kW) for ${dnsp.dnsps_name}`} 
           type="number"
           step="0.5"
           value={s1}
@@ -590,7 +590,7 @@ const DnspEditableRow: React.FC<DnspEditorProps> = ({ dnsp, busy, draft, onDraft
         />
       </td>
       <td className="py-2.5 px-4 hidden md:table-cell">
-        <input
+        <input aria-label={`3-phase export limit (kW) for ${dnsp.dnsps_name}`} 
           type="number"
           step="0.5"
           value={s3}

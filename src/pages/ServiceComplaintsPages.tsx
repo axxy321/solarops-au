@@ -182,8 +182,8 @@ export const ServicePage: React.FC = () => {
       <Modal open={open} title="Schedule Service Task" onClose={() => setOpen(false)}>
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Job *</label>
-            <select
+            <label htmlFor="service-job" className="block text-xs font-semibold text-slate-700 mb-1">Job *</label>
+            <select id="service-job"
               required
               value={form.job_id}
               onChange={(e) => setForm({ ...form, job_id: e.target.value })}
@@ -198,8 +198,8 @@ export const ServicePage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Service Type *</label>
-            <select
+            <label htmlFor="service-service-type" className="block text-xs font-semibold text-slate-700 mb-1">Service Type *</label>
+            <select id="service-service-type"
               value={form.service_type}
               onChange={(e) =>
                 setForm({
@@ -215,26 +215,26 @@ export const ServicePage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Due Date *</label>
-            <AuDateInput required value={form.due_date} onChange={(v) => setForm({ ...form, due_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <label htmlFor="service-due-date" className="block text-xs font-semibold text-slate-700 mb-1">Due Date *</label>
+            <AuDateInput id="service-due-date" required value={form.due_date} onChange={(v) => setForm({ ...form, due_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Visit Date/Time</label>
-              <AuDateTimeInput value={form.scheduled_at} onChange={(v) => setForm({ ...form, scheduled_at: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+              <label htmlFor="service-visit-date-time" className="block text-xs font-semibold text-slate-700 mb-1">Visit Date/Time</label>
+              <AuDateTimeInput id="service-visit-date-time" value={form.scheduled_at} onChange={(v) => setForm({ ...form, scheduled_at: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Estimated Cost (AUD)</label>
-              <input type="number" min="0" step="0.01" value={form.estimated_cost_aud} onChange={(e) => setForm({ ...form, estimated_cost_aud: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+              <label htmlFor="service-estimated-cost-aud" className="block text-xs font-semibold text-slate-700 mb-1">Estimated Cost (AUD)</label>
+              <input id="service-estimated-cost-aud" type="number" min="0" step="0.01" value={form.estimated_cost_aud} onChange={(e) => setForm({ ...form, estimated_cost_aud: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Warranty Claim Reference</label>
-            <input value={form.warranty_claim_ref} onChange={(e) => setForm({ ...form, warranty_claim_ref: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+            <label htmlFor="service-warranty-claim-reference" className="block text-xs font-semibold text-slate-700 mb-1">Warranty Claim Reference</label>
+            <input id="service-warranty-claim-reference" value={form.warranty_claim_ref} onChange={(e) => setForm({ ...form, warranty_claim_ref: e.target.value })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-            <textarea
+            <label htmlFor="service-notes" className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+            <textarea id="service-notes"
               rows={2}
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -414,8 +414,8 @@ export const ComplaintsPage: React.FC = () => {
       <Modal open={open} title="Log NETCC Customer Complaint" onClose={() => setOpen(false)}>
         <form onSubmit={handleCreate} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Related Job (optional)</label>
-            <select
+            <label htmlFor="service-related-job-optional" className="block text-xs font-semibold text-slate-700 mb-1">Related Job (optional)</label>
+            <select id="service-related-job-optional"
               value={form.job_id}
               onChange={(e) => setForm({ ...form, job_id: e.target.value })}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -429,8 +429,8 @@ export const ComplaintsPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
-            <input
+            <label htmlFor="service-category" className="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+            <input id="service-category"
               required
               value={form.category}
               onChange={(e) => setForm({ ...form, category: e.target.value })}
@@ -438,8 +438,8 @@ export const ComplaintsPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Assigned Coordinator Name *</label>
-            <input
+            <label htmlFor="service-assigned-coordinator-name" className="block text-xs font-semibold text-slate-700 mb-1">Assigned Coordinator Name *</label>
+            <input id="service-assigned-coordinator-name"
               required
               value={form.coordinator_name}
               onChange={(e) => setForm({ ...form, coordinator_name: e.target.value })}
@@ -447,8 +447,8 @@ export const ComplaintsPage: React.FC = () => {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Description *</label>
-            <textarea
+            <label htmlFor="service-description" className="block text-xs font-semibold text-slate-700 mb-1">Description *</label>
+            <textarea id="service-description"
               required
               rows={3}
               value={form.description}

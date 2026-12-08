@@ -298,8 +298,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
 
         <form onSubmit={handleSaveScheme} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">State Scheme</label>
-            <select
+            <label htmlFor="schemes-state-scheme" className="block text-xs font-semibold text-slate-700 mb-1">State Scheme</label>
+            <select id="schemes-state-scheme"
               value={selectedScheme}
               onChange={(e) => setSelectedScheme(e.target.value)}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -327,8 +327,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
           {selectedScheme === 'NSW_PDRS' && (
             <>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">NSW BESS Activity Type</label>
-                <select
+                <label htmlFor="schemes-nsw-bess-activity-type" className="block text-xs font-semibold text-slate-700 mb-1">NSW BESS Activity Type</label>
+                <select id="schemes-nsw-bess-activity-type"
                   value={bessActivity}
                   onChange={(e) => setBessActivity(e.target.value)}
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -366,8 +366,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Verified Scheme Amount (AUD)</label>
-            <input
+            <label htmlFor="schemes-verified-scheme-amount-aud" className="block text-xs font-semibold text-slate-700 mb-1">Verified Scheme Amount (AUD)</label>
+            <input id="schemes-verified-scheme-amount-aud"
               type="number"
               min={0}
               step="0.01"
@@ -379,15 +379,15 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Application Ref / Status</label>
+            <label htmlFor="schemes-application-ref" className="block text-xs font-semibold text-slate-700 mb-1">Application Ref / Status</label>
             <div className="grid grid-cols-2 gap-2">
-              <input
+              <input id="schemes-application-ref"
                 value={schemeRef}
                 onChange={(e) => setSchemeRef(e.target.value)}
                 placeholder="ACP / Portal Ref"
                 className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
               />
-              <select
+              <select aria-label="Application status"
                 value={schemeStatus}
                 onChange={(e) => setSchemeStatus(e.target.value)}
                 className="rounded-md border border-slate-300 px-2 py-2 text-sm bg-white"
@@ -401,8 +401,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
-            <input
+            <label htmlFor="schemes-notes" className="block text-xs font-semibold text-slate-700 mb-1">Notes</label>
+            <input id="schemes-notes"
               value={schemeNotes}
               onChange={(e) => setSchemeNotes(e.target.value)}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
@@ -485,8 +485,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
 
         <form onSubmit={handleSaveHandover} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Workmanship Warranty (Years)</label>
-            <input
+            <label htmlFor="schemes-workmanship-warranty-years" className="block text-xs font-semibold text-slate-700 mb-1">Workmanship Warranty (Years)</label>
+            <input id="schemes-workmanship-warranty-years"
               type="number"
               min={1}
               max={30}
@@ -496,12 +496,12 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Next Service Due Date</label>
-            <AuDateInput value={handoverForm.next_service_due} onChange={(v) => setHandoverForm({ ...handoverForm, next_service_due: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <label htmlFor="schemes-next-service-due-date" className="block text-xs font-semibold text-slate-700 mb-1">Next Service Due Date</label>
+            <AuDateInput id="schemes-next-service-due-date" value={handoverForm.next_service_due} onChange={(v) => setHandoverForm({ ...handoverForm, next_service_due: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Platform / Portal</label>
-            <input
+            <label htmlFor="schemes-monitoring-platform-portal" className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Platform / Portal</label>
+            <input id="schemes-monitoring-platform-portal"
               value={handoverForm.monitoring_platform}
               onChange={(e) => setHandoverForm({ ...handoverForm, monitoring_platform: e.target.value })}
               placeholder="e.g. Fronius Solar.web"
@@ -509,8 +509,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Username (optional)</label>
-            <input
+            <label htmlFor="schemes-monitoring-username-optional" className="block text-xs font-semibold text-slate-700 mb-1">Monitoring Username (optional)</label>
+            <input id="schemes-monitoring-username-optional"
               value={handoverForm.monitoring_username}
               onChange={(e) => setHandoverForm({ ...handoverForm, monitoring_username: e.target.value })}
               placeholder="Customer username or email — never a password"
@@ -519,8 +519,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
             <p className="mt-1 text-[11px] text-amber-700">Do not enter a monitoring password. Passwords are never stored, printed, or emailed by SolarOps.</p>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Service Contact *</label>
-            <input
+            <label htmlFor="schemes-service-contact" className="block text-xs font-semibold text-slate-700 mb-1">Service Contact *</label>
+            <input id="schemes-service-contact"
               required
               value={handoverForm.service_contact}
               onChange={(e) => setHandoverForm({ ...handoverForm, service_contact: e.target.value })}
@@ -528,8 +528,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
             />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Included Manuals (one per line)</label>
-            <textarea
+            <label htmlFor="schemes-included-manuals-one-per-line" className="block text-xs font-semibold text-slate-700 mb-1">Included Manuals (one per line)</label>
+            <textarea id="schemes-included-manuals-one-per-line"
               rows={2}
               value={handoverForm.manuals_text}
               onChange={(e) => setHandoverForm({ ...handoverForm, manuals_text: e.target.value })}
@@ -574,8 +574,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
 
         <form onSubmit={handleCreateInvoice} className="flex flex-wrap items-end gap-3 mb-5">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Invoice Type</label>
-            <select
+            <label htmlFor="schemes-invoice-type" className="block text-xs font-semibold text-slate-700 mb-1">Invoice Type</label>
+            <select id="schemes-invoice-type"
               value={invoiceKind}
               onChange={(e) => setInvoiceKind(e.target.value as typeof invoiceKind)}
               className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white"
@@ -586,10 +586,10 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
+            <label htmlFor="schemes-gross-amount-incl-gst" className="block text-xs font-semibold text-slate-700 mb-1">
               Gross Amount incl. GST {invoiceKind === 'PROGRESS' ? '(required)' : '(blank = remaining)'}
             </label>
-            <input
+            <input id="schemes-gross-amount-incl-gst"
               type="number" min="0" step="0.01"
               value={grossAmount}
               onChange={(e) => setGrossAmount(e.target.value)}
@@ -598,8 +598,8 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Invoice Due Date</label>
-            <AuDateInput required value={invoiceDue} onChange={(v) => setInvoiceDue(v)} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <label htmlFor="schemes-invoice-due-date" className="block text-xs font-semibold text-slate-700 mb-1">Invoice Due Date</label>
+            <AuDateInput id="schemes-invoice-due-date" required value={invoiceDue} onChange={(v) => setInvoiceDue(v)} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pb-2">
             <input type="checkbox" checked={applyDeposit} onChange={(e) => setApplyDeposit(e.target.checked)} />
@@ -619,15 +619,15 @@ export const JobSchemesHandoverInvoiceTab: React.FC<{
 
         <form onSubmit={handleCredit} className="flex flex-wrap items-end gap-3 mb-5 rounded-md bg-slate-50 p-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Credit / Refund</label>
-            <select value={creditForm.kind} onChange={(e) => setCreditForm({ ...creditForm, kind: e.target.value })} className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+            <label htmlFor="schemes-credit-refund" className="block text-xs font-semibold text-slate-700 mb-1">Credit / Refund</label>
+            <select id="schemes-credit-refund" value={creditForm.kind} onChange={(e) => setCreditForm({ ...creditForm, kind: e.target.value })} className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
               <option value="CREDIT">Credit note</option>
               <option value="REFUND">Refund</option>
             </select>
           </div>
-          <input required type="number" min="0.01" step="0.01" placeholder="Amount AUD" value={creditForm.amount} onChange={(e) => setCreditForm({ ...creditForm, amount: e.target.value })} className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
-          <input required placeholder="Reason" value={creditForm.reason} onChange={(e) => setCreditForm({ ...creditForm, reason: e.target.value })} className="flex-1 min-w-[160px] rounded-md border border-slate-300 px-3 py-2 text-sm" />
-          <select value={creditForm.invoice_id} onChange={(e) => setCreditForm({ ...creditForm, invoice_id: e.target.value })} className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+          <input aria-label="Credit or refund amount (AUD)" required type="number" min="0.01" step="0.01" placeholder="Amount AUD" value={creditForm.amount} onChange={(e) => setCreditForm({ ...creditForm, amount: e.target.value })} className="w-32 rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+          <input aria-label="Credit or refund reason" required placeholder="Reason" value={creditForm.reason} onChange={(e) => setCreditForm({ ...creditForm, reason: e.target.value })} className="flex-1 min-w-[160px] rounded-md border border-slate-300 px-3 py-2 text-sm" />
+          <select aria-label="Credit or refund invoice (blank for job-level)" value={creditForm.invoice_id} onChange={(e) => setCreditForm({ ...creditForm, invoice_id: e.target.value })} className="rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
             <option value="">Job-level</option>
             {bundle.invoices.map((inv) => <option key={inv.id} value={inv.id}>{inv.invoice_number}</option>)}
           </select>

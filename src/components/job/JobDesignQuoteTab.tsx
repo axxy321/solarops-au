@@ -306,8 +306,8 @@ export const JobDesignQuoteTab: React.FC<{
         <form onSubmit={saveDesign} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {libraryPanels.length > 0 && (
             <div className="sm:col-span-3">
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Quick-fill Panel from Equipment Library</label>
-              <select
+              <label htmlFor="design-quick-fill-panel-from-equipment-library" className="block text-xs font-semibold text-slate-600 mb-1">Quick-fill Panel from Equipment Library</label>
+              <select id="design-quick-fill-panel-from-equipment-library"
                 onChange={(e) => {
                   const item = libraryPanels.find((p) => p.id === e.target.value);
                   if (item) {
@@ -335,8 +335,8 @@ export const JobDesignQuoteTab: React.FC<{
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Panel Brand &amp; Model *</label>
-            <input
+            <label htmlFor="design-panel-brand-and-model" className="block text-xs font-semibold text-slate-700 mb-1">Panel Brand &amp; Model *</label>
+            <input id="design-panel-brand-and-model"
               required
               value={designForm.panel_model}
               onChange={(e) => setDesignForm({ ...designForm, panel_model: e.target.value })}
@@ -345,8 +345,8 @@ export const JobDesignQuoteTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Panel Quantity *</label>
-            <input
+            <label htmlFor="design-panel-quantity" className="block text-xs font-semibold text-slate-700 mb-1">Panel Quantity *</label>
+            <input id="design-panel-quantity"
               type="number"
               min={1}
               required
@@ -356,8 +356,8 @@ export const JobDesignQuoteTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Panel kW Each *</label>
-            <input
+            <label htmlFor="design-panel-kw-each" className="block text-xs font-semibold text-slate-700 mb-1">Panel kW Each *</label>
+            <input id="design-panel-kw-each"
               type="number"
               step="0.005"
               min={0.1}
@@ -369,8 +369,8 @@ export const JobDesignQuoteTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Model *</label>
-            <input
+            <label htmlFor="design-inverter-model" className="block text-xs font-semibold text-slate-700 mb-1">Inverter Model *</label>
+            <input id="design-inverter-model"
               required
               list="inv-models"
               value={designForm.inverter_model}
@@ -385,8 +385,8 @@ export const JobDesignQuoteTab: React.FC<{
             </datalist>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Rating (kW) *</label>
-            <input
+            <label htmlFor="design-inverter-rating-kw" className="block text-xs font-semibold text-slate-700 mb-1">Inverter Rating (kW) *</label>
+            <input id="design-inverter-rating-kw"
               type="number"
               step="0.1"
               min={0.5}
@@ -397,8 +397,8 @@ export const JobDesignQuoteTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Qty *</label>
-            <input
+            <label htmlFor="design-inverter-qty" className="block text-xs font-semibold text-slate-700 mb-1">Inverter Qty *</label>
+            <input id="design-inverter-qty"
               type="number"
               min={1}
               required
@@ -409,8 +409,8 @@ export const JobDesignQuoteTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Model (optional)</label>
-            <input
+            <label htmlFor="design-battery-model-optional" className="block text-xs font-semibold text-slate-700 mb-1">Battery Model (optional)</label>
+            <input id="design-battery-model-optional"
               list="bat-models"
               value={designForm.battery_model}
               onChange={(e) => setDesignForm({ ...designForm, battery_model: e.target.value })}
@@ -424,8 +424,8 @@ export const JobDesignQuoteTab: React.FC<{
             </datalist>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Usable Capacity (kWh)</label>
-            <input
+            <label htmlFor="design-battery-usable-capacity-kwh" className="block text-xs font-semibold text-slate-700 mb-1">Battery Usable Capacity (kWh)</label>
+            <input id="design-battery-usable-capacity-kwh"
               type="number"
               step="0.1"
               min={0}
@@ -435,8 +435,8 @@ export const JobDesignQuoteTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Qty</label>
-            <input
+            <label htmlFor="design-battery-qty" className="block text-xs font-semibold text-slate-700 mb-1">Battery Qty</label>
+            <input id="design-battery-qty"
               type="number"
               min={0}
               value={designForm.battery_qty}
@@ -446,8 +446,8 @@ export const JobDesignQuoteTab: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">String Configuration</label>
-            <input
+            <label htmlFor="design-string-configuration" className="block text-xs font-semibold text-slate-700 mb-1">String Configuration</label>
+            <input id="design-string-configuration"
               value={designForm.string_config}
               onChange={(e) => setDesignForm({ ...designForm, string_config: e.target.value })}
               placeholder="String and MPPT layout"
@@ -455,8 +455,8 @@ export const JobDesignQuoteTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Export Limit (kW)</label>
-            <input
+            <label htmlFor="design-export-limit-kw" className="block text-xs font-semibold text-slate-700 mb-1">Export Limit (kW)</label>
+            <input id="design-export-limit-kw"
               type="number"
               step="0.5"
               min={0}
@@ -466,13 +466,13 @@ export const JobDesignQuoteTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Design Date *</label>
-            <AuDateInput required value={designForm.design_date} onChange={(v) => setDesignForm({ ...designForm, design_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+            <label htmlFor="design-design-date" className="block text-xs font-semibold text-slate-700 mb-1">Design Date *</label>
+            <AuDateInput id="design-design-date" required value={designForm.design_date} onChange={(v) => setDesignForm({ ...designForm, design_date: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">SAA Accredited Designer</label>
-            <select
+            <label htmlFor="design-saa-accredited-designer" className="block text-xs font-semibold text-slate-700 mb-1">SAA Accredited Designer</label>
+            <select id="design-saa-accredited-designer"
               value={designForm.designer_id}
               onChange={(e) => {
                 const acc = designers.find((a) => a.id === e.target.value);
@@ -493,8 +493,8 @@ export const JobDesignQuoteTab: React.FC<{
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Designer SAA Acc. No. *</label>
-            <input
+            <label htmlFor="design-designer-saa-acc-no" className="block text-xs font-semibold text-slate-700 mb-1">Designer SAA Acc. No. *</label>
+            <input id="design-designer-saa-acc-no"
               required
               value={designForm.designer_accreditation_no}
               onChange={(e) => setDesignForm({ ...designForm, designer_accreditation_no: e.target.value })}
@@ -503,8 +503,8 @@ export const JobDesignQuoteTab: React.FC<{
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">SLD Reference / URL</label>
-            <input
+            <label htmlFor="design-sld-reference-url" className="block text-xs font-semibold text-slate-700 mb-1">SLD Reference / URL</label>
+            <input id="design-sld-reference-url"
               value={designForm.single_line_diagram_url}
               onChange={(e) => setDesignForm({ ...designForm, single_line_diagram_url: e.target.value })}
               placeholder="SLD document reference"
@@ -536,8 +536,8 @@ export const JobDesignQuoteTab: React.FC<{
         <form onSubmit={createQuote} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Panels Cost (AUD)</label>
-              <input
+              <label htmlFor="design-panels-cost-aud" className="block text-xs font-semibold text-slate-700 mb-1">Panels Cost (AUD)</label>
+              <input id="design-panels-cost-aud"
                 type="number"
                 step="0.01"
                 min={0}
@@ -547,8 +547,8 @@ export const JobDesignQuoteTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Inverter Cost (AUD)</label>
-              <input
+              <label htmlFor="design-inverter-cost-aud" className="block text-xs font-semibold text-slate-700 mb-1">Inverter Cost (AUD)</label>
+              <input id="design-inverter-cost-aud"
                 type="number"
                 step="0.01"
                 min={0}
@@ -558,8 +558,8 @@ export const JobDesignQuoteTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Battery Cost (AUD)</label>
-              <input
+              <label htmlFor="design-battery-cost-aud" className="block text-xs font-semibold text-slate-700 mb-1">Battery Cost (AUD)</label>
+              <input id="design-battery-cost-aud"
                 type="number"
                 step="0.01"
                 min={0}
@@ -569,8 +569,8 @@ export const JobDesignQuoteTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Labour &amp; Compliance (AUD)</label>
-              <input
+              <label htmlFor="design-labour-and-compliance-aud" className="block text-xs font-semibold text-slate-700 mb-1">Labour &amp; Compliance (AUD)</label>
+              <input id="design-labour-and-compliance-aud"
                 type="number"
                 step="0.01"
                 min={0}
@@ -580,8 +580,8 @@ export const JobDesignQuoteTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Other / Site Adders (AUD)</label>
-              <input
+              <label htmlFor="design-other-site-adders-aud" className="block text-xs font-semibold text-slate-700 mb-1">Other / Site Adders (AUD)</label>
+              <input id="design-other-site-adders-aud"
                 type="number"
                 step="0.01"
                 min={0}
@@ -591,8 +591,8 @@ export const JobDesignQuoteTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">State Scheme Incentive (AUD)</label>
-              <input
+              <label htmlFor="design-state-scheme-incentive-aud" className="block text-xs font-semibold text-slate-700 mb-1">State Scheme Incentive (AUD)</label>
+              <input id="design-state-scheme-incentive-aud"
                 type="number"
                 step="0.01"
                 min={0}
@@ -602,8 +602,8 @@ export const JobDesignQuoteTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Install Year (CER Deeming)</label>
-              <input
+              <label htmlFor="design-install-year-cer-deeming" className="block text-xs font-semibold text-slate-700 mb-1">Install Year (CER Deeming)</label>
+              <input id="design-install-year-cer-deeming"
                 type="number"
                 min={2026}
                 max={2030}
@@ -613,8 +613,8 @@ export const JobDesignQuoteTab: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Quote Valid Until *</label>
-              <AuDateInput required value={quoteForm.valid_until} onChange={(v) => setQuoteForm({ ...quoteForm, valid_until: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+              <label htmlFor="design-quote-valid-until" className="block text-xs font-semibold text-slate-700 mb-1">Quote Valid Until *</label>
+              <AuDateInput id="design-quote-valid-until" required value={quoteForm.valid_until} onChange={(v) => setQuoteForm({ ...quoteForm, valid_until: v })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
             </div>
           </div>
 

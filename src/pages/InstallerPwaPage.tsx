@@ -584,8 +584,8 @@ export const InstallerPwaPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-1.5">Commissioning Notes</label>
-              <textarea
+              <label htmlFor="installer-commissioning-notes" className="block text-sm font-semibold text-slate-800 mb-1.5">Commissioning Notes</label>
+              <textarea id="installer-commissioning-notes"
                 rows={3}
                 value={commNotes}
                 onChange={(e) => setCommNotes(e.target.value)}
@@ -595,10 +595,10 @@ export const InstallerPwaPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-800 mb-1.5">
+              <label htmlFor="installer-accredited-installer-full-name-on-site-e-signatu" className="block text-sm font-semibold text-slate-800 mb-1.5">
                 Accredited Installer Full Name (On-Site E-Signature) *
               </label>
-              <input
+              <input id="installer-accredited-installer-full-name-on-site-e-signatu"
                 required
                 value={sigName}
                 onChange={(e) => setSigName(e.target.value)}
@@ -713,8 +713,8 @@ export const InstallerPwaPage: React.FC = () => {
             <h3 className="text-base font-bold text-[#0B1F3A]">Scan or Type Equipment Serial Number</h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Type</label>
-                <select
+                <label htmlFor="installer-type" className="block text-xs font-semibold text-slate-700 mb-1">Type</label>
+                <select id="installer-type"
                   value={serialForm.type}
                   onChange={(e) => setSerialForm({ ...serialForm, type: e.target.value as EquipmentType })}
                   className="w-full min-h-[48px] rounded-md border border-slate-300 px-3 text-base bg-white"
@@ -726,8 +726,8 @@ export const InstallerPwaPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Brand *</label>
-                <input
+                <label htmlFor="installer-brand" className="block text-xs font-semibold text-slate-700 mb-1">Brand *</label>
+                <input id="installer-brand"
                   required
                   value={serialForm.brand}
                   onChange={(e) => setSerialForm({ ...serialForm, brand: e.target.value })}
@@ -735,8 +735,8 @@ export const InstallerPwaPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Model *</label>
-                <input
+                <label htmlFor="installer-model" className="block text-xs font-semibold text-slate-700 mb-1">Model *</label>
+                <input id="installer-model"
                   required
                   value={serialForm.model}
                   onChange={(e) => setSerialForm({ ...serialForm, model: e.target.value })}
@@ -745,8 +745,8 @@ export const InstallerPwaPage: React.FC = () => {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Serial Number (Duplicate Checked) *</label>
-              <input
+              <label htmlFor="installer-serial-number-duplicate-checked" className="block text-xs font-semibold text-slate-700 mb-1">Serial Number (Duplicate Checked) *</label>
+              <input id="installer-serial-number-duplicate-checked"
                 required
                 value={serialForm.serial_number}
                 onChange={(e) => {
