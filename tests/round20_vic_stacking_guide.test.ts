@@ -16,8 +16,12 @@ const VIC_ROUTE = `/guides/${VIC_SLUG}`;
 // Facts checked 2026-12-08 against Solar Victoria (solar.vic.gov.au):
 // Solar Homes PV rebate up to $1,400, income cap $150,000 from 1 July 2026
 // (was $210,000), equivalent interest-free loan. Battery STC figures are
-// arithmetic on the repo's seeded CER schedule. Anything taken from
-// secondary sources only is labelled NOT VERIFIED in the guide copy.
+// arithmetic on the repo's seeded CER schedule. Round 21 verified the 5
+// claims Round 20 had labelled NOT VERIFIED against Solar Victoria / CER
+// primary sources (see solarops-vic-guide-verification-2026-12-08.md):
+// battery loan closed May 2025 (not 2026), monthly release + loan-at-
+// application from 1 May 2026, rental pathway, CEC list / 5–100 kWh,
+// Solar Homes until 30 June 2027 then VEU from 1 July 2027.
 
 describe('Round 20 — Victoria stacking guide exists and is fully wired', () => {
   it('guides.ts has 9 guides including the Victoria stacking guide', () => {
@@ -90,14 +94,29 @@ describe('Round 20 — Victoria guide facts', () => {
     expect(text).toContain('federal Cheaper Home Batteries STCs');
   });
 
-  it('labels secondary-source-only claims NOT VERIFIED', () => {
+  it('states the 5 Round 21-verified claims with primary-source wording', () => {
     const text = copy();
-    // Battery loan closure, CEC list / 5–100 kWh range, monthly release +
-    // loan-timing, rental pathway, and the 30 June 2027 closure / VEU move.
-    expect(text.match(/NOT VERIFIED/g)?.length).toBeGreaterThanOrEqual(5);
+    // Round 21: all 5 claims verified against Solar Victoria / CER primary
+    // sources — none of them may carry a NOT VERIFIED label any more.
+    expect(text).not.toContain('NOT VERIFIED');
+    // 1. Battery loan closed May 2025 (Round 20 wrongly said "earlier in 2026").
+    expect(text).toContain('closed to new applications in May 2025');
+    expect(text).not.toContain('earlier in 2026');
+    // 2. Monthly release + loan chosen at application from 1 May 2026.
+    expect(text).toContain('Rebates are released each month');
+    expect(text).toContain('From 1 May 2026, if you opt in for the loan, you must select it when you apply');
+    // 3. Rental/landlord pathway on renters' income.
+    expect(text).toContain('separate landlord pathway');
+    expect(text).toContain('up to two rental properties per financial year');
+    expect(text).toContain('renters’ combined household taxable income');
+    // 4. CEC list + 5–100 kWh nominal (CER); no income criterion stated.
+    expect(text).toContain('Clean Energy Council approved battery list');
+    expect(text).toContain('between 5 and 100 kWh nominal capacity');
+    expect(text).toContain('states no income criterion');
+    // 5. Solar Homes until 30 June 2027, then VEU from 1 July 2027.
     expect(text).toContain('30 June 2027');
     expect(text).toContain('Victorian Energy Upgrades');
-    expect(text).toContain('Clean Energy Council approved battery list');
+    expect(text).toContain('from 1 July 2027');
   });
 
   it('the worked stacking example matches the repo STC functions', () => {
