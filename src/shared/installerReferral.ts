@@ -1,5 +1,6 @@
 // SolarOps AU installer (workspace) referral program — pure logic only
 // (no DB, no env, no I/O).
+import { getPricingPlan } from './pricing.ts';
 //
 // This is NOT the end-customer referral in src/shared/growth.ts
 // (referralCodeForCustomer, SOLAR-XXXXXX codes for a workspace's own
@@ -25,10 +26,12 @@
 //     mentions the reward must use this copy.
 //
 // Reward (honest wording — do not strengthen it elsewhere):
-//   The referrer gets ONE free Pay-Per-Job credit ($5 AUD value) when a
-//   workspace they referred completes its first paid job / first Paddle
-//   payment. The referred workspace gets no free job from this program
-//   — so never write "you both get your next job free" or any variant.
+//   The referrer gets ONE free Pay-Per-Job credit (one Pay-Per-Job
+//   credit, valued at the live Pay Per Job price from
+//   src/shared/pricing.ts) when a workspace they referred completes
+//   its first paid job / first Paddle payment. The referred workspace
+//   gets no free job from this program — so never write "you both get
+//   your next job free" or any variant.
 
 export const INSTALLER_REFERRAL_SITE_URL = 'https://www.ausolarops.website';
 
@@ -38,8 +41,14 @@ export const INSTALLER_REFERRAL_CODE_PREFIX = 'SO-';
 /** Full code format: SO- followed by 6 uppercase base36 characters. */
 export const INSTALLER_REFERRAL_CODE_PATTERN = /^SO-[A-Z0-9]{6}$/;
 
-/** Reward value in AUD (one Pay-Per-Job credit at the $5/job price). */
-export const INSTALLER_REFERRAL_REWARD_AUD = 5;
+/**
+ * Reward value in AUD — one Pay-Per-Job credit. Read from the shared
+ * pricing module (Round 34): the reward IS the Pay Per Job price, so a
+ * price edit moves the reward with it instead of silently leaving a
+ * stale literal behind in this file (the last price copy outside
+ * pricing.ts after Round 33 unified the other five surfaces).
+ */
+export const INSTALLER_REFERRAL_REWARD_AUD = getPricingPlan('PAY_PER_JOB')!.priceAud;
 
 /** Number of free Pay-Per-Job credits the referrer earns per qualifier. */
 export const INSTALLER_REFERRAL_FREE_JOB_CREDITS = 1;
@@ -55,7 +64,7 @@ export const INSTALLER_REFERRAL_CLAIM_EMAIL = 'sales@ausolarops.website';
 
 /** Short reward line — the only reward promise any surface may make. */
 export const INSTALLER_REFERRAL_REWARD_TEXT =
-  'When a workspace you refer completes its first paid job, you get one free Pay-Per-Job credit — a $5 value.';
+  `When a workspace you refer completes its first paid job, you get one free Pay-Per-Job credit — a $${INSTALLER_REFERRAL_REWARD_AUD} value.`;
 
 /**
  * The manual-honouring note. This must appear wherever the reward is
@@ -71,7 +80,8 @@ export const INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE =
 export const INSTALLER_REFERRAL_HOW_IT_WORKS: readonly string[] = [
   'Share your referral link with another Australian solar or battery installer.',
   'They sign up with your code and create their workspace.',
-  'When their workspace completes its first paid job, you get one free Pay-Per-Job credit ($5 value), honoured manually — see the note below.',
+  'When their workspace completes its first paid job, you get one free Pay-Per-Job credit ' +
+    `($${INSTALLER_REFERRAL_REWARD_AUD} value), honoured manually — see the note below.`,
 ] as const;
 
 /** When a referral counts as qualified for the reward. */
@@ -151,7 +161,7 @@ export interface InstallerReferralRecord {
   recordedAt: string;
   /** What must happen before the reward is owed. */
   qualifiesWhen: string;
-  /** Reward owed on qualification: 1 free Pay-Per-Job credit ($5). */
+  /** Reward owed on qualification: 1 free Pay-Per-Job credit (valued at the live Pay Per Job price). */
   rewardAud: number;
   freeJobCredits: number;
   /** Always true: no automatic Paddle credit is ever issued. */
