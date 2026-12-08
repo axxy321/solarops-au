@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { getPaddlePlans } from '../server/integrations.ts';
 import {
   clearStoredPlanIntent,
   parsePlanIntent,
@@ -84,17 +85,21 @@ describe('round 16: parsePlanIntent allowlist', () => {
       BUSINESS: '$499 AUD / month',
       PAY_PER_JOB: '$5 AUD / job',
     });
-    // And the server side agrees — same ids, names and price labels.
-    const integrations = await read('server/integrations.ts');
+    // And the server side agrees — same ids, names and price labels,
+    // asserted at runtime (Round 33: both sides derive from the shared
+    // pricing module, so there is no price literal left to grep for in
+    // server/integrations.ts).
+    const serverPlans = getPaddlePlans();
     for (const [id, name, price] of [
       ['SOLO', 'Solo', '$99 AUD'],
       ['TEAM', 'Team', '$249 AUD'],
       ['BUSINESS', 'Business', '$499 AUD'],
       ['PAY_PER_JOB', 'Pay Per Job', '$5 AUD'],
     ] as const) {
-      expect(integrations).toContain(`id: '${id}'`);
-      expect(integrations).toContain(`name: '${name}'`);
-      expect(integrations).toContain(`priceLabel: '${price}'`);
+      const server = serverPlans.find((p) => p.id === id);
+      expect(server, `no server plan ${id}`).toBeDefined();
+      expect(server!.name).toBe(name);
+      expect(server!.priceLabel).toBe(price);
     }
     expect(planIntentSummary('PAY_PER_JOB')).toBe('Pay Per Job ($5 AUD / job)');
     expect(planIntentSummary('TEAM')).toBe('Team ($249 AUD / month)');
@@ -256,10 +261,11 @@ describe('round 16: onboarding shows the intent, billing highlights it', () => {
   it('no billing logic changed: checkout still posts the chosen planId to Paddle', async () => {
     const settings = await read('src/pages/SettingsPage.tsx');
     expect(settings).toContain('body: JSON.stringify({ planId })');
-    const integrations = await read('server/integrations.ts');
-    expect(integrations).toContain("priceLabel: '$99 AUD'");
-    expect(integrations).toContain("priceLabel: '$249 AUD'");
-    expect(integrations).toContain("priceLabel: '$499 AUD'");
-    expect(integrations).toContain("priceLabel: '$5 AUD'");
+    // Round 33: the server plan rows are built from the shared pricing
+    // module at runtime, so the price labels are asserted on the
+    // returned rows, not by grepping source for literals.
+    expect(getPaddlePlans().map((p) => p.priceLabel).sort()).toEqual(
+      ['$249 AUD', '$499 AUD', '$5 AUD', '$99 AUD'].sort(),
+    );
   });
 });

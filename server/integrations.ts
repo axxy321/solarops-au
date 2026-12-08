@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import { Resend } from 'resend';
 import nodemailer from 'nodemailer';
+import { getPricingPlan, planBillingCadence, planJobsSlash, planPriceLabel } from '../src/shared/pricing.ts';
+import type { PricingPlan } from '../src/shared/pricing.ts';
 import { emailSenderStatus } from '../src/shared/readiness.ts';
 import { getPaddleEnvironment } from './supabase.ts';
 import { createOAuthState, getIntegrationConfiguration } from './integrationLifecycle.ts';
@@ -17,53 +19,31 @@ export interface PaddlePlan {
   priceId: string | null;
 }
 
+// Round 33: plan names, prices, cadences and seat/job limits come from
+// the shared pricing module (src/shared/pricing.ts) — this function only
+// adds the server-side layer: the Paddle price id read from the env var
+// named by the shared plan. Order is the billing-card order (monthly
+// plans first, Pay Per Job last), unchanged. The returned rows are
+// byte-identical to before; only the Paddle/billing wiring below this
+// function is server logic.
+const SERVER_PLAN_ORDER: Array<PricingPlan['id']> = ['SOLO', 'TEAM', 'BUSINESS', 'PAY_PER_JOB'];
+
 export function getPaddlePlans(): PaddlePlan[] {
-  return [
-    {
-      id: 'SOLO',
-      name: 'Solo',
-      audience: 'For owner-operator accredited installers',
-      priceLabel: '$99 AUD',
-      cadence: 'per month',
-      seatsIncluded: 'Up to 2 seats',
-      jobsIncluded: '25 jobs / month',
-      priceIdEnvVar: 'PADDLE_PRICE_ID_SOLO',
-      priceId: (process.env.PADDLE_PRICE_ID_SOLO || '').trim() || null,
-    },
-    {
-      id: 'TEAM',
-      name: 'Team',
-      audience: 'For growing 2–8 person solar crews',
-      priceLabel: '$249 AUD',
-      cadence: 'per month',
-      seatsIncluded: 'Up to 8 seats',
-      jobsIncluded: '100 jobs / month',
-      priceIdEnvVar: 'PADDLE_PRICE_ID_TEAM',
-      priceId: (process.env.PADDLE_PRICE_ID_TEAM || '').trim() || null,
-    },
-    {
-      id: 'BUSINESS',
-      name: 'Business',
-      audience: 'For multi-crew residential & battery teams',
-      priceLabel: '$499 AUD',
-      cadence: 'per month',
-      seatsIncluded: 'Up to 20 seats',
-      jobsIncluded: 'Unlimited jobs',
-      priceIdEnvVar: 'PADDLE_PRICE_ID_BUSINESS',
-      priceId: (process.env.PADDLE_PRICE_ID_BUSINESS || '').trim() || null,
-    },
-    {
-      id: 'PAY_PER_JOB',
-      name: 'Pay Per Job',
-      audience: 'For seasonal or low-volume compliance packs',
-      priceLabel: '$5 AUD',
-      cadence: 'per job created',
-      seatsIncluded: 'Unlimited seats',
-      jobsIncluded: 'Billed per active job',
-      priceIdEnvVar: 'PADDLE_PRICE_ID_PAY_PER_JOB',
-      priceId: (process.env.PADDLE_PRICE_ID_PAY_PER_JOB || '').trim() || null,
-    },
-  ];
+  return SERVER_PLAN_ORDER.map((id) => {
+    const plan = getPricingPlan(id);
+    if (!plan) throw new Error(`Unknown Paddle plan id: ${id}`);
+    return {
+      id: plan.id,
+      name: plan.name,
+      audience: plan.billingAudience ?? plan.audience,
+      priceLabel: planPriceLabel(plan),
+      cadence: planBillingCadence(plan),
+      seatsIncluded: plan.seats,
+      jobsIncluded: planJobsSlash(plan),
+      priceIdEnvVar: plan.paddlePriceIdEnvVar,
+      priceId: (process.env[plan.paddlePriceIdEnvVar] || '').trim() || null,
+    };
+  });
 }
 
 export async function createPaddleTransaction(params: {

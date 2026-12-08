@@ -1,3 +1,4 @@
+import { PRICING_PLANS } from '../src/shared/pricing.ts';
 import {
   audToCents,
   centsToAud,
@@ -507,15 +508,11 @@ export function priceIdToPlanFromEnv(
   env: Record<string, string | undefined>
 ): Record<string, SubscriptionPlanId> {
   const map: Record<string, SubscriptionPlanId> = {};
-  const pairs: Array<[string, SubscriptionPlanId]> = [
-    ['PADDLE_PRICE_ID_SOLO', 'SOLO'],
-    ['PADDLE_PRICE_ID_TEAM', 'TEAM'],
-    ['PADDLE_PRICE_ID_BUSINESS', 'BUSINESS'],
-    ['PADDLE_PRICE_ID_PAY_PER_JOB', 'PAY_PER_JOB'],
-  ];
-  for (const [name, plan] of pairs) {
-    const value = (env[name] || '').trim();
-    if (value) map[value] = plan;
+  // Round 33: the env-var -> plan pairs come from the shared pricing
+  // module, so a renamed price id cannot leave this mapping stale.
+  for (const plan of PRICING_PLANS) {
+    const value = (env[plan.paddlePriceIdEnvVar] || '').trim();
+    if (value) map[value] = plan.id;
   }
   return map;
 }

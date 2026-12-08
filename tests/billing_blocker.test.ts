@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { billingAccessForCompany } from '../server/gapClosure.ts';
+import { getPaddlePlans } from '../server/integrations.ts';
+import { PRICING_PLANS, planPriceLabel } from '../src/shared/pricing.ts';
 
 const base = {
   id: 'c-new',
@@ -75,8 +77,15 @@ describe('billing blocker', () => {
       path.join(process.cwd(), 'src/components/BillingBlockerModal.tsx'),
       'utf8'
     );
+    // Round 33: the modal carries no price literals of its own — it
+    // renders the shared plans. The rendered labels are pinned at
+    // runtime from the shared module, so this still fails if a price
+    // ever changes or a plan goes missing from the popup.
+    expect(modal).toContain("from '../shared/pricing.ts'");
+    expect(modal).toContain('PRICING_PLANS.map');
+    expect(modal).not.toContain('const PLANS = [');
     for (const price of ['$5 AUD', '$99 AUD', '$249 AUD', '$499 AUD']) {
-      expect(modal).toContain(price);
+      expect(PRICING_PLANS.map(planPriceLabel)).toContain(price);
     }
     expect(modal).toContain('/billing/paddle/checkout');
     expect(modal).toContain('read-only');
@@ -94,9 +103,15 @@ describe('billing fail-closed dates', () => {
 
 describe('Dec 2026 repricing ($5/job, $99/$249/$499 monthly)', () => {
   it('server plan labels match the new live Paddle prices', () => {
-    const src = fs.readFileSync(path.join(process.cwd(), 'server/integrations.ts'), 'utf8');
-    for (const label of ['$5 AUD', '$99 AUD', '$249 AUD', '$499 AUD']) expect(src).toContain(label);
-    for (const old of ['$19 AUD', '$129 AUD', '$299 AUD', '$599 AUD']) expect(src).not.toContain(old);
+    // Round 33: getPaddlePlans() derives its rows from the shared
+    // pricing module, so the labels are asserted at runtime — a source
+    // grep would miss a drift introduced through the shared module.
+    expect(getPaddlePlans().map((p) => p.priceLabel).sort()).toEqual(
+      ['$249 AUD', '$499 AUD', '$5 AUD', '$99 AUD'].sort(),
+    );
+    for (const old of ['$19 AUD', '$129 AUD', '$299 AUD', '$599 AUD']) {
+      expect(getPaddlePlans().map((p) => p.priceLabel)).not.toContain(old);
+    }
   });
   it('prerender script carries no old prices', () => {
     const script = fs.readFileSync(path.join(process.cwd(), 'scripts/prerender-public.mjs'), 'utf8');

@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { getPricingPlan, planLimits, PRICING_PLANS } from '../src/shared/pricing.ts';
 
 /**
  * Pure, testable integration lifecycle helpers.
@@ -476,12 +477,12 @@ export function getIntegrationConfiguration(env: EnvLike): IntegrationConfigurat
   const xeroInvalid = [...encryption.invalid, ...oauthState.invalid];
 
   const paddleCoreMissing = missingOf(env, ['PADDLE_API_KEY', 'PADDLE_CLIENT_TOKEN']);
-  const paddlePriceMissing = missingOf(env, [
-    'PADDLE_PRICE_ID_SOLO',
-    'PADDLE_PRICE_ID_TEAM',
-    'PADDLE_PRICE_ID_BUSINESS',
-    'PADDLE_PRICE_ID_PAY_PER_JOB',
-  ]);
+  const paddlePriceMissing = missingOf(
+    env,
+    (['SOLO', 'TEAM', 'BUSINESS', 'PAY_PER_JOB'] as const).map(
+      (id) => getPricingPlan(id)!.paddlePriceIdEnvVar,
+    ),
+  );
   const paddleWebhookMissing = missingOf(env, ['PADDLE_WEBHOOK_SECRET']);
   const checkoutConfigured = paddleCoreMissing.length === 0 && paddlePriceMissing.length === 0;
   const webhookConfigured = paddleWebhookMissing.length === 0;
@@ -958,7 +959,8 @@ export type SubscriptionStatus =
   | 'INACTIVE';
 
 /**
- * Limits mirror the published plans in server/integrations.ts.
+ * Limits derived from the shared pricing module (src/shared/pricing.ts),
+ * so the enforced caps can never drift from the published plans.
  * `null` means unlimited. FREE_TRIAL mirrors SOLO until product decides
  * otherwise — callers can override via enforcement options.
  */
@@ -966,12 +968,9 @@ export const PLAN_LIMITS: Record<
   SubscriptionPlanId,
   { seats: number | null; jobsPerMonth: number | null }
 > = {
-  FREE_TRIAL: { seats: 2, jobsPerMonth: 25 },
-  SOLO: { seats: 2, jobsPerMonth: 25 },
-  TEAM: { seats: 8, jobsPerMonth: 100 },
-  BUSINESS: { seats: 20, jobsPerMonth: null },
-  PAY_PER_JOB: { seats: null, jobsPerMonth: null },
-};
+  FREE_TRIAL: planLimits(getPricingPlan('SOLO')!),
+  ...Object.fromEntries(PRICING_PLANS.map((p) => [p.id, planLimits(p)])),
+} as Record<SubscriptionPlanId, { seats: number | null; jobsPerMonth: number | null }>;
 
 export interface SubscriptionState {
   companyId: string | null;

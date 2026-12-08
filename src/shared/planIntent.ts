@@ -1,3 +1,5 @@
+import { PRICING_PLANS, planPricePerPeriod } from './pricing.ts';
+
 // SolarOps AU plan intent (?plan=) — pure logic + guarded browser storage.
 //
 // Round 16: a pricing-card click used to lose the plan. Every signup CTA
@@ -12,9 +14,10 @@
 //     always start on the 14-day FREE_TRIAL (server/routes.ts); the plan
 //     is only subscribed via the existing Paddle checkout in
 //     Settings > Billing, which this module never touches.
-//   * It does NOT change prices. The price labels below must match
-//     server/integrations.ts getPaddlePlans() exactly ($99/$249/$499
-//     AUD per month, $5 AUD per job); a test pins that.
+//   * It does NOT change prices. The labels below are derived from
+//     src/shared/pricing.ts (Round 33 — they used to be a hardcoded
+//     copy of server/integrations.ts getPaddlePlans()); a test pins
+//     them against the shared plans and the server Paddle plans.
 //   * It is an intent, not a subscription: the UI copy everywhere must
 //     say the trial runs first and the plan is picked in Billing.
 //
@@ -35,26 +38,20 @@ export const PLAN_INTENT_IDS = ['SOLO', 'TEAM', 'BUSINESS', 'PAY_PER_JOB'] as co
 
 export type PlanIntentId = (typeof PLAN_INTENT_IDS)[number];
 
-/** Display names, matching the billing plan cards. */
-export const PLAN_INTENT_LABELS: Record<PlanIntentId, string> = {
-  SOLO: 'Solo',
-  TEAM: 'Team',
-  BUSINESS: 'Business',
-  PAY_PER_JOB: 'Pay Per Job',
-};
+/** Display names, derived from the shared pricing module. */
+export const PLAN_INTENT_LABELS: Record<PlanIntentId, string> = Object.fromEntries(
+  PRICING_PLANS.map((p) => [p.id, p.name]),
+) as Record<PlanIntentId, string>;
 
 /**
- * Price labels, matching server/integrations.ts getPaddlePlans()
- * exactly. Duplicated here deliberately (display-only) so the signup
- * and onboarding notices can name the selected plan without a server
- * round-trip; tests pin both sides to the same strings.
+ * Price labels, derived from the shared pricing module — no hardcoded
+ * copy here. The signup and onboarding notices can name the selected
+ * plan without a server round-trip, and the labels can never drift
+ * from the billing plans.
  */
-export const PLAN_INTENT_PRICE_LABELS: Record<PlanIntentId, string> = {
-  SOLO: '$99 AUD / month',
-  TEAM: '$249 AUD / month',
-  BUSINESS: '$499 AUD / month',
-  PAY_PER_JOB: '$5 AUD / job',
-};
+export const PLAN_INTENT_PRICE_LABELS: Record<PlanIntentId, string> = Object.fromEntries(
+  PRICING_PLANS.map((p) => [p.id, planPricePerPeriod(p)]),
+) as Record<PlanIntentId, string>;
 
 /** localStorage key holding the intent captured on the signup page. */
 export const PLAN_INTENT_STORAGE_KEY = 'solarops:intended-plan';

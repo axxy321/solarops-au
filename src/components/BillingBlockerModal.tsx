@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiFetch } from '../lib/api.ts';
+import { PRICING_PLANS, planModalCadence, planModalDetail, planPriceLabel } from '../shared/pricing.ts';
 import type { BillingAccess } from '../shared/types.ts';
 
-const PLANS = [
-  { id: 'PAY_PER_JOB', name: 'Pay Per Job', price: '$5 AUD', cadence: 'per job', detail: 'Unlimited seats · billed per active job' },
-  { id: 'SOLO', name: 'Solo', price: '$99 AUD', cadence: 'per month', detail: 'Up to 2 seats · 25 jobs/month' },
-  { id: 'TEAM', name: 'Team', price: '$249 AUD', cadence: 'per month', detail: 'Up to 8 seats · 100 jobs/month' },
-  { id: 'BUSINESS', name: 'Business', price: '$499 AUD', cadence: 'per month', detail: 'Up to 20 seats · unlimited jobs' },
-] as const;
+// Round 33: the plan cards render from the shared pricing module —
+// no local price copy. Names, prices, cadences and seat/job limits
+// all come from PRICING_PLANS; the checkout call is untouched.
 
 export const BillingBlockerModal: React.FC<{
   billing: BillingAccess;
@@ -73,15 +71,15 @@ export const BillingBlockerModal: React.FC<{
           </p>
         )}
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {PLANS.map((plan) => (
+          {PRICING_PLANS.map((plan) => (
             <div key={plan.id} className="rounded-lg border border-slate-200 p-4">
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-bold text-[#0B1F3A]">{plan.name}</h3>
                 <p className="text-sm font-bold text-[#0B1F3A]">
-                  {plan.price} <span className="font-normal text-slate-500">{plan.cadence}</span>
+                  {planPriceLabel(plan)} <span className="font-normal text-slate-500">{planModalCadence(plan)}</span>
                 </p>
               </div>
-              <p className="mt-1 text-xs text-slate-500">{plan.detail}</p>
+              <p className="mt-1 text-xs text-slate-500">{planModalDetail(plan)}</p>
               <button
                 type="button"
                 disabled={!canManageBilling || busyPlan !== null}
