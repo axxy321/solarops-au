@@ -135,7 +135,9 @@ describe('improved guides carry verified facts only', () => {
       expect(text).toContain(net);
       expect(seed).toContain(`('${net}'`);
     }
-    expect(text).toContain('5 kW single phase, 15 kW three phase');
+    expect(text).toContain('Ausgrid (NSW) is 10 kW single phase, 30 kW three phase');
+    expect(text).toContain('Standard export limits differ by network');
+    expect(text).not.toContain('Every network in the SolarOps AU DNSP reference seed lists the same standard export limit');
     for (const line of [
       'Ausgrid (Sydney metro, Central Coast, Hunter): typical 10–20 days',
       'Essential Energy (regional NSW): 10–25 days',
@@ -179,13 +181,14 @@ describe('STC agent handoff deep-dive guide', () => {
       'within 8 weeks of the 12-month deadline',
       'registered agent account',
       'legal entity name on the assignment form must match the agent REC Registry account name',
-      'explicitly set out that the assignment covers both solar PV and solar batteries',
+      'it explicitly sets out that the assignment covers both solar PV and solar batteries',
       'time and date metadata and geolocation at the installation site',
       'up to 5 years from the date of creation',
       'Pay Per Job is $5 AUD per active job',
       'does not send the pack, does not submit to the REC Registry',
       'NOT VERIFIED — ask your agent',
-      'NOT VERIFIED — this guide does not state how long the CER or an agent takes to process a claim',
+      'CER validation of a lodged claim usually takes 4–6 weeks',
+      'registered-person account verification can take 6 weeks or longer',
     ]) expect(text).toContain(line);
     // Worked counts quoted in the guide recompute from the repo calculator.
     expect(calculatePublicBatteryStcs(13.5, '2026-12-08')?.stcCount).toBe(91);

@@ -54,9 +54,9 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
       'Battery STC factor steps down 6.8 to 5.7 on 1 January 2027: worked examples, certification-date rule, quote wording and what to do before 31 December 2026.',
   },
   '/guides/nsw-cer-installer-portal-csip-aus': {
-    title: 'NSW CER Installer Portal and CSIP-AUS Backstop — SolarOps AU',
+    title: 'NSW CER (Consumer Energy Resources): CSIP-AUS — SolarOps AU',
     description:
-      'NSW DNSP connection steps per network — Ausgrid, Endeavour Energy, Essential Energy — plus what to check on the CSIP-AUS backstop before you rely on it.',
+      'NSW DNSP connection steps per network and the verified CSIP-AUS backstop. CER = NSW Government Consumer Energy Resources, not the Clean Energy Regulator.',
   },
   '/guides/stc-claim-pre-lodgement-checklist': {
     title: 'STC Claim Pre-Lodgement Checklist: 26 Checks — SolarOps AU',

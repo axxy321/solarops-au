@@ -105,12 +105,12 @@ describe('new guides', () => {
     const text = g.sections.flatMap((s) => s.points).join('\n');
     expect(text).toContain('91 STCs in December 2026, 76 STCs in January 2027');
     expect(text).toContain('119 STCs in December 2026, 100 STCs in January 2027');
-    expect(text).toContain('installation / certification date');
+    expect(text).toContain('installation date (the date the battery is certified for compliance)');
     expect(text).toContain('5.2 on 1 July 2027');
     expect(text).toContain('Guaranteed $X rebate');
   });
 
-  it('NSW guide covers all three networks and marks CSIP-AUS as unverified', () => {
+  it('NSW guide covers all three networks with verified CSIP-AUS', () => {
     const g = guideBySlug('nsw-cer-installer-portal-csip-aus')!;
     const text = g.sections.flatMap((s) => s.points).join('\n');
     for (const net of ['Ausgrid', 'Endeavour Energy', 'Essential Energy']) {
@@ -119,9 +119,11 @@ describe('new guides', () => {
     expect(text).toContain('ausgrid.com.au/Connections');
     expect(text).toContain('endeavourenergy.com.au/connections');
     expect(text).toContain('essentialenergy.com.au/our-network/connecting-to-the-network');
-    expect(text).toContain('5 kW single phase, 15 kW three phase');
-    expect(g.intro).toContain('NOT verified');
-    expect(text).toContain('NOT VERIFIED');
+    expect(text).toContain('10 kW single phase, 30 kW three phase');
+    expect(text).toContain('Standard export limit: not stated here — confirm the current limit with Endeavour Energy');
+    expect(g.intro).toContain('Consumer Energy Resources');
+    expect(g.intro).toContain('not the Clean Energy Regulator');
+    expect(text).not.toContain('NOT VERIFIED');
   });
 
   it('pre-lodgement checklist has exactly 26 checks', () => {

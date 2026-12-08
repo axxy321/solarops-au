@@ -149,7 +149,7 @@ describe('Round 20 — guide display titles (H1) fit the 60-char title conventio
     }
     // The three that were over-long before this round.
     expect(guideBySlug('jan-2027-battery-rebate-step-down')!.title).toBe('January 2027 Battery Rebate Step-Down');
-    expect(guideBySlug('nsw-cer-installer-portal-csip-aus')!.title).toBe('NSW CER Installer Portal and CSIP-AUS Backstop');
+    expect(guideBySlug('nsw-cer-installer-portal-csip-aus')!.title).toBe('NSW CER (Consumer Energy Resources): CSIP-AUS');
     expect(guideBySlug('stc-claim-pre-lodgement-checklist')!.title).toBe('STC Claim Pre-Lodgement Checklist: 26 Checks');
   });
 
