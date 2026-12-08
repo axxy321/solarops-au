@@ -19,7 +19,7 @@ const TODAY = new Date().toLocaleDateString('en-CA');
  * CER factor schedule already seeded in the repo (see src/shared/batteryStc.ts),
  * not a live CER feed. Verify the current factor, usable capacity and
  * eligibility in the REC Registry before quoting or submitting. Dollar
- * figures use the $40 clearing-house cap only and are labelled as such —
+ * figures use the $40 clearing-house cap (excluding GST) only and are labelled as such —
  * never a guaranteed price.
  */
 
@@ -31,7 +31,7 @@ const WORKED = [
 const FAQS = [
   {
     q: 'What sets the battery STC factor — the quote date or the install date?',
-    a: 'The factor is set by the installation / certification date under the CER schedule, not the date the quote was written. A job quoted in December 2026 but installed and certified in January 2027 uses the January 2027 factor of 5.7, not 6.8. Verify the exact date rule in the REC Registry before relying on it.',
+    a: 'The factor is set by the installation date (the date the battery is certified for compliance) under the CER schedule, not the date the quote was written. A job quoted in December 2026 but installed and certified in January 2027 uses the January 2027 factor of 5.7, not 6.8. Verify the exact date rule in the REC Registry before relying on it.',
   },
   {
     q: 'How many STCs does a 13.5 kWh battery get in December 2026 vs January 2027?',
@@ -43,7 +43,7 @@ const FAQS = [
   },
   {
     q: 'Is the dollar figure on this page what the customer will be paid?',
-    a: 'No. The dollar figure is the STC count multiplied by the $40 clearing-house cap — the maximum the CER clearing house pays, not a market price and not a guarantee. STCs trade at the market price on the day, which can be lower. Quote STC counts, not guaranteed dollars.',
+    a: 'No. The dollar figure is the STC count multiplied by the $40 clearing-house cap (excluding GST) — the maximum the CER clearing house pays, not a market price and not a guarantee. STCs trade at the market price on the day, which can be lower. Quote STC counts, not guaranteed dollars.',
   },
 ] as const;
 
@@ -88,7 +88,8 @@ export const CalculatorPage: React.FC = () => {
           How many battery STCs — and how many are at risk after the next step-down?
         </h1>
         <p className="mt-4 max-w-3xl leading-relaxed text-slate-600">
-          Enter the battery&rsquo;s usable capacity and the install / certification date.
+          Enter the battery&rsquo;s usable capacity and the installation date (the date the
+          battery is certified for compliance).
           The calculator uses the CER battery factor schedule already published in our
           reference data: 6.8 STCs per usable kWh from May to December 2026, 5.7 from
           January to June 2027, 5.2 from July to December 2027 — tiered 14 kWh at 100%,
@@ -99,8 +100,8 @@ export const CalculatorPage: React.FC = () => {
           <strong>Estimate only — verify before you quote or submit.</strong> These figures
           are arithmetic on a seeded CER schedule snapshot, not a live feed from the Clean
           Energy Regulator. The installer or retailer remains responsible for verifying the
-          current CER factor, the correct installation / certification date, usable battery
-          capacity and eligibility in the REC Registry. An STC count is not a price, a
+          current CER factor, the correct installation date (the date the battery is
+          certified for compliance), usable battery capacity and eligibility in the REC Registry. An STC count is not a price, a
           payment, or a guarantee that certificates will be created or accepted.
         </div>
 
@@ -118,15 +119,15 @@ export const CalculatorPage: React.FC = () => {
               <p id="kwh-help" className="mt-2 text-xs text-slate-500">Usable kWh from the battery datasheet, not nominal. Only the first 50 usable kWh count for STCs.</p>
             </div>
             <div>
-              <label htmlFor="install-date" className="text-sm font-semibold text-[#0B1F3A]">Install / certification date</label>
+              <label htmlFor="install-date" className="text-sm font-semibold text-[#0B1F3A]">Installation date (the date the battery is certified for compliance)</label>
               <AuDateInput
                 id="install-date"
                 value={dateInput} onChange={(iso) => setDateInput(iso)}
                 className="mt-2 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                aria-label="Install or certification date, dd/mm/yyyy"
+                aria-label="Installation date, the date the battery is certified for compliance, dd/mm/yyyy"
                 aria-describedby="date-help"
               />
-              <p id="date-help" className="mt-2 text-xs text-slate-500">Enter as dd/mm/yyyy. The factor is set by the installation / certification date under the CER schedule — verify the exact rule in the REC Registry.</p>
+              <p id="date-help" className="mt-2 text-xs text-slate-500">Enter as dd/mm/yyyy. The factor is set by the installation date (the date the battery is certified for compliance) under the CER schedule — verify the exact rule in the REC Registry.</p>
               {!validDate && <p className="mt-2 text-xs font-semibold text-red-700">Enter the install date as dd/mm/yyyy.</p>}
             </div>
           </div>
@@ -161,7 +162,7 @@ export const CalculatorPage: React.FC = () => {
                   {result.now.stcCount} STCs now vs {result.afterNext.stcCount} after {result.nextStepDown.effectiveFrom} — the same battery, certified one step-down later.
                 </p>
                 <p className="mt-3 border-t border-amber-200 pt-3 text-xs leading-relaxed text-amber-800">
-                  At the ${STC_CLEARING_HOUSE_CAP_AUD} clearing-house cap only (not a guaranteed price):{' '}
+                  At the ${STC_CLEARING_HOUSE_CAP_AUD} clearing-house cap (excluding GST) only (not a guaranteed price):{' '}
                   <strong>{money(valueAtClearingHouseCap(result.stcsAtRisk))}</strong> of cap value at risk,{' '}
                   {money(valueAtClearingHouseCap(result.now.stcCount))} now vs{' '}
                   {money(valueAtClearingHouseCap(result.afterNext.stcCount))} after. STCs trade at the market price, which can be lower.

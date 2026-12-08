@@ -38,7 +38,7 @@ describe('STC worked examples match seeded reference data', () => {
       [3, 1.382],
       [4, 1.185],
     ]);
-    expect(STC_TRUST_REFERENCE.zoneRatings.every((r) => r.effectiveFrom === '2026-01-01')).toBe(true);
+    expect(STC_TRUST_REFERENCE.zoneRatings.every((r) => r.effectiveFrom === '2020-01-01')).toBe(true);
     expect(STC_TRUST_REFERENCE.deeming.map((r) => [r.installYear, r.deemingYears])).toEqual([
       [2026, 5],
       [2027, 4],

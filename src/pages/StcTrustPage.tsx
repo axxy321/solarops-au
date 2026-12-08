@@ -19,10 +19,10 @@ import { SkipLink } from '../components/SkipLink.tsx';
 
 export const STC_TRUST_REFERENCE = {
   zoneRatings: [
-    { zone: 1, rating: 1.622, effectiveFrom: '2026-01-01', effectiveTo: null },
-    { zone: 2, rating: 1.536, effectiveFrom: '2026-01-01', effectiveTo: null },
-    { zone: 3, rating: 1.382, effectiveFrom: '2026-01-01', effectiveTo: null },
-    { zone: 4, rating: 1.185, effectiveFrom: '2026-01-01', effectiveTo: null },
+    { zone: 1, rating: 1.622, effectiveFrom: '2020-01-01', effectiveTo: null },
+    { zone: 2, rating: 1.536, effectiveFrom: '2020-01-01', effectiveTo: null },
+    { zone: 3, rating: 1.382, effectiveFrom: '2020-01-01', effectiveTo: null },
+    { zone: 4, rating: 1.185, effectiveFrom: '2020-01-01', effectiveTo: null },
   ],
   deeming: [
     { installYear: 2026, deemingYears: 5, effectiveFrom: '2026-01-01', effectiveTo: '2026-12-31' },
@@ -86,10 +86,10 @@ export const BATTERY_WORKED_EXAMPLES = [13.5, 40].map((usableKwh) => {
  */
 export const STC_RULE_CHANGE_LOG = [
   {
-    effectiveFrom: '2026-01-01',
+    effectiveFrom: '2020-01-01',
     item: 'CER zone ratings (seeded)',
     detail:
-      'Zone 1 = 1.622, Zone 2 = 1.536, Zone 3 = 1.382, Zone 4 = 1.185. No end date in the seed data.',
+      'Zone 1 = 1.622, Zone 2 = 1.536, Zone 3 = 1.382, Zone 4 = 1.185, effective 2020-01-01 (unchanged since). No end date in the seed data.',
   },
   {
     effectiveFrom: '2026-05-01',
@@ -174,7 +174,7 @@ export const StcTrustPage: React.FC = () => (
           Formula: <span className="font-mono">floor(system kW × zone rating × deeming years)</span>.
           For 2026 installs the seeded deeming period is {DEEMING_2026.deemingYears} years
           (effective {DEEMING_2026.effectiveFrom} to {DEEMING_2026.effectiveTo}). Zone ratings
-          below are effective from 2026-01-01 with no end date in the seed data.
+          below are effective from 2020-01-01 (unchanged since) with no end date in the seed data.
         </p>
 
         <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">

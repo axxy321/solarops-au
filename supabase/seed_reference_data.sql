@@ -6,26 +6,26 @@
 -- 1. Clean Energy Regulator (CER) Postcode Zone Ratings
 DELETE FROM public.reference_zone_ratings;
 INSERT INTO public.reference_zone_ratings (postcode_prefix_or_state, zone, rating, effective_from, effective_to, updated_by_name) VALUES
-  ('NT', 1, 1.622, '2026-01-01', NULL, 'CER Official Table'),
-  ('08', 1, 1.622, '2026-01-01', NULL, 'CER Official Table'),
-  ('48', 2, 1.536, '2026-01-01', NULL, 'CER Official Table'),
-  ('67', 1, 1.622, '2026-01-01', NULL, 'CER Official Table'),
-  ('28', 2, 1.536, '2026-01-01', NULL, 'CER Official Table'),
-  ('44', 2, 1.536, '2026-01-01', NULL, 'CER Official Table'),
-  ('57', 2, 1.536, '2026-01-01', NULL, 'CER Official Table'),
-  ('NSW', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('QLD', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('SA', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('WA', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('ACT', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('2', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('4', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('5', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('6', 3, 1.382, '2026-01-01', NULL, 'CER Official Table'),
-  ('VIC', 4, 1.185, '2026-01-01', NULL, 'CER Official Table'),
-  ('TAS', 4, 1.185, '2026-01-01', NULL, 'CER Official Table'),
-  ('3', 4, 1.185, '2026-01-01', NULL, 'CER Official Table'),
-  ('7', 4, 1.185, '2026-01-01', NULL, 'CER Official Table');
+  ('NT', 1, 1.622, '2020-01-01', NULL, 'CER Official Table'),
+  ('08', 1, 1.622, '2020-01-01', NULL, 'CER Official Table'),
+  ('48', 2, 1.536, '2020-01-01', NULL, 'CER Official Table'),
+  ('67', 1, 1.622, '2020-01-01', NULL, 'CER Official Table'),
+  ('28', 2, 1.536, '2020-01-01', NULL, 'CER Official Table'),
+  ('44', 2, 1.536, '2020-01-01', NULL, 'CER Official Table'),
+  ('57', 2, 1.536, '2020-01-01', NULL, 'CER Official Table'),
+  ('NSW', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('QLD', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('SA', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('WA', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('ACT', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('2', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('4', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('5', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('6', 3, 1.382, '2020-01-01', NULL, 'CER Official Table'),
+  ('VIC', 4, 1.185, '2020-01-01', NULL, 'CER Official Table'),
+  ('TAS', 4, 1.185, '2020-01-01', NULL, 'CER Official Table'),
+  ('3', 4, 1.185, '2020-01-01', NULL, 'CER Official Table'),
+  ('7', 4, 1.185, '2020-01-01', NULL, 'CER Official Table');
 
 -- 2. CER Deeming Period Schedule (2026-2030)
 INSERT INTO public.reference_deeming (install_year, deeming_years, effective_from, effective_to, updated_by_name) VALUES
@@ -59,7 +59,7 @@ INSERT INTO public.reference_dnsps (
   dnsps_name, state, standard_export_limit_single_kw, standard_export_limit_three_kw,
   portal_url, required_docs_json, typical_days_min, typical_days_max, updated_by_name
 ) VALUES
-  ('Ausgrid', 'NSW', 5.0, 15.0, 'https://www.ausgrid.com.au/Connections', '["Single Line Diagram (SLD)", "Inverter AS/NZS 4777.2 Compliance Certificate", "Customer Authority Form", "Site Switchboard Photo"]'::jsonb, 10, 20, 'AU DNSP Reference Seed'),
+  ('Ausgrid', 'NSW', 10.0, 30.0, 'https://www.ausgrid.com.au/Connections', '["Single Line Diagram (SLD)", "Inverter AS/NZS 4777.2 Compliance Certificate", "Customer Authority Form", "Site Switchboard Photo"]'::jsonb, 10, 20, 'AU DNSP Reference Seed'),
   ('Endeavour Energy', 'NSW', 5.0, 15.0, 'https://www.endeavourenergy.com.au/connections', '["Single Line Diagram (SLD)", "Inverter Datasheet & Compliance", "Customer Authorisation", "NMI Verification"]'::jsonb, 10, 20, 'AU DNSP Reference Seed'),
   ('Essential Energy', 'NSW', 5.0, 15.0, 'https://www.essentialenergy.com.au/our-network/connecting-to-the-network', '["Single Line Diagram (SLD)", "Essential Connections Application", "Inverter Settings Confirmation", "NMI Details"]'::jsonb, 10, 25, 'AU DNSP Reference Seed'),
   ('Energex', 'QLD', 5.0, 15.0, 'https://www.energex.com.au/our-services/connections', '["Single Line Diagram (SLD)", "Dynamic Connection / Export Limit Form", "Inverter CEC Listing", "NMI Confirmation"]'::jsonb, 10, 20, 'AU DNSP Reference Seed'),

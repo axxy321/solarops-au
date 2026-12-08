@@ -31,7 +31,7 @@ describe('battery STC calculator math', () => {
     );
   });
 
-  it('factor lookup follows the install / certification date', () => {
+  it('factor lookup follows the installation date (the date the battery is certified for compliance)', () => {
     expect(batteryFactorForDate('2026-04-30')?.stc_per_kwh).toBe(8.4);
     expect(batteryFactorForDate('2026-05-01')?.stc_per_kwh).toBe(6.8);
     expect(batteryFactorForDate('2026-12-31')?.stc_per_kwh).toBe(6.8);

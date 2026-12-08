@@ -146,10 +146,10 @@ const LEGACY_SECRET = 'LegacyMonitoringSecret123';
     team_invites: [],
     equipment_library: [],
     price_book_items: [],
-    reference_zone_ratings: [{ id: 'zone-1', postcode_prefix_or_state: 'NSW', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER', updated_at: '2026-01-01T00:00:00Z' }],
+    reference_zone_ratings: [{ id: 'zone-1', postcode_prefix_or_state: 'NSW', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER', updated_at: '2026-01-01T00:00:00Z' }],
     reference_deeming: [{ id: 'deeming-1', install_year: 2026, deeming_years: 5, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER', updated_at: '2026-01-01T00:00:00Z' }],
     reference_battery_factors: [{ id: 'battery-1', effective_from: '2026-01-01', stc_per_kwh: 8.4, notes: '', updated_by_name: 'CER', updated_at: '2026-01-01T00:00:00Z' }],
-    reference_dnsps: [{ id: 'dnsp-ref-1', dnsps_name: 'Ausgrid', state: 'NSW', standard_export_limit_single_kw: 5, standard_export_limit_three_kw: 15, portal_url: '', required_docs_json: [], typical_days_min: 10, typical_days_max: 20, updated_by_name: 'Seed', updated_at: '2026-01-01T00:00:00Z' }],
+    reference_dnsps: [{ id: 'dnsp-ref-1', dnsps_name: 'Ausgrid', state: 'NSW', standard_export_limit_single_kw: 10, standard_export_limit_three_kw: 30, portal_url: '', required_docs_json: [], typical_days_min: 10, typical_days_max: 20, updated_by_name: 'Seed', updated_at: '2026-01-01T00:00:00Z' }],
     reference_state_schemes: [{ id: 'scheme-ref-1', scheme_name: 'NSW_PDRS', state: 'NSW', description: 'Scheme', eligibility_rules_json: {}, effective_from: '2026-01-01', effective_to: null, is_active: true, updated_by_name: 'Seed', updated_at: '2026-01-01T00:00:00Z' }],
   };
 
@@ -439,7 +439,7 @@ describe('round 7 P0 security', () => {
 
   it('makes global reference data read-only for tenant OWNER/ADMIN and editable only by platform allowlist', async () => {
     const zone = { postcode_prefix_or_state: 'NSW', zone: 3, rating: 1.382, effective_from: '2026-01-01' };
-    const dnsp = { dnsps_name: 'Ausgrid', state: 'NSW', standard_export_limit_single_kw: 5, standard_export_limit_three_kw: 15, portal_url: '', required_docs_json: [], typical_days_min: 10, typical_days_max: 20 };
+    const dnsp = { dnsps_name: 'Ausgrid', state: 'NSW', standard_export_limit_single_kw: 10, standard_export_limit_three_kw: 30, portal_url: '', required_docs_json: [], typical_days_min: 10, typical_days_max: 20 };
     for (const role of ['owner-a', 'admin-a', 'owner-b', 'admin-b']) {
       expect((await call(role, 'POST', '/reference/zones', zone)).status, role).toBe(403);
       expect((await call(role, 'PUT', '/reference/dnsps/dnsp-ref-1', dnsp)).status, role).toBe(403);

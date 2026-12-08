@@ -6,27 +6,27 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * editable battery factor, 14 AU DNSPs, and AU state schemes).
  * NEVER contains fake companies, users, customers, or jobs.
  */
-const ZONE_ROWS = [
-  { postcode_prefix_or_state: 'NT', zone: 1, rating: 1.622, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '08', zone: 1, rating: 1.622, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '48', zone: 2, rating: 1.536, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '67', zone: 1, rating: 1.622, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '28', zone: 2, rating: 1.536, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '44', zone: 2, rating: 1.536, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '57', zone: 2, rating: 1.536, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: 'NSW', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: 'QLD', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: 'SA', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: 'WA', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: 'ACT', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '2', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '4', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '5', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '6', zone: 3, rating: 1.382, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: 'VIC', zone: 4, rating: 1.185, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: 'TAS', zone: 4, rating: 1.185, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '3', zone: 4, rating: 1.185, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
-  { postcode_prefix_or_state: '7', zone: 4, rating: 1.185, effective_from: '2026-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+export const ZONE_ROWS = [
+  { postcode_prefix_or_state: 'NT', zone: 1, rating: 1.622, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '08', zone: 1, rating: 1.622, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '48', zone: 2, rating: 1.536, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '67', zone: 1, rating: 1.622, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '28', zone: 2, rating: 1.536, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '44', zone: 2, rating: 1.536, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '57', zone: 2, rating: 1.536, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: 'NSW', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: 'QLD', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: 'SA', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: 'WA', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: 'ACT', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '2', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '4', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '5', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '6', zone: 3, rating: 1.382, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: 'VIC', zone: 4, rating: 1.185, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: 'TAS', zone: 4, rating: 1.185, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '3', zone: 4, rating: 1.185, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
+  { postcode_prefix_or_state: '7', zone: 4, rating: 1.185, effective_from: '2020-01-01', effective_to: null, updated_by_name: 'CER Official Table' },
 ];
 
 const DEEMING_ROWS = [
@@ -51,8 +51,8 @@ const BATTERY_ROWS = [
   { effective_from: '2030-07-01', effective_to: '2030-12-31', stc_per_kwh: 2.1, max_kwh_tier_rules_json: [{ upToKwh: 14, multiplier: 1.0 }, { upToKwh: 28, multiplier: 0.6 }, { upToKwh: 50, multiplier: 0.15 }], notes: 'CER battery STC factor schedule; usable capacity, first 50 kWh only.', updated_by_name: 'CER Official Schedule' },
 ];
 
-const DNSP_ROWS = [
-  { dnsps_name: 'Ausgrid', state: 'NSW', standard_export_limit_single_kw: 5.0, standard_export_limit_three_kw: 15.0, portal_url: 'https://www.ausgrid.com.au/Connections', required_docs_json: ['Single Line Diagram (SLD)', 'Inverter AS/NZS 4777.2 Compliance Certificate', 'Customer Authority Form', 'Site Switchboard Photo'], typical_days_min: 10, typical_days_max: 20, updated_by_name: 'AU DNSP Reference Seed' },
+export const DNSP_ROWS = [
+  { dnsps_name: 'Ausgrid', state: 'NSW', standard_export_limit_single_kw: 10.0, standard_export_limit_three_kw: 30.0, portal_url: 'https://www.ausgrid.com.au/Connections', required_docs_json: ['Single Line Diagram (SLD)', 'Inverter AS/NZS 4777.2 Compliance Certificate', 'Customer Authority Form', 'Site Switchboard Photo'], typical_days_min: 10, typical_days_max: 20, updated_by_name: 'AU DNSP Reference Seed' },
   { dnsps_name: 'Endeavour Energy', state: 'NSW', standard_export_limit_single_kw: 5.0, standard_export_limit_three_kw: 15.0, portal_url: 'https://www.endeavourenergy.com.au/connections', required_docs_json: ['Single Line Diagram (SLD)', 'Inverter Datasheet & Compliance', 'Customer Authorisation', 'NMI Verification'], typical_days_min: 10, typical_days_max: 20, updated_by_name: 'AU DNSP Reference Seed' },
   { dnsps_name: 'Essential Energy', state: 'NSW', standard_export_limit_single_kw: 5.0, standard_export_limit_three_kw: 15.0, portal_url: 'https://www.essentialenergy.com.au/our-network/connecting-to-the-network', required_docs_json: ['Single Line Diagram (SLD)', 'Essential Connections Application', 'Inverter Settings Confirmation', 'NMI Details'], typical_days_min: 10, typical_days_max: 25, updated_by_name: 'AU DNSP Reference Seed' },
   { dnsps_name: 'Energex', state: 'QLD', standard_export_limit_single_kw: 5.0, standard_export_limit_three_kw: 15.0, portal_url: 'https://www.energex.com.au/our-services/connections', required_docs_json: ['Single Line Diagram (SLD)', 'Dynamic Connection / Export Limit Form', 'Inverter CEC Listing', 'NMI Confirmation'], typical_days_min: 10, typical_days_max: 20, updated_by_name: 'AU DNSP Reference Seed' },
