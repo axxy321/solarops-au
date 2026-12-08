@@ -4,6 +4,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowLeft, Database, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../lib/authContext.tsx';
 import { readLoginCredentials } from '../lib/authForm.ts';
+import {
+  INSTALLER_REFERRAL_STORAGE_KEY,
+  parseInstallerReferralCode,
+} from '../shared/installerReferral.ts';
 import { Logo } from '../components/Logo.tsx';
 
 type AuthMode = 'login' | 'signup' | 'otp' | 'reset';
@@ -29,6 +33,37 @@ export const AuthPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Installer referral code (?ref=SO-XXXXXX) from a fellow installer's
+  // referral link. Validated (SO-XXXXXX only — customer SOLAR- codes are
+  // a different program and are ignored here), shown on signup, and
+  // recorded with the new account (Supabase user metadata) plus a
+  // localStorage copy as a fallback. No free job is promised to the
+  // person signing up — the reward goes to the referrer, manually.
+  const [referralCode, setReferralCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fromUrl = parseInstallerReferralCode(searchParams.get('ref'));
+    if (fromUrl) {
+      setReferralCode(fromUrl);
+      try {
+        localStorage.setItem(INSTALLER_REFERRAL_STORAGE_KEY, fromUrl);
+      } catch {
+        // Storage unavailable — the code still travels with the signup
+        // request below via state.
+      }
+      return;
+    }
+    try {
+      const stored = parseInstallerReferralCode(
+        localStorage.getItem(INSTALLER_REFERRAL_STORAGE_KEY)
+      );
+      if (stored) setReferralCode(stored);
+    } catch {
+      // Storage unavailable — signup proceeds without a referral code.
+    }
+    // Once on mount: the link's ?ref= is the capture point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // "Signed out" confirmation (round 3, bug 6): Layout signals sign-out
   // via ?signedOut=1 and a sessionStorage flag (the URL param alone is
   // not enough — /login is not a signed-in route, so the param is lost in
@@ -105,7 +140,11 @@ export const AuthPage: React.FC = () => {
         const regRes = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: normalizedEmail, password: formPassword }),
+          body: JSON.stringify({
+            email: normalizedEmail,
+            password: formPassword,
+            ...(referralCode ? { referralCode } : {}),
+          }),
         });
         const regJson = (await regRes.json().catch(() => ({}))) as { error?: string };
         if (!regRes.ok) {
@@ -404,6 +443,17 @@ export const AuthPage: React.FC = () => {
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {mode === 'signup' && referralCode && (
+                <div
+                  role="status"
+                  className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900"
+                >
+                  Referred by code <span className="font-mono font-semibold">{referralCode}</span> —
+                  this code will be saved with your new account so the installer who referred you can
+                  be credited. No free job is included for this signup.
                 </div>
               )}
 

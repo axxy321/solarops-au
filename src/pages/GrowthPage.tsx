@@ -16,6 +16,7 @@ import {
 import { apiFetch, formatAud } from '../lib/api.ts';
 import { formatDateAU, formatDateTimeAU } from '../lib/formatDate.ts';
 import { EmptyState, ErrorState, PageHeader, TableSkeleton, formatStatusLabel } from '../components/UI.tsx';
+import { InstallerReferralCard } from '../components/InstallerReferralCard.tsx';
 import { Jan2027DeadlineBanner } from '../components/Jan2027DeadlineBanner.tsx';
 
 export interface RebateAlert {
@@ -283,6 +284,10 @@ export const GrowthPage: React.FC = () => {
           {notice}
         </div>
       )}
+
+      {/* Installer (workspace) referral — distinct from the per-customer
+          SOLAR- referral codes in "Reviews & referrals" below. */}
+      <InstallerReferralCard />
 
       {draft && (
         <section ref={draftRef} className="rounded-xl border border-amber-200 bg-amber-50 p-5">

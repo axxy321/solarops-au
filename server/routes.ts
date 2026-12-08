@@ -138,6 +138,10 @@ import { sanitizeHandoverRecord, serializeMonitoringPortalDetails } from '../src
 import { parseJpegExif } from '../src/shared/exif.ts';
 import { resolvePhotoUploadEvidence } from '../src/shared/evidence.ts';
 import {
+  INSTALLER_REFERRAL_USER_METADATA_KEY,
+  parseInstallerReferralCode,
+} from '../src/shared/installerReferral.ts';
+import {
   AI_DISCLAIMER,
   AiNotConfiguredError,
   AiUpstreamError,
@@ -801,6 +805,19 @@ export function createApiRouter(): Router {
   const registerSchema = z.object({
     email: z.string().trim().email('Valid work email is required'),
     password: z.string().min(8, 'Password must be at least 8 characters'),
+    // Optional installer referral code (?ref=SO-XXXXXX on the signup
+    // page). Validated, never trusted blindly: an invalid code is a 400,
+    // and a customer SOLAR- code is rejected by the same check. Stored
+    // in the new user's Supabase user_metadata — there is no
+    // companies.referral_code column in any migration.
+    referralCode: z
+      .string()
+      .trim()
+      .max(20)
+      .optional()
+      .refine((value) => value === undefined || parseInstallerReferralCode(value) !== null, {
+        message: 'Referral code must look like SO-XXXXXX.',
+      }),
   });
 
   const otpRequestSchema = z.object({
@@ -826,10 +843,17 @@ export function createApiRouter(): Router {
     try {
       const admin = getAdminClient();
       const email = parsed.data.email.toLowerCase();
+      const referralCode = parseInstallerReferralCode(parsed.data.referralCode ?? null);
       const { data, error } = await admin.auth.admin.createUser({
         email,
         password: parsed.data.password,
         email_confirm: true,
+        // Record the referral on the new account when a valid code was
+        // supplied. This is a record only — it grants no credit and
+        // touches no billing; the free-job reward is honoured manually.
+        ...(referralCode
+          ? { user_metadata: { [INSTALLER_REFERRAL_USER_METADATA_KEY]: referralCode } }
+          : {}),
       });
       if (error) {
         const msg = error.message || 'Unable to create account.';

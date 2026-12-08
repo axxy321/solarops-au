@@ -1,10 +1,15 @@
 import { formatDateAU } from '../lib/formatDate.ts';
+import { Link } from 'react-router-dom';
 import { AuDateInput } from '../components/AuDateInput.tsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { getAccreditationExpiryStatus } from '../shared/compliance.ts';
+import {
+  INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE,
+  INSTALLER_REFERRAL_REWARD_TEXT,
+} from '../shared/installerReferral.ts';
 import type {
   Accreditation,
   Company,
@@ -1529,6 +1534,22 @@ export const SettingsPage: React.FC = () => {
                 </button>
               </div>
             ))}
+          </div>
+
+          {/* Installer referral: Settings is already 8 tabs, so the full
+              card lives on the Growth page — this is only a pointer. */}
+          <div className="rounded-lg border border-slate-200 bg-white p-5">
+            <h3 className="text-sm font-bold text-[#0B1F3A]">Refer a fellow installer</h3>
+            <p className="mt-1 text-sm text-slate-700">{INSTALLER_REFERRAL_REWARD_TEXT}</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              {INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE}
+            </p>
+            <Link
+              to="/growth"
+              className="mt-3 inline-flex text-sm font-semibold text-[#0B1F3A] underline underline-offset-4"
+            >
+              Get your referral link on the Growth page
+            </Link>
           </div>
         </div>
       )}

@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Check, Sun } from 'lucide-react';
 import { Logo } from '../components/Logo.tsx';
+import {
+  INSTALLER_REFERRAL_HOW_IT_WORKS,
+  INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE,
+  INSTALLER_REFERRAL_REWARD_TEXT,
+} from '../shared/installerReferral.ts';
 
 const HERO_IMAGE = '/src/assets/images/hero_australian_solar_home_1796453033091.jpg';
 const BATTERY_IMAGE = '/src/assets/images/field_battery_install_1796453034024.jpg';
@@ -785,6 +790,38 @@ export const LandingPage: React.FC = () => {
                 </motion.div>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* Refer an installer — referrer-only reward, honoured manually.
+            Deliberately NOT a both-sides free-job promise: the
+            referred workspace gets no free job from this program. */}
+        <section id="refer-an-installer" className="py-20 lg:py-24 bg-white border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <p className="text-xs font-semibold text-amber-700">Refer an installer</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
+              Know another installer who chases battery photos?
+            </h2>
+            <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">
+              {INSTALLER_REFERRAL_REWARD_TEXT} Your referral link is on the Growth page once you
+              are signed in — share it with another Australian solar or battery installer.
+            </p>
+            <ol className="mt-6 max-w-3xl list-decimal space-y-2 pl-5 text-sm text-slate-700">
+              {INSTALLER_REFERRAL_HOW_IT_WORKS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <p className="mt-4 max-w-3xl text-xs leading-relaxed text-slate-500">
+              {INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE} The referred workspace does not get a free
+              job from this program.
+            </p>
+            <Link
+              to="/login?mode=signup"
+              className="mt-6 inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#132C4E] transition-colors"
+            >
+              Start your workspace — $5/job
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </section>
 

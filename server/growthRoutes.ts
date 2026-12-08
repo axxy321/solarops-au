@@ -56,6 +56,7 @@ import {
   type GrowthSettings,
   type RebateAlert,
 } from '../src/shared/growth.ts';
+import { buildInstallerReferralMe } from '../src/shared/installerReferral.ts';
 
 export interface GrowthRouteDeps {
   requireAccessibleJob: (
@@ -264,6 +265,32 @@ const draftSchema = z.object({
 
 export function registerGrowthRoutes(router: Router, deps: GrowthRouteDeps): void {
   const { requireAccessibleJob } = deps;
+
+  // =========================================================================
+  // GET /referral/me — installer (workspace) referral code/link.
+  // Read-only: the code is derived deterministically from the company id
+  // (see src/shared/installerReferral.ts), so no DB column, no write and
+  // no billing touch. The reward is NOT an automatic Paddle credit — it
+  // is honoured manually once the referred workspace has paid; the
+  // response says so. No referral counts or earnings are tracked or
+  // returned here (there is no referral table to count from).
+  // =========================================================================
+  router.get(
+    '/referral/me',
+    requireAuth,
+    requireCompany,
+    requirePerm('read:all'),
+    async (req: AuthedRequest, res) => {
+      const me = buildInstallerReferralMe({
+        companyId: req.companyId!,
+        companyName: (req.company as Row | undefined)?.name
+          ? String((req.company as Row).name)
+          : null,
+      });
+      if (!me) return res.status(500).json({ error: 'Could not derive this workspace referral code.' });
+      return res.json(me);
+    }
+  );
 
   // =========================================================================
   // GET /growth — aggregate
