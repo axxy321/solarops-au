@@ -1,0 +1,55 @@
+# SolarOps AU
+
+> SolarOps AU is a compliance-first job and evidence-pack platform for Australian solar and battery installers, built and operated from India. It turns an accepted solar or battery quote into an STC-agent-ready evidence pack and customer handover. DNSP and STC submissions remain manual. SolarOps AU does not claim NETCC or Clean Energy Regulator approval, and a passed readiness check is not a CER guarantee.
+
+## Pricing
+
+- Pay Per Job: $5 AUD per active job
+- Solo: $99 AUD per month
+- Team: $249 AUD per month
+- Business: $499 AUD per month
+- One 14-day free trial per ABN and owner account. Subscriptions are billed through Paddle. Prices are in AUD.
+
+## What it does
+
+- Customers, leads, survey, design and transparent STC calculation
+- Versioned quotes with customer acceptance link
+- Contract and DNSP status tracking
+- Install photos, serials, labelling and commissioning sign-off
+- CER evidence readiness checks and STC Agent Pack ZIP/PDF
+- Handover, GST invoices, payment tracking and Xero sync when connected
+- Battery STC calculator with worked examples and the January 2027 factor step-down
+
+## What it does not do
+
+- Does not submit DNSP applications or STC claims — the installer submits manually
+- Does not claim NETCC or Clean Energy Regulator approval
+- Does not guarantee CER or DNSP approval
+- Does not quote STC dollars as guaranteed payments — STC counts are estimates to verify in the REC Registry
+
+## Public pages
+
+- [Home](https://www.ausolarops.website/)
+- [Battery STC calculator](https://www.ausolarops.website/calculator)
+- [Installer manual](https://www.ausolarops.website/manual)
+- [STC maths and trust](https://www.ausolarops.website/stc-trust)
+- [Installer guides](https://www.ausolarops.website/guides)
+- [Privacy policy](https://www.ausolarops.website/privacy)
+- [Terms of service](https://www.ausolarops.website/terms)
+
+## Installer guides
+
+- [Battery STC Evidence Checklist](https://www.ausolarops.website/guides/battery-stc-evidence-checklist)
+- [CER Photo and Labelling Guide: What to Capture On Site](https://www.ausolarops.website/guides/cer-photo-labelling-guide)
+- [DNSP Tracking Guide: From Accepted Quote to Approval](https://www.ausolarops.website/guides/dnsp-tracking-guide)
+- [January 2027 Battery Rebate Step-Down](https://www.ausolarops.website/guides/jan-2027-battery-rebate-step-down)
+- [NSW CER (Consumer Energy Resources): CSIP-AUS](https://www.ausolarops.website/guides/nsw-cer-installer-portal-csip-aus)
+- [STC Claim Pre-Lodgement Checklist: 26 Checks](https://www.ausolarops.website/guides/stc-claim-pre-lodgement-checklist)
+- [STC Calculator Worked Examples](https://www.ausolarops.website/guides/stc-calculator-worked-examples)
+- [STC Agent Handoff Deep-Dive](https://www.ausolarops.website/guides/stc-agent-handoff-deep-dive)
+- [Victoria Solar and Battery Rebate Stacking](https://www.ausolarops.website/guides/victoria-solar-battery-rebate-stacking)
+
+## Contact
+
+- Sales and privacy questions: sales@ausolarops.website
+- Website: https://www.ausolarops.website/
