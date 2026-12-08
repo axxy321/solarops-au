@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import fs from 'node:fs';
 import http from 'http';
 import path from 'path';
 import express from 'express';
@@ -106,7 +107,13 @@ export class ErrorOverlay extends HTMLElement {}
       if (isKnownSpaRoute(req.path)) {
         res.sendFile(path.join(distDir, 'index.html'));
       } else {
-        res.status(404).sendFile(path.join(distDir, 'index.html'));
+        // Branded 404 (Round 29): the generated dist/404.html carries the
+        // "Page not found" copy with noindex and no home-page meta. The
+        // home shell used to be sent here with a 404 status, so crawlers
+        // saw a 404 titled and bodied as the home page. Fall back to the
+        // shell only when a build has not generated 404.html yet.
+        const notFoundFile = path.join(distDir, '404.html');
+        res.status(404).sendFile(fs.existsSync(notFoundFile) ? notFoundFile : path.join(distDir, 'index.html'));
       }
     });
   }

@@ -245,3 +245,90 @@ for (const p of PRERENDER_PAGES) {
   fs.writeFileSync(out, render(p));
   console.log(`prerendered ${p.route} -> ${path.relative(dist, out)}`);
 }
+
+// Branded 404 (Round 29): Vercel serves a root 404.html with a 404 status
+// for unmatched paths, no configuration needed — previously visitors
+// following a broken link (including any unknown /guides/:slug) saw
+// Vercel's bare plain-text "The page could not be found" page with no
+// branding and no way home, even though the status was already a real
+// 404. The Express server (server.ts) serves this same file for unknown
+// paths. It is deliberately NOT a prerender route and NOT in the sitemap:
+// a 404 page must not be indexed and must not canonicalize to home, so
+// it carries no canonical link, no hreflang alternates and no og:url,
+// robots noindex,nofollow, and JSON-LD keeps only the site-wide
+// Organization + WebSite nodes (the home page's WebPage /
+// SoftwareApplication / FAQPage would misdescribe a missing page).
+export const NOT_FOUND = {
+  title: 'Page not found — SolarOps AU',
+  description:
+    'The page you are looking for does not exist or may have moved. SolarOps AU builds battery-job compliance evidence packs for Australian installers.',
+  body: page(
+    'Page not found',
+    'The page you are looking for does not exist or may have moved. Check the link, or try one of these pages instead.',
+    [
+      [
+        'Popular pages',
+        [
+          ['Home', '/'],
+          ['Battery STC calculator', '/calculator'],
+          ['Installer guides', '/guides'],
+          ['How SolarOps AU works', '/manual'],
+          ['STC maths, worked examples', '/stc-trust'],
+          ['Sign in', '/login'],
+        ],
+      ],
+    ],
+  ),
+};
+
+/** Pure render of the 404 page from a shell HTML string (exported for tests). */
+export function renderNotFound(shellHtml) {
+  const ld404 = shellHtml.replace(
+    /<script type="application\/ld\+json">([\s\S]*?)<\/script>/,
+    (m, json) => {
+      try {
+        const ld = JSON.parse(json);
+        ld['@graph'] = ld['@graph'].filter(
+          (n) => n['@type'] === 'Organization' || n['@type'] === 'WebSite',
+        );
+        return `<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
+      } catch {
+        return m;
+      }
+    },
+  );
+  return ld404
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(NOT_FOUND.title)}</title>`)
+    .replace(
+      /<meta name="description" content="[^"]*" \/>/,
+      `<meta name="description" content="${esc(NOT_FOUND.description)}" />`,
+    )
+    .replace(/<meta name="robots" content="[^"]*" \/>/, '<meta name="robots" content="noindex, nofollow" />')
+    .replace(/<link rel="canonical" href="[^"]*" \/>\n?/, '')
+    .replace(/<link rel="alternate" hreflang="en-AU" href="[^"]*" \/>\n?/, '')
+    .replace(/<link rel="alternate" hreflang="x-default" href="[^"]*" \/>\n?/, '')
+    .replace(
+      /<meta property="og:title" content="[^"]*" \/>/,
+      `<meta property="og:title" content="${esc(NOT_FOUND.title)}" />`,
+    )
+    .replace(
+      /<meta property="og:description" content="[^"]*" \/>/,
+      `<meta property="og:description" content="${esc(NOT_FOUND.description)}" />`,
+    )
+    .replace(/<meta property="og:url" content="[^"]*" \/>\n?/, '')
+    .replace(
+      /<meta name="twitter:title" content="[^"]*" \/>/,
+      `<meta name="twitter:title" content="${esc(NOT_FOUND.title)}" />`,
+    )
+    .replace(
+      /<meta name="twitter:description" content="[^"]*" \/>/,
+      `<meta name="twitter:description" content="${esc(NOT_FOUND.description)}" />`,
+    )
+    .replace(
+      /<div id="root"[^>]*>[\s\S]*?<\/div>/,
+      `<div id="root" data-prerendered="/404">${NOT_FOUND.body}</div>`,
+    );
+}
+
+fs.writeFileSync(path.join(dist, '404.html'), renderNotFound(shell));
+console.log('prerendered /404 -> 404.html');
