@@ -12,7 +12,15 @@
     <loc>https://www.ausolarops.website/manual</loc>
     <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/manual"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/manual"/>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.ausolarops.website/stc-trust</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/stc-trust"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/stc-trust"/>
+    <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -23,14 +31,6 @@
     <lastmod>2026-12-08</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://www.ausolarops.website/stc-trust</loc>
-    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/stc-trust"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/stc-trust"/>
-    <lastmod>2026-12-08</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.ausolarops.website/privacy</loc>

@@ -16,7 +16,7 @@ import path from 'node:path';
 import { GUIDES, GUIDE_DATE_MODIFIED, guideBySlug } from '../src/shared/guides.ts';
 import { MANUAL_SECTIONS } from '../src/shared/manualSections.ts';
 import { STC_RULE_CHANGE_LOG, STC_TRUST_REFERENCE } from '../src/shared/stcTrustReference.ts';
-import { seoForPath } from '../src/lib/seo.ts';
+import { seoForPath, SITEMAP_META } from '../src/lib/seo.ts';
 
 const dist = path.resolve(process.cwd(), 'dist');
 const shellPath = path.join(dist, 'index.html');
@@ -332,3 +332,39 @@ export function renderNotFound(shellHtml) {
 
 fs.writeFileSync(path.join(dist, '404.html'), renderNotFound(shell));
 console.log('prerendered /404 -> 404.html');
+
+// Sitemap (Round 31): generated from the same PRERENDER_PAGES list the
+// HTML comes from, so a public page can no longer exist without a
+// sitemap entry (or vice versa). lastmod/changefreq/priority come from
+// SITEMAP_META in seo.ts for non-guide pages and from
+// GUIDE_DATE_MODIFIED (monthly, 0.7) for guides — the same single
+// constants the JSON-LD and article meta already use. Vite copies the
+// committed public/sitemap.xml into dist first; this overwrites it with
+// the generated one, so the served file is always the generated one.
+// The committed public/sitemap.xml is the repo copy of this output
+// (copy dist/sitemap.xml over it when a lastmod changes); a test pins
+// the two byte-identical so a forgotten copy fails the suite.
+export function buildSitemapXml() {
+  const urls = PRERENDER_PAGES.map((p) => {
+    const isGuide = p.route.startsWith('/guides/');
+    const meta = isGuide
+      ? { lastmod: GUIDE_DATE_MODIFIED, changefreq: 'monthly', priority: '0.7' }
+      : SITEMAP_META[p.route];
+    if (!meta) throw new Error(`prerender: no SITEMAP_META for public route ${p.route}`);
+    const loc = `${SITE}${p.route}`;
+    return [
+      '  <url>',
+      `    <loc>${loc}</loc>`,
+      `    <xhtml:link rel="alternate" hreflang="en-AU" href="${loc}"/>`,
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${loc}"/>`,
+      `    <lastmod>${meta.lastmod}</lastmod>`,
+      `    <changefreq>${meta.changefreq}</changefreq>`,
+      `    <priority>${meta.priority}</priority>`,
+      '  </url>',
+    ].join('\n');
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls.join('\n')}\n</urlset>\n`;
+}
+
+fs.writeFileSync(path.join(dist, 'sitemap.xml'), buildSitemapXml());
+console.log('prerendered sitemap -> sitemap.xml');

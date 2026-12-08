@@ -2,6 +2,29 @@ import { GUIDE_DATE_MODIFIED } from '../shared/guides.ts';
 
 export const SITE_URL = 'https://www.ausolarops.website';
 
+/**
+ * Sitemap lastmod/changefreq/priority for the non-guide public pages
+ * (Round 31). Guides use GUIDE_DATE_MODIFIED / monthly / 0.7 instead.
+ * This is the single place a page's sitemap lastmod is written: the
+ * prerender script generates sitemap.xml from this record, and a test
+ * pins the committed public/sitemap.xml to the generated output, so a
+ * hand-edited sitemap can no longer drift silently — which is how
+ * /manual kept a 2026-12-06 lastmod after Round 27 rewrote the manual
+ * (manualSections.ts + ManualPage.tsx) on 2026-12-08. lastmod tracks
+ * content changes, not chrome: /privacy and /terms stay 2026-12-06
+ * because Round 18 only added a skip link to LegalPage, no legal text
+ * changed. Bump the date here in the same round that changes the page.
+ */
+export const SITEMAP_META: Record<string, { lastmod: string; changefreq: string; priority: string }> = {
+  '/': { lastmod: '2026-12-08', changefreq: 'weekly', priority: '1.0' },
+  '/manual': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
+  '/calculator': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.9' },
+  '/stc-trust': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
+  '/privacy': { lastmod: '2026-12-06', changefreq: 'yearly', priority: '0.3' },
+  '/terms': { lastmod: '2026-12-06', changefreq: 'yearly', priority: '0.3' },
+  '/guides': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
+};
+
 export interface SeoMeta {
   title: string;
   description: string;
