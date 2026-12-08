@@ -304,6 +304,10 @@ export interface QuoteCalculationBreakdown {
   zoneRating: number | null;
   deemingYears: number | null;
   installYear: number;
+  /** Expected install / certification date the quote was priced as of, when the installer entered one. Absent on quotes created before this field existed. */
+  expectedInstallDate?: string | null;
+  /** The date the STCs were priced as of: the expected install date, else 1 June of the install year. Absent on quotes created before this field existed. */
+  asOfDate?: string;
   solarFormula: string;
   batteryFormula: string;
   stcPricePending: boolean;

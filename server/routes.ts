@@ -12,6 +12,7 @@ import {
   getQuotePriceBlocker,
   getAccreditationExpiryStatus,
   isDuplicateSerial,
+  resolveQuotePricingDate,
   round2,
   summarizeReferenceHealth,
   validateJobStageTransition,
@@ -2392,6 +2393,16 @@ export function createApiRouter(): Router {
       admin.from('reference_battery_factors').select('*'),
     ]);
 
+    // An expected install date, when the installer entered one, prices the
+    // STCs at the CER factor in force on that exact date and sets the
+    // install year; otherwise the quote prices as of 1 June of the install
+    // year. A quote must not be saved when the reference data does not
+    // cover the priced date — the STC counts would silently be 0 for the
+    // missing piece and the customer would be quoted a wrong discount.
+    const pricingDate = resolveQuotePricingDate(
+      parsed.data.install_year,
+      parsed.data.expected_install_date ?? null,
+    );
     const calc = calculateQuote({
       systemKw: Number(bundle.design.system_kw),
       batteryKwh: Number(bundle.design.battery_kwh || 0),
@@ -2404,11 +2415,18 @@ export function createApiRouter(): Router {
       stcPriceAud: req.company!.stc_price_aud !== null ? Number(req.company!.stc_price_aud) : null,
       postcode: bundle.job.postcode,
       state: bundle.job.state,
-      installYear: parsed.data.install_year,
+      installYear: pricingDate.installYear,
+      asOfDate: pricingDate.asOfDate,
       zoneRows: (zoneRes.data || []) as ReferenceZoneRating[],
       deemingRows: (deemRes.data || []) as ReferenceDeeming[],
       batteryFactorRows: (batRes.data || []) as ReferenceBatteryFactor[],
     });
+
+    if (calc.missingReference.length > 0) {
+      return res.status(422).json({
+        error: `Cannot create quote: ${calc.missingReference.join(', ')} reference data is not configured for ${pricingDate.asOfDate}. Add the reference rows in Settings, or pick a date within the configured CER schedule.`,
+      });
+    }
 
     const priceBlocker = getQuotePriceBlocker(calc);
     if (priceBlocker) return res.status(422).json({ error: priceBlocker });
@@ -2440,7 +2458,9 @@ export function createApiRouter(): Router {
           zone: calc.zone,
           zoneRating: calc.zoneRating,
           deemingYears: calc.deemingYears,
-          installYear: parsed.data.install_year,
+          installYear: pricingDate.installYear,
+          expectedInstallDate: parsed.data.expected_install_date ?? null,
+          asOfDate: calc.asOfDate,
           solarFormula: calc.solarFormula,
           batteryFormula: calc.batteryFormula,
           stcPricePending: calc.stcPricePending,

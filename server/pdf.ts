@@ -274,6 +274,13 @@ export async function generateQuotePdf(
   if (quote.battery_stc_count > 0) {
     b.kvRow('Battery STC Formula', bd?.batteryFormula || `${quote.battery_stc_count} Battery STCs`);
   }
+  // The date the STCs were priced as of: the expected install date when
+  // the installer entered one, else 1 June of the install year. The factor
+  // steps down on fixed dates, so the priced-as-of date is what makes the
+  // formulas above reproducible — and the pre-lodgement re-check recomputes
+  // them against the recorded install date before lodging.
+  b.kvRow('Expected Install Date', bd?.expectedInstallDate || 'Not specified');
+  b.kvRow('STCs Priced As Of', bd?.asOfDate || `1 June ${bd?.installYear ?? ''}`);
   b.kvRow(
     'STC Trader Price Used',
     quote.stc_price_used !== null ? `${money(quote.stc_price_used)} / STC` : 'STC value to be confirmed'

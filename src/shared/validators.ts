@@ -225,6 +225,26 @@ export const createQuoteSchema = z.object({
   other_cost: z.number().min(0).default(0),
   state_scheme_value: z.number().min(0).default(0),
   install_year: z.number().int().min(2026).max(2035).default(new Date().getFullYear()),
+  /**
+   * Optional expected install / certification date. When given, the quote's
+   * STCs are priced at the CER factor in force on this exact date and the
+   * install year is taken from it; when blank, STCs price as of 1 June of
+   * install_year. A quote is priced before the install date exists, so the
+   * date is expected, not confirmed — the pre-lodgement re-check still
+   * recomputes against the recorded install date before lodging.
+   */
+  expected_install_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected install date must be YYYY-MM-DD')
+    .refine(
+      (d) => {
+        const y = Number(d.slice(0, 4));
+        return y >= 2026 && y <= 2035;
+      },
+      { message: 'Expected install date must be between 2026 and 2035' },
+    )
+    .nullable()
+    .optional(),
   valid_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 

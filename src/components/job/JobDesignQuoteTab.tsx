@@ -3,7 +3,7 @@ import { AuDateInput } from '../AuDateInput.tsx';
 import { Check, Download, FilePlus2, Mail, Send, X } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf, formatAud } from '../../lib/api.ts';
 import { useAuth } from '../../lib/authContext.tsx';
-import { calculateQuote, getQuotePriceBlocker, round2 } from '../../shared/compliance.ts';
+import { calculateQuote, getQuotePriceBlocker, resolveQuotePricingDate, round2 } from '../../shared/compliance.ts';
 import type {
   Accreditation,
   EquipmentLibraryItem,
@@ -91,6 +91,13 @@ export const JobDesignQuoteTab: React.FC<{
     other_cost: 0,
     state_scheme_value: bundle.stateSchemes.reduce((s, sc) => s + (sc.eligible ? Number(sc.amount) : 0), 0),
     install_year: new Date().getFullYear() < 2026 ? 2026 : new Date().getFullYear(),
+    // Optional expected install / certification date. When set, the live
+    // STC calc prices at the CER factor in force on this date and the
+    // install year follows it; when blank, STCs price as of 1 June of the
+    // install year. A quote is priced before the install date exists, so
+    // this is expected, not confirmed — the pre-lodgement re-check still
+    // recomputes against the recorded install date before lodging.
+    expected_install_date: '',
     valid_until: new Date(Date.now() + 14 * 86400_000).toISOString().slice(0, 10),
   });
 
@@ -101,6 +108,10 @@ export const JobDesignQuoteTab: React.FC<{
   const computedSystemKw = round2(Number(designForm.panel_qty || 0) * Number(designForm.panel_kw_each || 0));
 
   const liveCalc = useMemo(() => {
+    const pricingDate = resolveQuotePricingDate(
+      Number(quoteForm.install_year),
+      quoteForm.expected_install_date || null,
+    );
     return calculateQuote({
       systemKw: computedSystemKw,
       batteryKwh: Number(designForm.battery_kwh || 0),
@@ -113,7 +124,8 @@ export const JobDesignQuoteTab: React.FC<{
       stcPriceAud: activeCompany?.stc_price_aud !== null && activeCompany?.stc_price_aud !== undefined ? Number(activeCompany.stc_price_aud) : null,
       postcode: bundle.job.postcode,
       state: bundle.job.state,
-      installYear: Number(quoteForm.install_year),
+      installYear: pricingDate.installYear,
+      asOfDate: pricingDate.asOfDate,
       zoneRows: reference.zoneRatings,
       deemingRows: reference.deeming,
       batteryFactorRows: reference.batteryFactors,
@@ -121,6 +133,14 @@ export const JobDesignQuoteTab: React.FC<{
   }, [computedSystemKw, designForm.battery_kwh, quoteForm, activeCompany, bundle.job, reference]);
 
   const quotePriceBlocker = getQuotePriceBlocker(liveCalc);
+
+  // The server refuses a quote when the CER reference data does not cover
+  // the priced date (422) — the STC counts would silently be 0. Show the
+  // same refusal live so the installer fixes the date before submitting.
+  const referenceBlocker =
+    liveCalc.missingReference.length > 0
+      ? `Cannot create this quote: ${liveCalc.missingReference.join(', ')} reference data is not configured for ${liveCalc.asOfDate}. Add the reference rows in Settings, or pick a date within the configured CER schedule.`
+      : null;
 
   const designers = accreditations.filter((a) => ['DESIGN', 'DESIGN_INSTALL'].includes(a.accreditation_type));
   const libraryPanels = equipmentLibrary.filter((e) => e.type === 'PANEL');
@@ -191,10 +211,15 @@ export const JobDesignQuoteTab: React.FC<{
       other_cost: Number(quoteForm.other_cost),
       state_scheme_value: Number(quoteForm.state_scheme_value),
       install_year: Number(quoteForm.install_year),
+      expected_install_date: quoteForm.expected_install_date || null,
       valid_until: quoteForm.valid_until,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message || 'Check quote pricing inputs.');
+      return;
+    }
+    if (referenceBlocker) {
+      setError(referenceBlocker);
       return;
     }
     if (quotePriceBlocker) {
@@ -606,11 +631,24 @@ export const JobDesignQuoteTab: React.FC<{
               <input id="design-install-year-cer-deeming"
                 type="number"
                 min={2026}
-                max={2030}
+                max={2035}
                 value={quoteForm.install_year}
+                disabled={Boolean(quoteForm.expected_install_date)}
+                title={quoteForm.expected_install_date ? 'Set from the expected install date below.' : undefined}
                 onChange={(e) => setQuoteForm({ ...quoteForm, install_year: Number(e.target.value) })}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono disabled:bg-slate-100 disabled:text-slate-500"
               />
+            </div>
+            <div>
+              <label htmlFor="design-expected-install-date" className="block text-xs font-semibold text-slate-700 mb-1">Expected Install / Certification Date (optional)</label>
+              <AuDateInput id="design-expected-install-date" value={quoteForm.expected_install_date} onChange={(v) => setQuoteForm({ ...quoteForm, expected_install_date: v, install_year: v ? Number(v.slice(0, 4)) : quoteForm.install_year })} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm font-mono" />
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                When set, STCs are priced at the CER factor in force on this date — the install year above
+                follows it. When blank, STCs are priced as of 1 June of the install year. The battery
+                factor steps down on fixed dates, so a February install prices very differently from a
+                June one. This is expected, not confirmed; the pre-lodgement check recomputes against
+                the recorded install date before lodging.
+              </p>
             </div>
             <div>
               <label htmlFor="design-quote-valid-until" className="block text-xs font-semibold text-slate-700 mb-1">Quote Valid Until *</label>
@@ -627,6 +665,10 @@ export const JobDesignQuoteTab: React.FC<{
                 {Number(designForm.battery_kwh) > 0 && <div>Battery: {liveCalc.batteryFormula}</div>}
                 <div className="text-slate-500">
                   CER Zone {liveCalc.zone ?? '—'} (Rating {liveCalc.zoneRating ?? '—'}) · Deeming {liveCalc.deemingYears ?? '—'} yrs
+                </div>
+                <div className="text-slate-500">
+                  Priced as of {liveCalc.asOfDate}
+                  {quoteForm.expected_install_date ? ' — expected install date' : ' — 1 June of install year'}
                 </div>
               </div>
 
@@ -673,6 +715,11 @@ export const JobDesignQuoteTab: React.FC<{
                 {quotePriceBlocker}
               </p>
             )}
+            {bundle.design && referenceBlocker && (
+              <p className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                {referenceBlocker}
+              </p>
+            )}
             {!bundle.design && (
               <p className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 Create Quote is disabled until the system design is saved — press “Save System Design”
@@ -684,11 +731,11 @@ export const JobDesignQuoteTab: React.FC<{
             )}
             <button
               type="submit"
-              disabled={busy || !bundle.design || Boolean(quotePriceBlocker)}
+              disabled={busy || !bundle.design || Boolean(quotePriceBlocker) || Boolean(referenceBlocker)}
               title={
                 !bundle.design
                   ? 'Save the system design first to create a quote.'
-                  : quotePriceBlocker ?? undefined
+                  : (referenceBlocker ?? quotePriceBlocker ?? undefined)
               }
               className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-md bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
             >
@@ -713,15 +760,19 @@ export const JobDesignQuoteTab: React.FC<{
           ) : (
             <>
             {/* Jan 2027 step-down: open battery quotes only. The install date
-                is the confirmed install date, or the scheduled date when the
-                install has not happened yet. Prices are never changed here. */}
+                is the confirmed install date, or the scheduled date, or the
+                expected install date entered on the open quote when neither
+                exists yet. Prices are never changed here. */}
             {(() => {
               const openBatteryQuote = bundle.quotes.find(
                 (q) => (q.status === 'DRAFT' || q.status === 'SENT') && q.battery_stc_count > 0,
               );
               if (!openBatteryQuote) return null;
               const installDate = bundle.install?.install_date?.slice(0, 10) || null;
-              const scheduledDate = bundle.job.scheduled_date?.slice(0, 10) || null;
+              const expectedDate =
+                openBatteryQuote.calculation_breakdown_json?.expectedInstallDate?.slice(0, 10) || null;
+              const scheduledDate =
+                bundle.job.scheduled_date?.slice(0, 10) || expectedDate || null;
               return (
                 <div className="mb-3">
                   <Jan2027DeadlineBanner

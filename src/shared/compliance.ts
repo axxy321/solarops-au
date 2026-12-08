@@ -210,6 +210,32 @@ export interface QuoteCalcOutput {
   deemingYears: number | null;
   solarFormula: string;
   batteryFormula: string;
+  /** The date the STCs were priced as of: the expected install date when one was given, else 1 June of the install year. */
+  asOfDate: string;
+  /**
+   * Reference rows missing for the priced date (empty when fully priced).
+   * Entries are 'CER zone rating', 'CER deeming years' and/or 'battery STC
+   * factor'. A quote must not be saved while this is non-empty: the STC
+   * counts would silently be 0 for the missing piece.
+   */
+  missingReference: string[];
+}
+
+/**
+ * Resolve the date a quote's STCs are priced as of. An expected install /
+ * certification date, when the installer entered one, is the precise fact:
+ * it sets both the as-of date and the install year (the battery factor
+ * steps down on fixed dates, so the year alone can price the wrong
+ * factor). Without a date, quotes price as of 1 June of the install year,
+ * the same mid-year fallback the pre-lodgement re-check uses.
+ */
+export function resolveQuotePricingDate(
+  installYear: number,
+  expectedInstallDate?: string | null,
+): { installYear: number; asOfDate: string } {
+  const date = (expectedInstallDate || '').slice(0, 10) || null;
+  if (!date) return { installYear, asOfDate: `${installYear}-06-01` };
+  return { installYear: Number(date.slice(0, 4)), asOfDate: date };
 }
 
 /**
@@ -243,6 +269,11 @@ export function calculateQuote(input: QuoteCalcInput): QuoteCalcOutput {
 
   const batteryCalc = calculateBatteryStcs(input.batteryKwh, batteryRow);
 
+  const missingReference: string[] = [];
+  if (!zoneRow) missingReference.push('CER zone rating');
+  if (!deemingRow) missingReference.push('CER deeming years');
+  if (input.batteryKwh > 0 && !batteryRow) missingReference.push('battery STC factor');
+
   const subtotal = round2(
     input.panelCost + input.inverterCost + input.batteryCost + input.labourCost + input.otherCost
   );
@@ -269,6 +300,8 @@ export function calculateQuote(input: QuoteCalcInput): QuoteCalcOutput {
     deemingYears: deemingRow ? Number(deemingRow.deeming_years) : null,
     solarFormula: solarCalc.formula,
     batteryFormula: batteryCalc.formula,
+    asOfDate: asOf,
+    missingReference,
   };
 }
 
