@@ -28,7 +28,7 @@ import { useAuth } from '../lib/authContext.tsx';
 import { prefetchListForRoute } from '../lib/api.ts';
 import { InstallerBottomNav } from './InstallerBottomNav.tsx';
 import { Logo } from './Logo.tsx';
-import { SkipLink } from './SkipLink.tsx';
+import { SkipLink, SkipLinkProvider } from './SkipLink.tsx';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAInstall.tsx';
 import { formatStatusLabel } from './UI.tsx';
 
@@ -387,7 +387,11 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
           >
-            {children}
+            {/* Round 19: pages rendered here already have the shell's skip
+                link — a page-level SkipLink suppresses itself, and
+                pages downgrade their own main element to a div so
+                neither the link nor the target is duplicated. */}
+            <SkipLinkProvider>{children}</SkipLinkProvider>
           </motion.div>
         </main>
 

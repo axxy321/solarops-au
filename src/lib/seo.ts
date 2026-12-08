@@ -30,7 +30,7 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   '/calculator': {
     title: 'Battery STC Calculator — SolarOps AU',
     description:
-      'Estimate battery STCs by usable kWh and install date, and see how many are at risk after the next CER factor step-down. Estimate only — verify current CER rules.',
+      'Estimate battery STCs by usable kWh and install date, and see how many are at risk after the next CER factor step-down. Estimate only — verify CER rules.',
   },
   '/guides': {
     title: 'Solar and Battery Installer Guides — SolarOps AU',
@@ -51,7 +51,7 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   '/guides/jan-2027-battery-rebate-step-down': {
     title: 'January 2027 Battery Rebate Step-Down — SolarOps AU',
     description:
-      'The battery STC factor steps down from 6.8 to 5.7 on 1 January 2027: worked examples, the certification-date rule, quote wording and what to do before 31 December 2026.',
+      'Battery STC factor steps down 6.8 to 5.7 on 1 January 2027: worked examples, certification-date rule, quote wording and what to do before 31 December 2026.',
   },
   '/guides/nsw-cer-installer-portal-csip-aus': {
     title: 'NSW CER Installer Portal and CSIP-AUS Backstop — SolarOps AU',
@@ -66,7 +66,7 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   '/guides/stc-calculator-worked-examples': {
     title: 'STC Calculator Worked Examples — SolarOps AU',
     description:
-      'Worked solar and battery STC examples with the exact arithmetic: zone ratings, deeming years, battery factors and tapers, rounded down. Estimate only — verify in the REC Registry.',
+      'Worked solar and battery STC examples: zone ratings, deeming years, battery factors and tapers, rounded down. Estimate only — verify in the REC Registry.',
   },
   '/guides/stc-agent-handoff-deep-dive': {
     title: 'STC Agent Handoff Deep-Dive — SolarOps AU',

@@ -4,6 +4,7 @@ import { ArrowLeft, KeyRound, Mail, ShieldAlert, ShieldCheck } from 'lucide-reac
 import { useAuth } from '../lib/authContext.tsx';
 import { readLoginCredentials } from '../lib/authForm.ts';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 
 const ACCESS_DENIED_KEY = 'solarops:admin-access-denied';
 
@@ -123,13 +124,14 @@ export const AdminLoginPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#0B1F3A] flex flex-col">
+      <SkipLink />
       <header className="mx-auto w-full max-w-lg px-6 pt-8">
         <Link to="/" className="inline-flex group" aria-label="SolarOps AU home">
           <Logo tone="light" markClassName="h-10 w-10" textClassName="text-xl group-hover:text-amber-300 transition-colors" />
         </Link>
       </header>
 
-      <main className="mx-auto w-full max-w-lg px-6 py-10 my-auto">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-lg px-6 py-10 my-auto">
         <div className="rounded-xl border border-white/10 bg-white p-7 sm:p-9">
           <div className="flex items-start justify-between border-b border-slate-200 pb-5">
             <div>

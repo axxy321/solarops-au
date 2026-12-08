@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../lib/authContext.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 
 /**
  * Shown after password/email-code sign-in when the account has a verified
@@ -35,7 +36,9 @@ export const MfaChallengePage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+    <>
+      <SkipLink />
+      <main id="main-content" tabIndex={-1} className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
       <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-7 sm:p-9">
         <div className="flex items-center gap-3 text-[#0B1F3A]">
           <ShieldCheck className="h-6 w-6 text-amber-600" />
@@ -98,6 +101,7 @@ export const MfaChallengePage: React.FC = () => {
           Sign out and use a different account
         </button>
       </div>
-    </div>
+      </main>
+    </>
   );
 };

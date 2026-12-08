@@ -4,6 +4,7 @@ import { Check, Circle, LoaderCircle } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { formatDateAU } from '../lib/formatDate.ts';
 import { formatStatusLabel } from '../components/UI.tsx';
+import { SkipLink, useSkipLinkProvided } from '../components/SkipLink.tsx';
 
 interface PortalTimelineStep {
   label: string;
@@ -49,8 +50,18 @@ export const CustomerPortalPage: React.FC = () => {
     };
   }, [token]);
 
+  // Round 19: this page renders standalone on the signed-out route AND
+  // inside AppLayout when signed in. Inside the layout the shell already
+  // provides the skip link and the main-content target, so render a
+  // plain div there (and the page-level SkipLink suppresses itself)
+  // instead of duplicating the link and the target.
+  const inAppLayout = useSkipLinkProvided();
+  const Main = inAppLayout ? 'div' : 'main';
+
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900">
+    <>
+      <SkipLink />
+      <Main id={inAppLayout ? undefined : 'main-content'} tabIndex={inAppLayout ? undefined : -1} className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900">
       <div className="mx-auto w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-wide text-amber-700">SolarOps AU customer portal</p>
 
@@ -144,6 +155,7 @@ export const CustomerPortalPage: React.FC = () => {
           </>
         )}
       </div>
-    </main>
+      </Main>
+    </>
   );
 };

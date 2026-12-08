@@ -16,6 +16,7 @@ import {
   type PlanIntentId,
 } from '../shared/planIntent.ts';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 
 type AuthMode = 'login' | 'signup' | 'otp' | 'reset';
 
@@ -310,6 +311,7 @@ export const AuthPage: React.FC = () => {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-12 bg-slate-50">
+      <SkipLink />
       {/* Left Architectural Column with Measured Scrim */}
       <div className="relative lg:col-span-5 bg-[#0B1F3A] text-white p-8 lg:p-12 flex flex-col justify-between overflow-hidden">
         <img
@@ -373,8 +375,8 @@ export const AuthPage: React.FC = () => {
         </p>
       </div>
 
-      {/* Right Auth Column */}
-      <div className="lg:col-span-7 flex flex-col justify-between p-6 sm:p-12">
+      {/* Right Auth Column — the page's main content (sign-in / signup form). */}
+      <main id="main-content" tabIndex={-1} className="lg:col-span-7 flex flex-col justify-between p-6 sm:p-12">
         <div className="w-full max-w-lg mx-auto">
           <Link
             to="/"
@@ -724,7 +726,7 @@ export const AuthPage: React.FC = () => {
             Platform admin sign-in
           </Link>
         </div>
-      </div>
+      </main>
     </div>
   );
 };

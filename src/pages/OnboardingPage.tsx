@@ -9,6 +9,7 @@ import {
   readStoredPlanIntent,
 } from '../shared/planIntent.ts';
 import { LogoMark } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 import { formatStatusLabel } from '../components/UI.tsx';
 
 const AU_STATES = ['NSW', 'QLD', 'VIC', 'SA', 'WA', 'TAS', 'ACT', 'NT'] as const;
@@ -118,7 +119,8 @@ export const OnboardingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4">
-      <div className="max-w-3xl mx-auto">
+      <SkipLink />
+      <main id="main-content" tabIndex={-1} className="max-w-3xl mx-auto">
         <div className="flex items-center justify-between mb-8">
           <div className="flex items-center gap-2.5">
             <LogoMark className="h-9 w-9" />
@@ -404,7 +406,7 @@ export const OnboardingPage: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 };

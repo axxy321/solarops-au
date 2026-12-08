@@ -4,6 +4,7 @@ import { ArrowLeft, LogOut, RefreshCw, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 import { formatDateAU, formatDateTimeAU } from '../lib/formatDate.ts';
 
 interface CompanyRow {
@@ -193,6 +194,7 @@ export const PlatformAdminPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      <SkipLink />
       <header className="border-b border-slate-200 bg-[#0B1F3A] text-white">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
           <div>
@@ -233,7 +235,7 @@ export const PlatformAdminPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1440px] space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         {loading && !overview && <p className="text-sm text-slate-600">Loading platform overview…</p>}
         {error && (
           <div className="rounded-lg border border-red-200 bg-white p-5">
