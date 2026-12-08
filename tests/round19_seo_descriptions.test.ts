@@ -10,9 +10,10 @@ const root = process.cwd();
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 
 /** Every public route: the 7 standalone pages + /guides + one per guide. */
+// Round 32: /pricing added — the dedicated pricing page (was a 404).
 const PUBLIC_ROUTES = [
   '/',
- '/manual', '/stc-trust', '/calculator', '/privacy', '/terms', '/guides',
+ '/manual', '/stc-trust', '/calculator', '/pricing', '/privacy', '/terms', '/guides',
   ...GUIDES.map((g) => `/guides/${g.slug}`),
 ];
 

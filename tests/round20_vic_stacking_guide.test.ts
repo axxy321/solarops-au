@@ -49,7 +49,8 @@ describe('Round 20 — Victoria stacking guide exists and is fully wired', () =>
   it('prerender carries the new guide with matching title/description/date', async () => {
     const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
     const pages = PRERENDER_PAGES as Array<{ route: string; title: string; description: string; dateModified?: string; body: string }>;
-    expect(pages.length).toBe(16);
+    // Round 32: the dedicated /pricing page makes 17 prerendered routes.
+    expect(pages.length).toBe(17);
     const p = pages.find((x) => x.route === VIC_ROUTE);
     expect(p).toBeDefined();
     expect(p!.title).toBe(seoForPath(VIC_ROUTE).title);

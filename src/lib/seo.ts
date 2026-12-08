@@ -19,6 +19,9 @@ export const SITEMAP_META: Record<string, { lastmod: string; changefreq: string;
   '/': { lastmod: '2026-12-08', changefreq: 'weekly', priority: '1.0' },
   '/manual': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
   '/calculator': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.9' },
+  // Round 32: dedicated /pricing page (new 2026-12-08); same monthly
+  // cadence and priority as the other secondary public pages.
+  '/pricing': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
   '/stc-trust': { lastmod: '2026-12-08', changefreq: 'monthly', priority: '0.8' },
   '/privacy': { lastmod: '2026-12-06', changefreq: 'yearly', priority: '0.3' },
   '/terms': { lastmod: '2026-12-06', changefreq: 'yearly', priority: '0.3' },
@@ -56,6 +59,13 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
     title: 'Battery STC Calculator — SolarOps AU',
     description:
       'Estimate battery STCs by usable kWh and install date, and see how many are at risk after the next CER factor step-down. Estimate only — verify CER rules.',
+  },
+  // Round 32: dedicated pricing page — previously /pricing 404'd and
+  // pricing lived only as a landing-page section plus JSON-LD offers.
+  '/pricing': {
+    title: 'Pricing — SolarOps AU',
+    description:
+      'SolarOps AU pricing in AUD: Pay Per Job $5 per active job, or Solo $99, Team $249 and Business $499 per month. One 14-day free trial per ABN.',
   },
   '/guides': {
     title: 'Solar and Battery Installer Guides — SolarOps AU',

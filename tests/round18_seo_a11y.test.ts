@@ -183,8 +183,9 @@ describe('Round 18 — earlier open items verified closed (not re-fixed)', () =>
     // Round 27: guide titles are generated from seo.ts, so assert on the
     // generated pages, not title literals in the script.
     const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    // Round 32: the dedicated /pricing page makes 17 public routes.
     const titles = (PRERENDER_PAGES as Array<{ title: string }>).map((p) => p.title);
-    expect(titles.length).toBe(16);
+    expect(titles.length).toBe(17);
     for (const t of titles) expect(t.length).toBeLessThanOrEqual(60);
   });
 });

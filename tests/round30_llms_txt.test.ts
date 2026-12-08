@@ -45,7 +45,8 @@ describe('Round 30 — public llms.txt', () => {
     // importer can read a truncated dist/index.html shell and poison dist.
     const sitemap = read('public/sitemap.xml');
     const routes = [...sitemap.matchAll(/<loc>https:\/\/www\.ausolarops\.website([^<]*)<\/loc>/g)].map((m) => m[1]);
-    expect(routes.length).toBe(16);
+    // Round 32: the dedicated /pricing page makes 17 public routes.
+    expect(routes.length).toBe(17);
     for (const route of routes) {
       expect(llms, route).toContain(`(${SITE}${route})`);
     }

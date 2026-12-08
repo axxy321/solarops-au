@@ -296,21 +296,22 @@ describe('Round 26 — SEO parity re-check (Round 25 lock still holds)', () => {
     '/manual',
     '/stc-trust',
     '/calculator',
+    '/pricing',
     '/privacy',
     '/terms',
     '/guides',
     ...GUIDES.map((g) => `/guides/${g.slug}`),
   ];
 
-  it('sitemap URLs are exactly the 16 public routes, no more and no fewer', () => {
+  it('sitemap URLs are exactly the 17 public routes, no more and no fewer', () => {
     const sitemap = read('public/sitemap.xml');
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toHaveLength(16);
-    expect(new Set(locs).size).toBe(16);
+    expect(locs).toHaveLength(17);
+    expect(new Set(locs).size).toBe(17);
     expect(locs.sort()).toEqual(PUBLIC_ROUTES.map((r) => `${SITE_URL}${r}`).sort());
   });
 
-  it('prerender covers exactly the same 16 routes', async () => {
+  it('prerender covers exactly the same 17 routes', async () => {
     // Round 27: guide/manual/stc-trust entries are generated, so read the
     // generated pages, not route literals in the script.
     const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');

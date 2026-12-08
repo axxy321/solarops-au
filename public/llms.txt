@@ -31,6 +31,7 @@
 
 - [Home](https://www.ausolarops.website/)
 - [Battery STC calculator](https://www.ausolarops.website/calculator)
+- [Pricing](https://www.ausolarops.website/pricing)
 - [Installer manual](https://www.ausolarops.website/manual)
 - [STC maths and trust](https://www.ausolarops.website/stc-trust)
 - [Installer guides](https://www.ausolarops.website/guides)

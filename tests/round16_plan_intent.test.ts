@@ -166,8 +166,11 @@ describe('round 16: landing pricing cards carry the plan', () => {
   it('each pricing card links to signup with its plan id', async () => {
     const landing = await read('src/pages/LandingPage.tsx');
     expect(landing).toContain('to={`/login?mode=signup&plan=${plan.id}`}');
+    // Round 32: the plan ids live in the shared pricing module now
+    // (LandingPage + PricingPage render from it).
+    const pricing = await read('src/shared/pricing.ts');
     for (const id of PLAN_INTENT_IDS) {
-      expect(landing).toContain(`id: '${id}'`);
+      expect(pricing).toContain(`id: '${id}'`);
     }
     // Generic CTAs (hero, refer section, conversion band) stay plain
     // signup — no plan was chosen there.

@@ -25,7 +25,7 @@ async function prerenderPages() {
 // attributed to the network they belong to.
 //
 // Audit that motivated this round (2026-12-08, all checked first):
-// - Sitemap (16 URLs) = prerender (16 routes) = seo.ts — still in lock,
+// - Sitemap (17 URLs) = prerender (17 routes) = seo.ts — still in lock,
 //   no fix needed (Round 25/26 tests already pin it).
 // - No stale prices anywhere in src ($19/$129/$299/$599 absent; only the
 //   live $5/job + $99/$249/$499 AUD), no rival-price claims (the only

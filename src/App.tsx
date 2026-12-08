@@ -41,6 +41,7 @@ const ManualPage = lazyPage(() => import('./pages/ManualPage.tsx'), 'ManualPage'
 const GuidesPage = lazyPage(() => import('./pages/GuidesPage.tsx'), 'GuidesPage');
 const GuidePage = lazyPage(() => import('./pages/GuidesPage.tsx'), 'GuidePage');
 const CalculatorPage = lazyPage(() => import('./pages/CalculatorPage.tsx'), 'CalculatorPage');
+const PricingPage = lazyPage(() => import('./pages/PricingPage.tsx'), 'PricingPage');
 const MfaChallengePage = lazyPage(() => import('./pages/MfaChallengePage.tsx'), 'MfaChallengePage');
 const GrowthPage = lazyPage(() => import('./pages/GrowthPage.tsx'), 'GrowthPage');
 const CustomerPortalPage = lazyPage(() => import('./pages/CustomerPortalPage.tsx'), 'CustomerPortalPage');
@@ -148,6 +149,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/calculator" element={<CalculatorPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/manual" element={<ManualPage />} />
         <Route path="/guides" element={<GuidesPage />} />
         <Route path="/guides/:slug" element={<GuidePage />} />
@@ -185,6 +187,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/calculator" element={<CalculatorPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/manual" element={<ManualPage />} />
         <Route path="/guides" element={<GuidesPage />} />
         <Route path="/guides/:slug" element={<GuidePage />} />
@@ -248,6 +251,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/stc-trust" element={<StcTrustPage />} />
         <Route path="/calculator" element={<CalculatorPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/manual" element={<ManualPage />} />
         <Route path="/guides" element={<GuidesPage />} />
         <Route path="/guides/:slug" element={<GuidePage />} />

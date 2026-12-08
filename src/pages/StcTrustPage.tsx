@@ -58,9 +58,9 @@ export const StcTrustPage: React.FC = () => (
           <Logo />
         </Link>
         <nav aria-label="STC trust page" className="flex items-center gap-6 text-sm font-medium text-slate-600">
-          <a href="/#pricing" className="hidden hover:text-[#0B1F3A] hover:underline hover:underline-offset-4 sm:inline">
+          <Link to="/pricing" className="hidden hover:text-[#0B1F3A] hover:underline hover:underline-offset-4 sm:inline">
             Pricing
-          </a>
+          </Link>
           <Link to="/privacy" className="hidden hover:text-[#0B1F3A] hover:underline hover:underline-offset-4 sm:inline">
             Privacy
           </Link>

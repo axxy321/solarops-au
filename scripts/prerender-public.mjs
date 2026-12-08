@@ -16,6 +16,7 @@ import path from 'node:path';
 import { GUIDES, GUIDE_DATE_MODIFIED, guideBySlug } from '../src/shared/guides.ts';
 import { MANUAL_SECTIONS } from '../src/shared/manualSections.ts';
 import { STC_RULE_CHANGE_LOG, STC_TRUST_REFERENCE } from '../src/shared/stcTrustReference.ts';
+import { PRICING_FAQ_ANSWER, PRICING_FAQ_QUESTION, PRICING_PLANS, planSignupUrl } from '../src/shared/pricing.ts';
 import { seoForPath, SITEMAP_META } from '../src/lib/seo.ts';
 
 const dist = path.resolve(process.cwd(), 'dist');
@@ -25,7 +26,7 @@ const shell = fs.readFileSync(shellPath, 'utf8');
 const SITE = 'https://www.ausolarops.website';
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const NAV = `<nav aria-label="SolarOps AU"><a href="/">Home</a> · <a href="/calculator">Battery STC calculator</a> · <a href="/guides">Installer guides</a> · <a href="/manual">Manual</a> · <a href="/stc-trust">STC Maths</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/login">Sign in</a></nav>`;
+const NAV = `<nav aria-label="SolarOps AU"><a href="/">Home</a> · <a href="/pricing">Pricing</a> · <a href="/calculator">Battery STC calculator</a> · <a href="/guides">Installer guides</a> · <a href="/manual">Manual</a> · <a href="/stc-trust">STC Maths</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/login">Sign in</a></nav>`;
 const FOOT = `<footer><p>SolarOps AU · Built and operated from India for Australian solar and battery installers · Pricing in AUD · Support from India · DNSP and STC submissions remain manual.</p></footer>`;
 const SKIP_LINK = `<a href="#main-content" class="skip-link">Skip to main content</a>`;
 // Sections are [heading, points] or [heading, points, id]; the id (manual
@@ -130,6 +131,25 @@ function stcTrustEntry() {
   };
 }
 
+/** /pricing (Round 32): generated from the shared pricing module, so
+ *  the prerendered copy, the landing page and the React pricing page
+ *  all render the same four plans — previously /pricing 404'd and
+ *  pricing lived only as a landing-page section plus JSON-LD offers. */
+function pricingEntry() {
+  const meta = seoForPath('/pricing');
+  return {
+    route: '/pricing',
+    title: meta.title,
+    description: meta.description,
+    body: page('Pricing',
+      'Start at $5 a job. Monthly plans when volume earns it. The founding pilot is pay-per-job: $5 AUD per active job, so a battery crew can prove the evidence pack on real jobs before committing to a subscription. All prices are in Australian dollars (AUD), with GST treatment shown at checkout. Subscription payments are processed by Paddle.',
+      [['Plans', PRICING_PLANS.map((p) => [`${p.name}: ${p.price} ${p.unit} — ${p.seats}, ${p.jobs}`, planSignupUrl(p.id)])],
+       ['Trial and billing', ['Eligible new workspaces get one 14-day free trial per ABN and owner account.', 'Create your company workspace, add your team and equipment, and confirm billing activation during setup.', 'SolarOps AU does not claim NETCC or Clean Energy Regulator approval; DNSP and STC submissions remain manual.']],
+       ['Questions', [`${PRICING_FAQ_QUESTION} ${PRICING_FAQ_ANSWER}`]],
+       ['Related', [['Battery STC calculator', '/calculator'], ['How SolarOps AU works', '/manual'], ['Installer guides', '/guides'], ['Back to SolarOps AU', '/']]]]),
+  };
+}
+
 export const PRERENDER_PAGES = [
   { route: '/', title: 'SolarOps AU — Battery-Job Evidence Packs for Installers',
     description: 'Battery-job compliance evidence pack for Australian solar and battery installers, built and operated from India. DNSP and STC submission remain manual.',
@@ -138,7 +158,7 @@ export const PRERENDER_PAGES = [
       [['What we provide', ['Customers, leads, survey, design and transparent STC calculation', 'Versioned quotes with customer acceptance link', 'Contract and DNSP status tracking', 'Install photos, serials, labelling and commissioning sign-off', 'CER evidence readiness checks and STC Agent Pack ZIP/PDF', 'Handover, GST invoices, payment tracking and Xero sync when connected']],
        ['Try the free battery STC calculator', [['13.5 kWh usable battery: 91 STCs in December 2026, 76 STCs in January 2027 — 15 STCs at risk after the CER factor steps down from 6.8 to 5.7', '/calculator'], 'Estimate only — verify the current CER factor, usable capacity and eligibility in the REC Registry before quoting']],
        ['What you get in your first job', ['Create your workspace with its real ABN — one 14-day free trial per ABN and owner account', 'Add the job from the accepted quote, with transparent STC calculation', 'Record contract, deposit and DNSP status — submission stays in the DNSP portal', 'Capture CER photos, serials and commissioning sign-off on site, offline if needed', 'Download the STC evidence pack and handover — you submit manually; a passed readiness check is not a CER guarantee']],
-       ['Pricing', [['Pay Per Job founding pilot $5 AUD per active job — start here', '/login?mode=signup&plan=PAY_PER_JOB'], ['Solo $99 AUD/month', '/login?mode=signup&plan=SOLO'], ['Team $249 AUD/month', '/login?mode=signup&plan=TEAM'], ['Business $499 AUD/month', '/login?mode=signup&plan=BUSINESS']]],
+       ['Pricing', [['Pay Per Job founding pilot $5 AUD per active job — start here', '/login?mode=signup&plan=PAY_PER_JOB'], ['Solo $99 AUD/month', '/login?mode=signup&plan=SOLO'], ['Team $249 AUD/month', '/login?mode=signup&plan=TEAM'], ['Business $499 AUD/month', '/login?mode=signup&plan=BUSINESS'], ['See full pricing details', '/pricing']]],
        ['Installer guides', [['Battery STC evidence checklist', '/guides/battery-stc-evidence-checklist'], ['CER photo and labelling guide', '/guides/cer-photo-labelling-guide'], ['DNSP tracking guide', '/guides/dnsp-tracking-guide'], ['January 2027 battery rebate step-down', '/guides/jan-2027-battery-rebate-step-down'], ['NSW CER (Consumer Energy Resources): CSIP-AUS', '/guides/nsw-cer-installer-portal-csip-aus'], ['STC claim pre-lodgement checklist: 26 checks', '/guides/stc-claim-pre-lodgement-checklist'], ['STC calculator worked examples: solar and battery, step by step', '/guides/stc-calculator-worked-examples'], ['STC agent handoff deep-dive: from evidence pack to REC Registry claim', '/guides/stc-agent-handoff-deep-dive'], ['Victoria solar and battery rebate stacking', '/guides/victoria-solar-battery-rebate-stacking']]],
        ['Battery STC calculator', [['Estimate battery STCs by usable kWh and install date, and see how many are at risk after the next step-down', '/calculator']]]]) },
   manualEntry(),
@@ -150,6 +170,7 @@ export const PRERENDER_PAGES = [
       [['Worked examples — December 2026 vs January 2027', ['13.5 kWh usable battery: 91 STCs in December 2026, 76 STCs in January 2027 — 15 STCs at risk', '20 kWh usable battery: 119 STCs in December 2026, 100 STCs in January 2027 — 19 STCs at risk', '40 kWh usable battery: 164 STCs in December 2026, 137 STCs in January 2027 — 27 STCs at risk', '50 kWh usable battery: 174 STCs in December 2026, 146 STCs in January 2027 — 28 STCs at risk. Larger batteries lose more STCs in absolute terms when the factor steps down, because the same 1.1 factor drop applies to every usable kWh', 'The taper does not change in January 2027; only the factor changes from 6.8 to 5.7']],
        ['Questions', ['What sets the battery STC factor — the quote date or the install date? The factor is set by the installation date (the date the battery is certified for compliance) under the CER schedule, not the date the quote was written.', 'Is the dollar figure what the customer will be paid? No. The dollar figure is the STC count multiplied by the $40 clearing-house cap (excluding GST) — the maximum the CER clearing house pays, not a market price and not a guarantee.']],
        ['Related', [['January 2027 battery rebate step-down guide', '/guides/jan-2027-battery-rebate-step-down'], ['STC claim pre-lodgement checklist: 26 checks', '/guides/stc-claim-pre-lodgement-checklist'], ['STC Maths, worked examples', '/stc-trust']]]]) },
+  pricingEntry(),
   { route: '/privacy', title: 'Privacy Policy — SolarOps AU',
     description: 'How SolarOps AU, built and operated from India for Australian solar and battery installers, collects, uses, stores and exports workspace and job data.',
     body: page('Privacy Policy',
@@ -210,6 +231,14 @@ function render(p) {
         ld['@graph'].push({ '@type': 'WebApplication', '@id': `${canonical}#calculator`, name: 'Battery STC Calculator',
           applicationCategory: 'BusinessApplication', operatingSystem: 'Web browser', inLanguage: 'en-AU',
           description: p.description, url: canonical });
+      }
+      if (p.route === '/pricing') {
+        // FAQPage must match the visible FAQ on the pricing page (same
+        // shared answer string as the landing FAQ and PricingPage).
+        ld['@graph'].push({ '@type': 'FAQPage', '@id': `${canonical}#faq`, mainEntity: [
+          { '@type': 'Question', name: PRICING_FAQ_QUESTION,
+            acceptedAnswer: { '@type': 'Answer', text: PRICING_FAQ_ANSWER } },
+        ] });
       }
       return `<script type="application/ld+json">${JSON.stringify(ld)}</script>`;
     } catch { return m; }

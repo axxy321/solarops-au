@@ -42,10 +42,14 @@ describe('round 15: above-fold $5/job + 14-day trial CTA', () => {
     // Every pricing card links to signup with its plan id; generic CTAs
     // (hero, refer section, conversion band) stay plain signup.
     expect(landing).toContain('to={`/login?mode=signup&plan=${plan.id}`}');
-    expect(landing).toContain("id: 'PAY_PER_JOB'");
-    expect(landing).toContain("id: 'SOLO'");
-    expect(landing).toContain("id: 'TEAM'");
-    expect(landing).toContain("id: 'BUSINESS'");
+    // Round 32: the plan ids live in the shared pricing module now
+    // (LandingPage + PricingPage render from it); the card link above
+    // is still the landing page's own wiring.
+    const pricing = await read('src/shared/pricing.ts');
+    expect(pricing).toContain("id: 'PAY_PER_JOB'");
+    expect(pricing).toContain("id: 'SOLO'");
+    expect(pricing).toContain("id: 'TEAM'");
+    expect(pricing).toContain("id: 'BUSINESS'");
     // And the codebase now has plan-param handling to honour one.
     const auth = await read('src/pages/AuthPage.tsx');
     expect(auth).toContain("searchParams.get('plan')");

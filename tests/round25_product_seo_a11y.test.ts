@@ -8,10 +8,11 @@ import { isKnownSpaRoute } from '../src/shared/spaRoutes.ts';
 const root = process.cwd();
 const read = (p: string) => fs.readFileSync(path.join(root, p), 'utf8');
 
-/** Every public route: the 7 base pages (incl. /guides) + one per guide. */
+/** Every public route: the 8 base pages (incl. /guides) + one per guide. */
+// Round 32: /pricing added — the dedicated pricing page (was a 404).
 const PUBLIC_ROUTES = [
   '/',
-  '/manual', '/stc-trust', '/calculator', '/privacy', '/terms', '/guides',
+  '/manual', '/stc-trust', '/calculator', '/pricing', '/privacy', '/terms', '/guides',
   ...GUIDES.map((g) => `/guides/${g.slug}`),
 ];
 
@@ -88,9 +89,9 @@ describe('Round 25 — Reference admin zone prefill', () => {
 });
 
 describe('Round 25 — sitemap / prerender / seo parity', () => {
-  it('the public route set is 7 base pages (incl. /guides) + 9 guides', () => {
+  it('the public route set is 8 base pages (incl. /guides) + 9 guides', () => {
     expect(GUIDES).toHaveLength(9);
-    expect(PUBLIC_ROUTES).toHaveLength(7 + 9);
+    expect(PUBLIC_ROUTES).toHaveLength(8 + 9);
   });
 
   it('sitemap URLs are exactly the public routes, no duplicates, all real SPA routes', () => {

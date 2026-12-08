@@ -10,6 +10,7 @@ import {
   INSTALLER_REFERRAL_REWARD_TEXT,
 } from '../shared/installerReferral.ts';
 import { handleTabListKeyDown } from '../shared/tabKeyboard.ts';
+import { PRICING_PLANS } from '../shared/pricing.ts';
 
 const HERO_IMAGE = '/src/assets/images/hero_australian_solar_home_1796453033091.jpg';
 const BATTERY_IMAGE = '/src/assets/images/field_battery_install_1796453034024.jpg';
@@ -125,53 +126,6 @@ const COMPLIANCE_SPECS = [
   {
     area: 'Role-Based Access & Audit Trail',
     scope: 'Dedicated permissions for Owner, Admin, Sales, Installer, and Finance roles, with timestamped activity history for key job actions.',
-  },
-];
-
-const PRICING_PLANS = [
-  {
-    id: 'PAY_PER_JOB',
-    name: 'Pay Per Job',
-    audience: 'Founding pilot — start with one battery job at a time',
-    price: '$5',
-    unit: 'AUD / job',
-    seats: 'Unlimited seats',
-    jobs: 'Billed per active job',
-    featured: true,
-    badge: 'Founding pilot — start here',
-  },
-  {
-    id: 'SOLO',
-    name: 'Solo',
-    audience: 'For owner-operator accredited installers',
-    price: '$99',
-    unit: 'AUD / month',
-    seats: 'Up to 2 seats',
-    jobs: '25 jobs per month',
-    featured: false,
-    badge: '',
-  },
-  {
-    id: 'TEAM',
-    name: 'Team',
-    audience: 'For growing 2–8 person solar crews',
-    price: '$249',
-    unit: 'AUD / month',
-    seats: 'Up to 8 seats',
-    jobs: '100 jobs per month',
-    featured: false,
-    badge: '',
-  },
-  {
-    id: 'BUSINESS',
-    name: 'Business',
-    audience: 'For multi-crew residential & battery teams',
-    price: '$499',
-    unit: 'AUD / month',
-    seats: 'Up to 20 seats',
-    jobs: 'Unlimited jobs',
-    featured: false,
-    badge: '',
   },
 ];
 
@@ -878,6 +832,15 @@ export const LandingPage: React.FC = () => {
                 </motion.div>
               ))}
             </div>
+
+            {/* Round 32: the full pricing page — the section stays the
+                summary, /pricing is the indexable, linkable home of the
+                same plans (shared src/shared/pricing.ts data). */}
+            <p className="mt-8 text-sm">
+              <Link to="/pricing" className="font-semibold text-[#0B1F3A] underline underline-offset-4">
+                See full pricing details
+              </Link>
+            </p>
           </div>
         </section>
 

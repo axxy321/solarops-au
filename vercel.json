@@ -125,6 +125,10 @@
       "destination": "/calculator/index.html"
     },
     {
+      "source": "/pricing",
+      "destination": "/pricing/index.html"
+    },
+    {
       "source": "/accept/:token",
       "destination": "/index.html"
     },

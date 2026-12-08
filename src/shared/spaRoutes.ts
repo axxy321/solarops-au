@@ -30,6 +30,7 @@ export const KNOWN_SPA_PATHS: readonly string[] = [
   '/growth',
   '/settings',
   '/calculator',
+  '/pricing',
   '/manual',
   '/stc-trust',
   '/privacy',
