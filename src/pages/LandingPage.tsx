@@ -293,7 +293,7 @@ export const LandingPage: React.FC = () => {
                 </h1>
 
                 <p className="mt-5 text-base lg:text-lg text-slate-600 leading-relaxed max-w-xl">
-                  Start from the accepted quote. SolarOps AU turns it into an STC-agent-ready evidence pack and customer handover — required photos, serials and commissioning sign-off captured on site, checked before the job moves on, instead of chased afterwards. Built and operated from India for Australian solar and battery installers, with support from India and pricing in AUD. You still submit DNSP and STC applications yourself; the installer or retailer remains responsible for them.
+                  Start from the accepted quote. SolarOps AU turns it into an STC-agent-ready evidence pack and customer handover — required photos, serials and commissioning sign-off captured on site and checked before the job moves on, instead of chased afterwards. DNSP and STC submissions stay manual, and no software can guarantee CER acceptance — the installer or retailer remains responsible for them.
                 </p>
 
                 <div className="mt-8 flex flex-wrap items-center gap-5">
@@ -301,7 +301,7 @@ export const LandingPage: React.FC = () => {
                     to="/login?mode=signup"
                     className="group inline-flex items-center gap-2 rounded-md bg-amber-700 px-6 py-3 text-sm font-semibold text-white hover:bg-amber-800 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
                   >
-                    Start the founding pilot — $5/job
+                    Start your 14-day free trial — $5/job
                     <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                   </Link>
                   <Link
@@ -318,8 +318,9 @@ export const LandingPage: React.FC = () => {
                   </Link>
                 </div>
                 <p className="mt-4 text-xs text-slate-500">
-                  $5 AUD per active job for the founding pilot. Monthly plans are there if
-                  volume later makes them cheaper — start per job, not per month.
+                  One 14-day free trial per ABN and owner account. After the trial, Pay Per Job
+                  is $5 AUD per active job — no monthly subscription to start. Monthly plans are
+                  there if volume later makes them cheaper.
                 </p>
               </motion.div>
 
@@ -372,6 +373,73 @@ export const LandingPage: React.FC = () => {
                 </p>
               </div>
             </motion.div>
+          </div>
+        </section>
+
+        {/* Free calculator CTA — concrete worked example, no sign-up */}
+        <section id="calculator-cta" className="py-14 bg-amber-50/60 border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold text-amber-700">Free battery STC calculator — no sign-up</p>
+              <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
+                Try the free battery STC calculator
+              </h2>
+              <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed">
+                A 13.5 kWh usable battery is 91 STCs in December 2026 and 76 STCs in January
+                2027 — 15 STCs at risk once the CER factor steps down from 6.8 to 5.7. Run your
+                own battery size and install date. Estimate only — verify the current CER factor,
+                usable capacity and eligibility in the REC Registry before quoting.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 shrink-0">
+              <Link
+                to="/calculator"
+                className="group inline-flex items-center gap-2 rounded-md bg-[#0B1F3A] px-6 py-3 text-sm font-semibold text-white hover:bg-[#132C4E] active:scale-[0.98] transition-all duration-150 whitespace-nowrap"
+              >
+                Open the battery STC calculator
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </Link>
+              <Link
+                to="/stc-trust"
+                className="text-sm font-semibold text-[#0B1F3A] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
+              >
+                See the worked examples
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* What you get in your first job — 5 steps, matching the manual */}
+        <section id="first-job" className="py-16 bg-white border-b border-slate-200">
+          <div className="max-w-[1280px] mx-auto px-6 lg:px-10">
+            <p className="text-xs font-semibold text-amber-700">Your first job</p>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">What you get in your first job</h2>
+            <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">
+              One battery job, end to end, on the 14-day free trial — then $5 AUD per active job
+              on Pay Per Job. Each step below is what the manual walks through; nothing here is
+              done for you behind the scenes.
+            </p>
+            <ol className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+              {[
+                ['1. Create your workspace', 'Register your company with its real ABN. Eligible new workspaces get one 14-day free trial per ABN and owner account.'],
+                ['2. Add the job from the accepted quote', 'Customer, site, system design and a transparent solar/battery STC calculation — verify postcode-zone exceptions and current CER rules before relying on a count.'],
+                ['3. Record contract, deposit and DNSP status', 'Contract snapshot, deposit tracking and export-limit check before scheduling. You submit in the DNSP portal yourself; SolarOps AU tracks the approval.'],
+                ['4. Capture evidence on site', 'CER photo categories, panel, inverter and battery serials, and commissioning sign-off from a phone — offline where there is no reception. Missing timestamp or geolocation metadata blocks STC readiness.'],
+                ['5. Download the STC pack and handover', 'Run the 8-point readiness check, export the STC Agent Pack and customer handover, and send the pack to your STC agent. You submit manually — a passed check is not a CER guarantee.'],
+              ].map(([title, detail]) => (
+                <li key={title} className="rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+                  <strong className="block text-sm text-[#0B1F3A]">{title}</strong>
+                  <span className="mt-1.5 block text-sm leading-relaxed text-slate-600">{detail}</span>
+                </li>
+              ))}
+            </ol>
+            <Link
+              to="/login?mode=signup"
+              className="mt-7 inline-flex items-center gap-2 rounded-md bg-amber-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-800 transition-colors"
+            >
+              Start your first job — 14-day free trial
+              <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
         </section>
 
@@ -836,7 +904,7 @@ export const LandingPage: React.FC = () => {
                 ['Does SolarOps AU submit DNSP or STC applications for me?', 'No. DNSP, STC and state-scheme features track status and assemble evidence. You or your agent submit manually to the DNSP, Clean Energy Regulator / REC Registry, scheme administrator or trader.'],
                 ['Who operates SolarOps AU and where is support based?', 'SolarOps AU is built and operated from India for Australian solar and battery installers. Support is provided from India and pricing is in AUD.'],
                 ['Does SolarOps AU guarantee CER acceptance or claim NETCC approval?', 'No. Checks flag missing photos, serials, documents and metadata, but no software can guarantee CER acceptance. SolarOps AU does not claim NETCC or Clean Energy Regulator approval; the installer or retailer remains responsible for verifying zone, eligibility, approved products, documents and deadlines.'],
-                ['How much does SolarOps AU cost?', 'The founding pilot is $5 AUD per active job. Monthly plans are Solo $99 AUD, Team $249 AUD and Business $499 AUD, with GST treatment shown at checkout.'],
+                ['How much does SolarOps AU cost?', 'Eligible new workspaces get one 14-day free trial per ABN and owner account. After the trial, the founding pilot is $5 AUD per active job. Monthly plans are Solo $99 AUD, Team $249 AUD and Business $499 AUD, with GST treatment shown at checkout.'],
               ].map(([q, a]) => (
                 <details key={q} className="py-4">
                   <summary className="cursor-pointer text-sm font-bold text-[#0B1F3A]">{q}</summary>
