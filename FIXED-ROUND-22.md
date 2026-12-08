@@ -95,8 +95,7 @@
 
 - Snapshot-push to `axxy321/solarops-au` (main) with message "Round 22: 15 new
   leads, guide corrections (Ausgrid 10/30kW, zone date, $40 ex GST,
-  CSIP-AUS/portal verified), product/SEO tests". Commit SHA recorded in the
-  run report (see parent handoff).
+  CSIP-AUS/portal verified), product/SEO tests". Commit `c8c01e23c12935da1d72b82701983e67ef03c169`.
 
 ## Known follow-ups (not in this round's scope)
 
