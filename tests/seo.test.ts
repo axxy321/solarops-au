@@ -37,7 +37,7 @@ describe('SEO', () => {
     const types = ld['@graph'].map((n: any) => n['@type']);
     expect(types).toEqual(expect.arrayContaining(['Organization', 'WebSite', 'WebPage', 'SoftwareApplication', 'FAQPage']));
     const software = ld['@graph'].find((n: any) => n['@type'] === 'SoftwareApplication');
-    expect(software.offers.map((o: any) => o.price)).toEqual(['19', '129', '299', '599']);
+    expect(software.offers.map((o: any) => o.price)).toEqual(['5', '99', '249', '499']);
     expect(software.offers.every((o: any) => o.priceCurrency === 'AUD')).toBe(true);
     // No fabricated ratings/reviews.
     expect(html).not.toContain('aggregateRating');

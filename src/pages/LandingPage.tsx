@@ -125,7 +125,7 @@ const PRICING_PLANS = [
   {
     name: 'Pay Per Job',
     audience: 'Founding pilot — start with one battery job at a time',
-    price: '$19',
+    price: '$5',
     unit: 'AUD / job',
     seats: 'Unlimited seats',
     jobs: 'Billed per active job',
@@ -135,7 +135,7 @@ const PRICING_PLANS = [
   {
     name: 'Solo',
     audience: 'For owner-operator accredited installers',
-    price: '$129',
+    price: '$99',
     unit: 'AUD / month',
     seats: 'Up to 2 seats',
     jobs: '25 jobs per month',
@@ -145,7 +145,7 @@ const PRICING_PLANS = [
   {
     name: 'Team',
     audience: 'For growing 2–8 person solar crews',
-    price: '$299',
+    price: '$249',
     unit: 'AUD / month',
     seats: 'Up to 8 seats',
     jobs: '100 jobs per month',
@@ -155,7 +155,7 @@ const PRICING_PLANS = [
   {
     name: 'Business',
     audience: 'For multi-crew residential & battery teams',
-    price: '$599',
+    price: '$499',
     unit: 'AUD / month',
     seats: 'Up to 20 seats',
     jobs: 'Unlimited jobs',
@@ -296,7 +296,7 @@ export const LandingPage: React.FC = () => {
                     to="/login?mode=signup"
                     className="group inline-flex items-center gap-2 rounded-md bg-amber-700 px-6 py-3 text-sm font-semibold text-white hover:bg-amber-800 active:scale-[0.98] transition-all duration-150 whitespace-nowrap shrink-0"
                   >
-                    Start the founding pilot — $19/job
+                    Start the founding pilot — $5/job
                     <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                   </Link>
                   <Link
@@ -313,7 +313,7 @@ export const LandingPage: React.FC = () => {
                   </Link>
                 </div>
                 <p className="mt-4 text-xs text-slate-500">
-                  $19 AUD per active job for the founding pilot. Monthly plans are there if
+                  $5 AUD per active job for the founding pilot. Monthly plans are there if
                   volume later makes them cheaper — start per job, not per month.
                 </p>
               </motion.div>
@@ -641,7 +641,7 @@ export const LandingPage: React.FC = () => {
             <p className="mt-3 max-w-3xl text-sm sm:text-base text-slate-600 leading-relaxed">
               SolarOps AU is built and operated from India for Australian solar and battery installers. It is a job-record and
               evidence tool — not an Australian retailer, and it does not claim NETCC or Clean
-              Energy Regulator approval. Pricing is in AUD, starting with the $19/job founding pilot.
+              Energy Regulator approval. Pricing is in AUD, starting with the $5/job founding pilot.
             </p>
             <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
               <div className="rounded-xl border border-slate-200 p-6">
@@ -721,10 +721,10 @@ export const LandingPage: React.FC = () => {
             >
               <p className="text-xs font-semibold text-amber-700">Founding pilot pricing</p>
               <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F3A]">
-                Start at $19 a job. Monthly plans when volume earns it.
+                Start at $5 a job. Monthly plans when volume earns it.
               </h2>
               <p className="mt-3 text-sm sm:text-base text-slate-600">
-                The founding pilot is pay-per-job: $19 AUD per active job, so a battery crew can prove the evidence pack on real jobs before committing to a subscription. Monthly plans are secondary, for when job volume makes them cheaper. All prices are in Australian dollars (AUD), with GST treatment shown at checkout. SolarOps AU is operated from India for Australian installation businesses. Subscription payments are processed by Paddle; create your company workspace, add your team and equipment, and confirm billing activation during setup.
+                The founding pilot is pay-per-job: $5 AUD per active job, so a battery crew can prove the evidence pack on real jobs before committing to a subscription. Monthly plans are secondary, for when job volume makes them cheaper. All prices are in Australian dollars (AUD), with GST treatment shown at checkout. SolarOps AU is operated from India for Australian installation businesses. Subscription payments are processed by Paddle; create your company workspace, add your team and equipment, and confirm billing activation during setup.
               </p>
             </motion.div>
 
@@ -799,7 +799,7 @@ export const LandingPage: React.FC = () => {
                 ['Does SolarOps AU submit DNSP or STC applications for me?', 'No. DNSP, STC and state-scheme features track status and assemble evidence. You or your agent submit manually to the DNSP, Clean Energy Regulator / REC Registry, scheme administrator or trader.'],
                 ['Who operates SolarOps AU and where is support based?', 'SolarOps AU is built and operated from India for Australian solar and battery installers. Support is provided from India and pricing is in AUD.'],
                 ['Does SolarOps AU guarantee CER acceptance or claim NETCC approval?', 'No. Checks flag missing photos, serials, documents and metadata, but no software can guarantee CER acceptance. SolarOps AU does not claim NETCC or Clean Energy Regulator approval; the installer or retailer remains responsible for verifying zone, eligibility, approved products, documents and deadlines.'],
-                ['How much does SolarOps AU cost?', 'The founding pilot is $19 AUD per active job. Monthly plans are Solo $129 AUD, Team $299 AUD and Business $599 AUD, with GST treatment shown at checkout.'],
+                ['How much does SolarOps AU cost?', 'The founding pilot is $5 AUD per active job. Monthly plans are Solo $99 AUD, Team $249 AUD and Business $499 AUD, with GST treatment shown at checkout.'],
               ].map(([q, a]) => (
                 <details key={q} className="py-4">
                   <summary className="cursor-pointer text-sm font-bold text-[#0B1F3A]">{q}</summary>
@@ -821,7 +821,7 @@ export const LandingPage: React.FC = () => {
           >
             <div className="max-w-2xl">
               <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-                Prove it on your next battery job — $19, not a subscription.
+                Prove it on your next battery job — $5, not a subscription.
               </h2>
               <p className="mt-2.5 text-sm sm:text-base text-slate-300">
                 Set up your Australian company profile with ABN, SAA accreditations, and STC pricing,
@@ -833,7 +833,7 @@ export const LandingPage: React.FC = () => {
                 to="/login?mode=signup"
                 className="group inline-flex items-center gap-2 rounded-md bg-amber-500 px-6 py-3 text-sm font-semibold text-[#0B1F3A] hover:bg-amber-400 active:scale-[0.98] transition-all duration-150 whitespace-nowrap"
               >
-                Start the founding pilot — $19/job
+                Start the founding pilot — $5/job
                 <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
             </div>

@@ -11,7 +11,7 @@ import { calculateBatteryStcs, calculateSolarStcs } from '../src/shared/complian
 
 /**
  * Wedge repositioning (part A): battery-job evidence pack led by the
- * $19/job founding pilot, a public STC worked-examples page whose numbers
+ * $5/job founding pilot, a public STC worked-examples page whose numbers
  * match the seeded reference data, and clean legal/support wording.
  */
 
@@ -94,13 +94,13 @@ describe('STC worked examples match seeded reference data', () => {
 });
 
 describe('landing wedge repositioning', () => {
-  it('leads with the evidence pack and $19/job founding pilot, monthly secondary', async () => {
+  it('leads with the evidence pack and $5/job founding pilot, monthly secondary', async () => {
     const landing = await read('src/pages/LandingPage.tsx');
     expect(landing).toContain('battery-job compliance evidence pack, without chasing photos');
     expect(landing).toContain('accepted quote');
     expect(landing).toContain('STC-agent-ready evidence pack and customer handover');
-    expect(landing).toContain('Start the founding pilot — $19/job');
-    expect(landing).toContain('Start at $19 a job. Monthly plans when volume earns it.');
+    expect(landing).toContain('Start the founding pilot — $5/job');
+    expect(landing).toContain('Start at $5 a job. Monthly plans when volume earns it.');
     expect(landing).toContain('Monthly plans are secondary');
     // Pay-per-job is listed before every monthly plan in the pricing data.
     const plansStart = landing.indexOf('const PRICING_PLANS');
@@ -173,7 +173,7 @@ describe('landing transparency', () => {
     expect(landing).toContain('SolarOps AU — built and operated from India');
     expect(landing).toContain('built and operated from India');
     expect(landing).toContain('Pricing is in AUD');
-    expect(landing).toContain('$19/job founding pilot');
+    expect(landing).toContain('$5/job founding pilot');
     expect(landing).toContain('Straight answers before you start.');
   });
 

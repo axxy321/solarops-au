@@ -75,7 +75,7 @@ describe('billing blocker', () => {
       path.join(process.cwd(), 'src/components/BillingBlockerModal.tsx'),
       'utf8'
     );
-    for (const price of ['$19 AUD', '$129 AUD', '$299 AUD', '$599 AUD']) {
+    for (const price of ['$5 AUD', '$99 AUD', '$249 AUD', '$499 AUD']) {
       expect(modal).toContain(price);
     }
     expect(modal).toContain('/billing/paddle/checkout');
@@ -89,5 +89,24 @@ describe('billing fail-closed dates', () => {
     for (const status of ['PAUSED','CANCELED']) expect(billingAccessForCompany({...base,subscription_plan:'SOLO',subscription_status:status,created_at:'2026-12-07T00:00:00.000Z'})).toMatchObject({allowed:false});
     expect(billingAccessForCompany({...base,subscription_status:'TRIALING',trial_ends_at:null,created_at:'2026-12-07T00:00:00.000Z'})).toMatchObject({allowed:false,code:'TRIAL_END_UNKNOWN'});
     expect(billingAccessForCompany({...base,subscription_plan:'SOLO',subscription_status:'PAST_DUE',subscription_past_due_since:null,created_at:'2026-12-07T00:00:00.000Z'})).toMatchObject({allowed:false,code:'PAST_DUE_GRACE_EXPIRED'});
+  });
+});
+
+describe('Dec 2026 repricing ($5/job, $99/$249/$499 monthly)', () => {
+  it('server plan labels match the new live Paddle prices', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'server/integrations.ts'), 'utf8');
+    for (const label of ['$5 AUD', '$99 AUD', '$249 AUD', '$499 AUD']) expect(src).toContain(label);
+    for (const old of ['$19 AUD', '$129 AUD', '$299 AUD', '$599 AUD']) expect(src).not.toContain(old);
+  });
+  it('prerender script carries no old prices', () => {
+    const script = fs.readFileSync(path.join(process.cwd(), 'scripts/prerender-public.mjs'), 'utf8');
+    for (const old of ['$19 AUD', '$129', '$299', '$599']) expect(script).not.toContain(old);
+    for (const label of ['$5 AUD', '$99 AUD', '$249 AUD', '$499 AUD']) expect(script).toContain(label);
+  });
+  it('landing JSON-LD offers match the new prices', () => {
+    const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
+    const ld = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
+    const software = ld['@graph'].find((n: any) => n['@type'] === 'SoftwareApplication');
+    expect(software.offers.map((o: any) => o.price)).toEqual(['5', '99', '249', '499']);
   });
 });

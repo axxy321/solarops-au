@@ -14,7 +14,7 @@ accepted quote, it drives the required photos, serials and
 commissioning sign-off on site, checks what evidence is still missing,
 and assembles an STC-agent-ready evidence pack plus customer handover —
 instead of reconstructing it from camera rolls afterwards. The founding
-pilot is **$19 AUD per active job** (pay-per-job, no subscription
+pilot is **$5 AUD per active job** (pay-per-job, no subscription
 commitment), with concierge onboarding: the operator personally migrates
 the installer's recent jobs, sets up their team/equipment, and reviews
 the first evidence packs with them. Built and operated from India for
@@ -45,7 +45,7 @@ person feels the evidence-chasing pain personally.
 
 ## Pilot terms to state plainly
 
-- **Price:** $19 AUD per active job during the pilot. Monthly plans
+- **Price:** $5 AUD per active job during the pilot. Monthly plans
   exist but are not pushed; if volume makes a plan cheaper, say so.
 - **Duration:** 60 days from workspace setup, then a review: continue
   pay-per-job, move to a plan, or stop.
@@ -92,7 +92,7 @@ person feels the evidence-chasing pain personally.
 - [ ] Weekly 15-minute check-in (message is fine): jobs run, blockers,
       time spent vs the old way.
 - [ ] Day-30 call: metrics so far, what would make them stop, what
-      would make this a no-brainer at $19/job.
+      would make this a no-brainer at $5/job.
 
 ### Days 31–60 — Prove repeatability
 
@@ -104,12 +104,12 @@ person feels the evidence-chasing pain personally.
       they have seen it work before being asked to pay ongoing.
 - [ ] Day-60 review: present their own numbers (jobs, completeness,
       time saved, rework avoided), then the choice — continue at
-      $19/job, move to a monthly plan if cheaper, or stop with export.
+      $5/job, move to a monthly plan if cheaper, or stop with export.
 - [ ] If continuing: ask for logo permission, a short quote, and one
       introduction to another installer. If stopping: record the exact
       reason verbatim; that reason is the product roadmap.
 
-**Stop rule:** if concierge pilots will not pay $19/job after migration
+**Stop rule:** if concierge pilots will not pay $5/job after migration
 and hand-holding, the problem is the product, not the marketing. Stop
 building breadth and fix the evidence-pack workflow until they will.
 
@@ -125,7 +125,7 @@ building breadth and fix the evidence-pack workflow until they will.
 | Evidence rework requests | Count + reason from agent/trader | Cost avoided |
 | Admin hours per week on job paperwork | Installer self-report at day 0/30/60 | Business case in their words |
 | Support issues | Count, severity, resolution time | Solo-operator load |
-| Conversion | Continues at $19/job or plan after day 60 (Y/N + reason) | The only metric that pays |
+| Conversion | Continues at $5/job or plan after day 60 (Y/N + reason) | The only metric that pays |
 
 Record these in `docs/founding-pilot-tracker.csv` (one row per
 prospect/pilot; copy it somewhere private before adding real names —
@@ -157,7 +157,7 @@ after.
 > reconstructing it from camera rolls later. You still submit DNSP/STC
 > applications yourself; this prepares and checks the record.
 >
-> I'm taking a small number of founding pilots: $19 AUD per job, no
+> I'm taking a small number of founding pilots: $5 AUD per job, no
 > subscription, and I'll personally migrate your recent jobs and review
 > your first evidence packs with you over 60 days. If it doesn't save
 > your team time, you stop and export your data.
@@ -171,7 +171,7 @@ after.
 > Hi [Name] — I'm building SolarOps AU, a battery-job evidence pack
 > tool for AU installers (accepted quote → photos/serials/sign-off
 > checked on site → STC-agent-ready pack + handover). Founding pilot is
-> $19/job with concierge migration of your recent jobs; I'm based in
+> $5/job with concierge migration of your recent jobs; I'm based in
 > India and support AU installers directly. Open to a quick look at how
 > it would handle one of your battery jobs?
 

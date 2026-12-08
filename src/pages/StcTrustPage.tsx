@@ -317,7 +317,7 @@ export const StcTrustPage: React.FC = () => (
         </p>
         <div className="mt-5 flex flex-wrap gap-5 text-sm font-semibold">
           <Link to="/login?mode=signup" className="text-[#0B1F3A] underline underline-offset-4">
-            Start the founding pilot — $19/job
+            Start the founding pilot — $5/job
           </Link>
           <Link to="/" className="text-slate-600 underline underline-offset-4">
             Back to SolarOps AU

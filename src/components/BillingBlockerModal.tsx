@@ -4,10 +4,10 @@ import { apiFetch } from '../lib/api.ts';
 import type { BillingAccess } from '../shared/types.ts';
 
 const PLANS = [
-  { id: 'PAY_PER_JOB', name: 'Pay Per Job', price: '$19 AUD', cadence: 'per job', detail: 'Unlimited seats · billed per active job' },
-  { id: 'SOLO', name: 'Solo', price: '$129 AUD', cadence: 'per month', detail: 'Up to 2 seats · 25 jobs/month' },
-  { id: 'TEAM', name: 'Team', price: '$299 AUD', cadence: 'per month', detail: 'Up to 8 seats · 100 jobs/month' },
-  { id: 'BUSINESS', name: 'Business', price: '$599 AUD', cadence: 'per month', detail: 'Up to 20 seats · unlimited jobs' },
+  { id: 'PAY_PER_JOB', name: 'Pay Per Job', price: '$5 AUD', cadence: 'per job', detail: 'Unlimited seats · billed per active job' },
+  { id: 'SOLO', name: 'Solo', price: '$99 AUD', cadence: 'per month', detail: 'Up to 2 seats · 25 jobs/month' },
+  { id: 'TEAM', name: 'Team', price: '$249 AUD', cadence: 'per month', detail: 'Up to 8 seats · 100 jobs/month' },
+  { id: 'BUSINESS', name: 'Business', price: '$499 AUD', cadence: 'per month', detail: 'Up to 20 seats · unlimited jobs' },
 ] as const;
 
 export const BillingBlockerModal: React.FC<{
