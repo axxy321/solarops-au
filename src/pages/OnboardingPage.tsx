@@ -34,15 +34,23 @@ export const OnboardingPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [sqlData, setSqlData] = useState<{ schemaSql: string; seedSql: string; combinedSql: string } | null>(null);
+  const [sqlLoading, setSqlLoading] = useState(false);
+  const [sqlError, setSqlError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
     if (!schemaNotInitialized || sqlData) return;
     // /setup/sql requires auth — apiFetch attaches the session token;
     // a bare fetch 401s and the Copy Setup SQL button never appears.
+    // A failed fetch used to fail silently (no button, no explanation);
+    // surface it so the user is not stuck on this screen with no way
+    // to get the SQL.
+    setSqlLoading(true);
+    setSqlError(null);
     apiFetch<{ schemaSql: string; seedSql: string; combinedSql: string }>('/setup/sql')
       .then((data) => setSqlData(data))
-      .catch(() => {});
+      .catch(() => setSqlError('Could not load the setup SQL. Check your connection, then click “Check Database” to try again.'))
+      .finally(() => setSqlLoading(false));
   }, [schemaNotInitialized, sqlData]);
 
   const sqlEditorUrl = getSupabaseSqlEditorUrl(config?.supabaseUrl);
@@ -123,6 +131,14 @@ export const OnboardingPage: React.FC = () => {
               Run the initial database setup script once in your database console, then click{' '}
               <strong>Check Database</strong> to continue.
             </p>
+            {sqlLoading && (
+              <p role="status" className="mt-3 text-sm text-slate-600">Loading the setup SQL…</p>
+            )}
+            {sqlError && !sqlData && (
+              <div role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                {sqlError}
+              </div>
+            )}
             <div className="mt-5 flex flex-wrap items-center gap-3">
               {sqlData && (
                 <button
@@ -209,9 +225,9 @@ export const OnboardingPage: React.FC = () => {
 
               <form onSubmit={handleCreateCompany} className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Your Full Name (Owner) *</label>
+                  <label htmlFor="onb-full-name" className="block text-xs font-semibold text-slate-700 mb-1">Your Full Name (Owner) *</label>
                   <input
-                    required
+ id="onb-full-name"                    required
                     value={form.full_name}
                     onChange={(e) => setForm({ ...form, full_name: e.target.value })}
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
@@ -219,9 +235,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Registered Business Name *</label>
+                  <label htmlFor="onb-company-name" className="block text-xs font-semibold text-slate-700 mb-1">Registered Business Name *</label>
                   <input
-                    required
+ id="onb-company-name"                    required
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
@@ -229,9 +245,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Australian ABN (11 digits) *</label>
+                  <label htmlFor="onb-abn" className="block text-xs font-semibold text-slate-700 mb-1">Australian ABN (11 digits) *</label>
                   <input
-                    required
+ id="onb-abn"                    required
                     value={form.abn}
                     onChange={(e) => setForm({ ...form, abn: e.target.value })}
                     placeholder="11-digit ABN"
@@ -244,9 +260,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Business Phone *</label>
+                  <label htmlFor="onb-phone" className="block text-xs font-semibold text-slate-700 mb-1">Business Phone *</label>
                   <input
-                    required
+ id="onb-phone"                    required
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
@@ -254,9 +270,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Business Email *</label>
+                  <label htmlFor="onb-email" className="block text-xs font-semibold text-slate-700 mb-1">Business Email *</label>
                   <input
-                    required
+ id="onb-email"                    required
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -265,9 +281,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Street Address *</label>
+                  <label htmlFor="onb-address" className="block text-xs font-semibold text-slate-700 mb-1">Street Address *</label>
                   <input
-                    required
+ id="onb-address"                    required
                     value={form.address}
                     onChange={(e) => setForm({ ...form, address: e.target.value })}
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
@@ -275,9 +291,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Suburb *</label>
+                  <label htmlFor="onb-suburb" className="block text-xs font-semibold text-slate-700 mb-1">Suburb *</label>
                   <input
-                    required
+ id="onb-suburb"                    required
                     value={form.suburb}
                     onChange={(e) => setForm({ ...form, suburb: e.target.value })}
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
@@ -286,9 +302,9 @@ export const OnboardingPage: React.FC = () => {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">State *</label>
+                    <label htmlFor="onb-state" className="block text-xs font-semibold text-slate-700 mb-1">State *</label>
                     <select
-                      value={form.state}
+ id="onb-state"                      value={form.state}
                       onChange={(e) => setForm({ ...form, state: e.target.value as (typeof AU_STATES)[number] })}
                       className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white focus:border-[#0B1F3A] focus:outline-none"
                     >
@@ -300,9 +316,9 @@ export const OnboardingPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Postcode *</label>
+                    <label htmlFor="onb-postcode" className="block text-xs font-semibold text-slate-700 mb-1">Postcode *</label>
                     <input
-                      required
+ id="onb-postcode"                      required
                       maxLength={4}
                       value={form.postcode}
                       onChange={(e) => setForm({ ...form, postcode: e.target.value })}
@@ -312,11 +328,11 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="onb-accreditation" className="block text-xs font-semibold text-slate-700 mb-1">
                     SAA / CEC Accreditation &amp; Electrical Contractor Licence Details
                   </label>
                   <input
-                    value={form.saa_cec_details}
+ id="onb-accreditation"                    value={form.saa_cec_details}
                     onChange={(e) => setForm({ ...form, saa_cec_details: e.target.value })}
                     placeholder="Optional — can also add individual installers/designers in Settings"
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
@@ -324,9 +340,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">NETCC Approved Seller Number</label>
+                  <label htmlFor="onb-netcc-number" className="block text-xs font-semibold text-slate-700 mb-1">NETCC Approved Seller Number</label>
                   <input
-                    value={form.netcc_number}
+ id="onb-netcc-number"                    value={form.netcc_number}
                     onChange={(e) => setForm({ ...form, netcc_number: e.target.value })}
                     placeholder="Optional"
                     className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-[#0B1F3A] focus:outline-none"
@@ -334,9 +350,9 @@ export const OnboardingPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">NETCC Status</label>
+                  <label htmlFor="onb-netcc-status" className="block text-xs font-semibold text-slate-700 mb-1">NETCC Status</label>
                   <select
-                    value={form.netcc_status}
+ id="onb-netcc-status"                    value={form.netcc_status}
                     onChange={(e) =>
                       setForm({ ...form, netcc_status: e.target.value as 'NOT_REGISTERED' | 'PENDING' | 'APPROVED' })
                     }

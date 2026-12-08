@@ -9,7 +9,7 @@ export interface SeoMeta {
 
 const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   '/': {
-    title: 'SolarOps AU — Battery-Job Compliance Evidence Packs for Australian Installers',
+    title: 'SolarOps AU — Battery-Job Evidence Packs for Installers',
     description:
       'Battery-job compliance evidence pack for Australian solar and battery installers, built and operated from India. DNSP and STC submission remain manual.',
   },
@@ -63,6 +63,11 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
     title: 'STC Calculator Worked Examples: Solar and Battery, Step by Step — SolarOps AU',
     description:
       'Worked solar and battery STC examples with the exact arithmetic: zone ratings, deeming years, battery factors and tapers, rounded down. Estimate only — verify in the REC Registry.',
+  },
+  '/guides/stc-agent-handoff-deep-dive': {
+    title: 'STC Agent Handoff Deep-Dive: From Evidence Pack to REC Registry Claim — SolarOps AU',
+    description:
+      'How an STC agent handoff works: the assignment form, the 12-month REC Registry deadline, what goes in the pack, and what SolarOps AU does not do.',
   },
   '/privacy': {
     title: 'Privacy Policy — SolarOps AU',

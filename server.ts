@@ -4,6 +4,7 @@ import path from 'path';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
 import { createApiRouter } from './server/routes.ts';
+import { isKnownSpaRoute } from './src/shared/spaRoutes.ts';
 import { ensurePrivateStorageBucket, getAdminClient, getSupabaseEnv } from './server/supabase.ts';
 import { seedOfficialReferenceDataIfEmpty } from './server/referenceSeed.ts';
 
@@ -96,8 +97,17 @@ export class ErrorOverlay extends HTMLElement {}
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    app.get('*', (req, res) => {
+      // Real 404, not a soft-404: unknown URLs must not return the home
+      // shell with a 200. Known SPA routes still get the shell (200) so
+      // the client router renders them; unknown paths get the same shell
+      // with a 404 status, so the client NotFoundPage renders and
+      // crawlers see a genuine 404.
+      if (isKnownSpaRoute(req.path)) {
+        res.sendFile(path.join(distDir, 'index.html'));
+      } else {
+        res.status(404).sendFile(path.join(distDir, 'index.html'));
+      }
     });
   }
 

@@ -15,7 +15,7 @@ const guideText = (slug: string) => {
 
 describe('STC calculator worked-examples guide', () => {
   it('exists with 6 sections and honest framing', () => {
-    expect(GUIDES).toHaveLength(7);
+    expect(GUIDES).toHaveLength(8);
     const g = guideBySlug('stc-calculator-worked-examples');
     expect(g).toBeDefined();
     expect(g!.sections).toHaveLength(6);
@@ -163,5 +163,50 @@ describe('improved guides carry verified facts only', () => {
     for (const f of ['src/shared/guides.ts', 'scripts/prerender-public.mjs', 'public/sitemap.xml']) {
       expect(read(f)).not.toContain('aggregateRating');
     }
+  });
+});
+
+describe('STC agent handoff deep-dive guide', () => {
+  it('exists with 6 sections, verified CER facts and labelled unknowns', () => {
+    const g = guideBySlug('stc-agent-handoff-deep-dive');
+    expect(g).toBeDefined();
+    expect(g!.sections).toHaveLength(6);
+    expect(g!.intro).toContain('NOT VERIFIED');
+    expect(g!.intro).toContain('REC Registry');
+    const text = guideText('stc-agent-handoff-deep-dive');
+    for (const line of [
+      'within 12 months of the installation date',
+      'within 8 weeks of the 12-month deadline',
+      'registered agent account',
+      'legal entity name on the assignment form must match the agent REC Registry account name',
+      'explicitly set out that the assignment covers both solar PV and solar batteries',
+      'time and date metadata and geolocation at the installation site',
+      'up to 5 years from the date of creation',
+      'Pay Per Job is $5 AUD per active job',
+      'does not send the pack, does not submit to the REC Registry',
+      'NOT VERIFIED — ask your agent',
+      'NOT VERIFIED — this guide does not state how long the CER or an agent takes to process a claim',
+    ]) expect(text).toContain(line);
+    // Worked counts quoted in the guide recompute from the repo calculator.
+    expect(calculatePublicBatteryStcs(13.5, '2026-12-08')?.stcCount).toBe(91);
+    expect(calculatePublicBatteryStcs(13.5, '2027-01-01')?.stcCount).toBe(76);
+    expect(text).toContain('$3,640 of cap value');
+    expect(text).toContain('$3,040');
+    expect(text).toContain('not a market price and not a guarantee');
+  });
+
+  it('is indexed: SEO, sitemap and prerender', () => {
+    const meta = seoForPath('/guides/stc-agent-handoff-deep-dive');
+    expect(meta.robots).toContain('index, follow');
+    expect(meta.canonical).toBe('https://www.ausolarops.website/guides/stc-agent-handoff-deep-dive');
+    const sitemap = read('public/sitemap.xml');
+    expect(sitemap).toContain('<loc>https://www.ausolarops.website/guides/stc-agent-handoff-deep-dive</loc>');
+    const blocks = sitemap.split('<url>').slice(1);
+    const block = blocks.find((x) => x.includes('/guides/stc-agent-handoff-deep-dive</loc>'));
+    expect(block?.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1]).toBe('2026-12-08');
+    const script = read('scripts/prerender-public.mjs');
+    expect(script).toContain("route: '/guides/stc-agent-handoff-deep-dive'");
+    expect(script).toContain('within 12 months of the installation date');
+    expect(script).toContain('STC Agent Handoff Deep-Dive');
   });
 });

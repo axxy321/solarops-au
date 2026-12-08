@@ -13,6 +13,58 @@ type AcceptancePayload = {
   alreadyAccepted?: boolean;
 };
 
+const snapObj = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+const snapStr = (o: Record<string, unknown> | null, key: string): string | null =>
+  o && typeof o[key] === 'string' && (o[key] as string).trim() ? (o[key] as string) : null;
+const snapNum = (o: Record<string, unknown> | null, key: string): number | null =>
+  o && typeof o[key] === 'number' && Number.isFinite(o[key] as number) ? (o[key] as number) : null;
+const aud = (n: number | null): string | null =>
+  n === null ? null : new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(n);
+
+/**
+ * Human-readable rows for the acceptance snapshot. The raw JSON below is
+ * still the exact document that was hashed — this summary only restates
+ * its key figures in plain language so a customer does not have to read
+ * raw JSON to know what they are accepting. Only fields present in the
+ * snapshot are shown (quote and contract snapshots differ).
+ */
+export function snapshotSummaryRows(snapshot: Record<string, unknown>): Array<{ label: string; value: string }> {
+  const rows: Array<{ label: string; value: string }> = [];
+  const company = snapObj(snapshot.company);
+  const job = snapObj(snapshot.job);
+  const customer = snapObj(snapshot.customer);
+  const quote = snapObj(snapshot.quote);
+  const contract = snapObj(snapshot.contract);
+  const companyName = snapStr(company, 'name');
+  const companyAbn = snapStr(company, 'abn');
+  if (companyName) rows.push({ label: 'Company', value: companyAbn ? `${companyName} (ABN ${companyAbn})` : companyName });
+  const siteParts = [snapStr(job, 'siteAddress'), snapStr(job, 'suburb'), snapStr(job, 'state'), snapStr(job, 'postcode')].filter(Boolean);
+  if (siteParts.length > 0) rows.push({ label: 'Site', value: siteParts.join(', ') });
+  const customerName = snapStr(customer, 'name');
+  const customerEmail = snapStr(customer, 'email');
+  if (customerName) rows.push({ label: 'Customer', value: customerEmail ? `${customerName} (${customerEmail})` : customerName });
+  const systemKw = snapNum(quote, 'systemKw');
+  if (systemKw !== null) rows.push({ label: 'System size', value: `${systemKw} kW` });
+  const totalPayable = aud(snapNum(quote, 'totalPayableAud'));
+  if (totalPayable) rows.push({ label: 'Total payable', value: totalPayable });
+  const stcCount = snapNum(quote, 'stcCount');
+  const batteryStcCount = snapNum(quote, 'batteryStcCount');
+  if (stcCount !== null) {
+    rows.push({
+      label: 'STCs',
+      value: batteryStcCount !== null ? `${stcCount} solar + ${batteryStcCount} battery` : `${stcCount}`,
+    });
+  }
+  const validUntil = snapStr(quote, 'validUntil');
+  if (validUntil) rows.push({ label: 'Quote valid until', value: validUntil });
+  const deposit = aud(snapNum(contract, 'depositAmountAud'));
+  if (deposit) rows.push({ label: 'Deposit', value: deposit });
+  const termsVersion = snapStr(contract, 'termsVersion');
+  if (termsVersion) rows.push({ label: 'Terms version', value: termsVersion });
+  return rows;
+}
+
 export const AcceptancePage: React.FC = () => {
   const { token } = useParams();
   const [data, setData] = useState<AcceptancePayload | null>(null);
@@ -69,22 +121,52 @@ export const AcceptancePage: React.FC = () => {
               <div><dt className="font-semibold text-slate-500">Link expires</dt><dd>{formatDateTimeAU(data.expiresAt)}</dd></div>
             </dl>
             <section className="mt-6 rounded-xl bg-slate-50 p-4">
-              <h2 className="text-sm font-bold text-[#0B1F3A]">Exact snapshot you are accepting</h2>
-              <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-700">{JSON.stringify(data.snapshot, null, 2)}</pre>
-              <p className="mt-3 break-all text-xs text-slate-500">Snapshot SHA-256: {data.snapshotHash}</p>
+              <h2 className="text-sm font-bold text-[#0B1F3A]">What you are accepting</h2>
+              {snapshotSummaryRows(data.snapshot).length > 0 ? (
+                <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                  {snapshotSummaryRows(data.snapshot).map((row) => (
+                    <div key={row.label}>
+                      <dt className="font-semibold text-slate-500">{row.label}</dt>
+                      <dd className="text-slate-800">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <p className="mt-2 text-sm text-slate-600">
+                  The exact document is shown below as it was recorded.
+                </p>
+              )}
+              <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                Check the figures above against the quote or contract you received. If anything
+                differs, do not accept — contact the installer first.
+              </p>
             </section>
+            <details open className="mt-6 rounded-xl bg-slate-50 p-4">
+              <summary className="cursor-pointer text-sm font-bold text-[#0B1F3A]">
+                Exact snapshot you are accepting (JSON)
+              </summary>
+              <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                This is the exact document that was hashed when the link was created. Your
+                acceptance is recorded against the hash below, so the document cannot be
+                changed after you accept without the hash changing.
+              </p>
+              <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-700">{JSON.stringify(data.snapshot, null, 2)}</pre>
+              <p className="mt-3 text-xs text-slate-500">
+                Snapshot SHA-256: <code className="break-all font-mono text-slate-700">{data.snapshotHash}</code>
+              </p>
+            </details>
             {data.alreadyAccepted ? (
               <p className="mt-6 text-sm font-semibold text-emerald-700">This document has already been accepted.</p>
             ) : (
               <form onSubmit={submit} className="mt-6 space-y-4">
-                <label className="block text-sm font-semibold">Full legal name
-                  <input required className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={form.signer_name} onChange={(e) => setForm({ ...form, signer_name: e.target.value })} />
+                <label htmlFor="accept-signer-name" className="block text-sm font-semibold">Full legal name
+                  <input id="accept-signer-name" required className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={form.signer_name} onChange={(e) => setForm({ ...form, signer_name: e.target.value })} />
                 </label>
-                <label className="block text-sm font-semibold">Email
-                  <input required type="email" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={form.signer_email} onChange={(e) => setForm({ ...form, signer_email: e.target.value })} />
+                <label htmlFor="accept-signer-email" className="block text-sm font-semibold">Email
+                  <input id="accept-signer-email" required type="email" className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2" value={form.signer_email} onChange={(e) => setForm({ ...form, signer_email: e.target.value })} />
                 </label>
-                <label className="flex gap-3 text-sm text-slate-700">
-                  <input required type="checkbox" checked={form.consent_checked} onChange={(e) => setForm({ ...form, consent_checked: e.target.checked })} />
+                <label htmlFor="accept-consent" className="flex gap-3 text-sm text-slate-700">
+                  <input id="accept-consent" required type="checkbox" checked={form.consent_checked} onChange={(e) => setForm({ ...form, consent_checked: e.target.checked })} />
                   <span>I have reviewed the exact snapshot above and accept it. I understand my name, email, time, IP address and browser details will be recorded as acceptance evidence.</span>
                 </label>
                 <button disabled={busy} className="rounded-md bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">

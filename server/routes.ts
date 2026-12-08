@@ -707,13 +707,26 @@ export function createApiRouter(): Router {
       db = 'not_configured';
     }
     const ok = db === 'connected';
+    const cfg = getPublicAppConfig();
     res.status(ok ? 200 : 503).json({
       ok,
       status: ok ? 'ok' : 'degraded',
       db,
       service: 'SolarOps AU',
       time: new Date().toISOString(),
-      config: getPublicAppConfig(),
+      // Explicit integration readiness (booleans only, no keys): operators
+      // and monitors should not have to dig through the config blob to
+      // tell which optional integrations are configured.
+      integrations: {
+        supabase: cfg.supabaseConfigured,
+        paddle: cfg.paddleConfigured,
+        email: cfg.emailConfigured,
+        smtp: cfg.smtpConfigured,
+        resend: cfg.resendConfigured,
+        xero: cfg.xeroConfigured,
+        ai: cfg.aiConfigured,
+      },
+      config: cfg,
     });
   });
 

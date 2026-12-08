@@ -97,7 +97,7 @@ describe('new guides', () => {
       expect(g!.title.length).toBeGreaterThan(10);
       expect(g!.description.length).toBeGreaterThan(10);
     }
-    expect(GUIDES).toHaveLength(7);
+    expect(GUIDES).toHaveLength(8);
   });
 
   it('step-down guide carries the brief figures and the certification-date rule', () => {
@@ -150,7 +150,7 @@ describe('calculator + new guides SEO and sitemap', () => {
 
   it('sitemap lists the calculator and new guides with lastmod 2026-12-08', () => {
     const sitemap = read('public/sitemap.xml');
-    for (const u of ['/calculator', '/guides/jan-2027-battery-rebate-step-down', '/guides/nsw-cer-installer-portal-csip-aus', '/guides/stc-claim-pre-lodgement-checklist']) {
+    for (const u of ['/calculator', '/guides/jan-2027-battery-rebate-step-down', '/guides/nsw-cer-installer-portal-csip-aus', '/guides/stc-claim-pre-lodgement-checklist', '/guides/stc-agent-handoff-deep-dive']) {
       expect(sitemap).toContain(`<loc>https://www.ausolarops.website${u}</loc>`);
     }
     const blocks = sitemap.split('<url>').slice(1);
@@ -162,13 +162,14 @@ describe('calculator + new guides SEO and sitemap', () => {
     expect(lastmodFor('/guides/jan-2027-battery-rebate-step-down')).toBe('2026-12-08');
     expect(lastmodFor('/guides/nsw-cer-installer-portal-csip-aus')).toBe('2026-12-08');
     expect(lastmodFor('/guides/stc-claim-pre-lodgement-checklist')).toBe('2026-12-08');
+    expect(lastmodFor('/guides/stc-agent-handoff-deep-dive')).toBe('2026-12-08');
     expect(lastmodFor('/')).toBe('2026-12-08');
     expect(lastmodFor('/guides')).toBe('2026-12-08');
   });
 
   it('prerender covers the calculator and new guides, with FAQ JSON-LD for the calculator', () => {
     const script = read('scripts/prerender-public.mjs');
-    for (const r of ["route: '/calculator'", "route: '/guides/jan-2027-battery-rebate-step-down'", "route: '/guides/nsw-cer-installer-portal-csip-aus'", "route: '/guides/stc-claim-pre-lodgement-checklist'"]) {
+    for (const r of ["route: '/calculator'", "route: '/guides/jan-2027-battery-rebate-step-down'", "route: '/guides/nsw-cer-installer-portal-csip-aus'", "route: '/guides/stc-claim-pre-lodgement-checklist'", "route: '/guides/stc-agent-handoff-deep-dive'"]) {
       expect(script).toContain(r);
     }
     expect(script).toContain("p.route === '/calculator'");

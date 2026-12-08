@@ -41,8 +41,96 @@
       "destination": "/guides/:slug/index.html"
     },
     {
-      "destination": "/index.html",
-      "source": "/(.*)"
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/reference",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/onboarding",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/jobs",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/jobs/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/customers",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/quotes",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/dnsps",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/installs",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/stc",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/handovers",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/invoices",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/service",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/complaints",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/operations",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/growth",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/settings",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/calculator",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/accept/:token",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portal/:token",
+      "destination": "/index.html"
     }
   ],
   "headers": [
