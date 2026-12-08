@@ -104,7 +104,7 @@
 - Snapshot-push to `axxy321/solarops-au` (main) with message "Round 23:
   seed/STC Trust/Calculator match Round 22 corrections (Ausgrid 10/30,
   zone ratings 2020-01-01, $40 ex GST), migration 006, 15 new leads".
-  Commit TBD.
+  Commit `74c9442699d946bbb9a1c5cc0607836c3a09451b`.
 
 ## Known follow-ups (not in this round's scope)
 
