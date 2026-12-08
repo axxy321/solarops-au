@@ -34,7 +34,7 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
   },
   '/guides': {
     title: 'Solar and Battery Installer Guides — SolarOps AU',
-    description: 'Practical checklists for Australian solar and battery installers: battery STC evidence, CER photo labelling and DNSP tracking. Submissions stay manual.',
+    description: 'Practical checklists for Australian solar and battery installers: STC evidence, photo labelling, DNSP and Victoria rebate stacking. Submissions stay manual.',
   },
   '/guides/battery-stc-evidence-checklist': {
     title: 'Battery STC Evidence Checklist — SolarOps AU',
@@ -72,6 +72,11 @@ const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
     title: 'STC Agent Handoff Deep-Dive — SolarOps AU',
     description:
       'How an STC agent handoff works: the assignment form, the 12-month REC Registry deadline, what goes in the pack, and what SolarOps AU does not do.',
+  },
+  '/guides/victoria-solar-battery-rebate-stacking': {
+    title: 'Victoria Solar and Battery Rebate Stacking — SolarOps AU',
+    description:
+      'Victoria solar and battery incentives in 2026: Solar Homes $1,400 panel rebate and loan, federal solar STCs and battery STCs — and what does not stack.',
   },
   '/privacy': {
     title: 'Privacy Policy — SolarOps AU',

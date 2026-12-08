@@ -15,7 +15,7 @@ const guideText = (slug: string) => {
 
 describe('STC calculator worked-examples guide', () => {
   it('exists with 6 sections and honest framing', () => {
-    expect(GUIDES).toHaveLength(8);
+    expect(GUIDES).toHaveLength(9);
     const g = guideBySlug('stc-calculator-worked-examples');
     expect(g).toBeDefined();
     expect(g!.sections).toHaveLength(6);

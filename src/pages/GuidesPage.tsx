@@ -3,6 +3,17 @@ import { Link, useParams } from 'react-router-dom';
 import { Logo } from '../components/Logo.tsx';
 import { SkipLink } from '../components/SkipLink.tsx';
 import { GUIDES, guideBySlug } from '../shared/guides.ts';
+import { seoForPath } from '../lib/seo.ts';
+
+// Guide dateModified is ISO (YYYY-MM-DD) in seo.ts; readers see a plain
+// date, e.g. "8 December 2026". Same source as the sitemap lastmod and
+// the Article JSON-LD, so the visible dateline cannot drift from them.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function formatModified(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d || m < 1 || m > 12) return iso;
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
 
 const Shell: React.FC<{children: React.ReactNode}> = ({children}) => (
  <div className="min-h-screen bg-white text-slate-900">
@@ -38,11 +49,13 @@ export const GuidePage: React.FC = () => {
  const { slug = '' } = useParams();
  const guide = guideBySlug(slug);
  if (!guide) return <Shell><h1 className="text-3xl font-bold text-[#0B1F3A]">Guide not found</h1><p className="mt-4 text-slate-600"><Link className="font-semibold underline" to="/guides">Browse all installer guides</Link></p></Shell>;
+ const meta = seoForPath(`/guides/${slug}`);
  return (
   <Shell>
    <p className="text-xs font-semibold text-amber-700"><Link to="/guides">Installer guides</Link></p>
    <h1 className="mt-2 max-w-3xl text-3xl font-bold tracking-tight text-[#0B1F3A]">{guide.title}</h1>
    <p className="mt-4 max-w-3xl leading-relaxed text-slate-600">{guide.intro}</p>
+   {meta.dateModified ? <p className="mt-3 text-xs font-medium text-slate-500">Last updated {formatModified(meta.dateModified)} — verify current CER and Solar Victoria rules before relying on this guide.</p> : null}
    {guide.sections.map(s => (
     <section key={s.heading} className="mt-10 border-t border-slate-200 pt-8">
      <h2 className="text-xl font-bold text-[#0B1F3A]">{s.heading}</h2>

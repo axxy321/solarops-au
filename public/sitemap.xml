@@ -120,4 +120,12 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+  <url>
+    <loc>https://www.ausolarops.website/guides/victoria-solar-battery-rebate-stacking</loc>
+    <xhtml:link rel="alternate" hreflang="en-AU" href="https://www.ausolarops.website/guides/victoria-solar-battery-rebate-stacking"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.ausolarops.website/guides/victoria-solar-battery-rebate-stacking"/>
+    <lastmod>2026-12-08</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
 </urlset>

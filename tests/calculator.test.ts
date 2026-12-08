@@ -97,7 +97,7 @@ describe('new guides', () => {
       expect(g!.title.length).toBeGreaterThan(10);
       expect(g!.description.length).toBeGreaterThan(10);
     }
-    expect(GUIDES).toHaveLength(8);
+    expect(GUIDES).toHaveLength(9);
   });
 
   it('step-down guide carries the brief figures and the certification-date rule', () => {

@@ -155,7 +155,7 @@ describe('SEO', () => {
     for (const p of PRERENDER_PAGES as Array<{ route: string; title: string }>) {
       expect(p.title.length, `${p.route} title`).toBeLessThanOrEqual(60);
     }
-    for (const route of ['/', '/manual', '/stc-trust', '/calculator', '/guides', '/guides/battery-stc-evidence-checklist', '/guides/cer-photo-labelling-guide', '/guides/dnsp-tracking-guide', '/guides/jan-2027-battery-rebate-step-down', '/guides/nsw-cer-installer-portal-csip-aus', '/guides/stc-claim-pre-lodgement-checklist', '/guides/stc-calculator-worked-examples', '/guides/stc-agent-handoff-deep-dive', '/privacy', '/terms']) {
+    for (const route of ['/', '/manual', '/stc-trust', '/calculator', '/guides', '/guides/battery-stc-evidence-checklist', '/guides/cer-photo-labelling-guide', '/guides/dnsp-tracking-guide', '/guides/jan-2027-battery-rebate-step-down', '/guides/nsw-cer-installer-portal-csip-aus', '/guides/stc-claim-pre-lodgement-checklist', '/guides/stc-calculator-worked-examples', '/guides/stc-agent-handoff-deep-dive', '/guides/victoria-solar-battery-rebate-stacking', '/privacy', '/terms']) {
       expect(seoForPath(route).title.length, `${route} SPA title`).toBeLessThanOrEqual(60);
     }
   });
