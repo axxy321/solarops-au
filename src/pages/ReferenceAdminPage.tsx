@@ -36,11 +36,16 @@ export const ReferenceAdminPage: React.FC = () => {
   const [dnspDrafts, setDnspDrafts] = useState<Record<string, { single: number; three: number }>>({});
 
   // Quick-add / update forms
+  // New zone rules take effect from the day they are entered, so the
+  // prefill is today — the same default the battery-factor form uses.
+  // It must NOT be 2026-01-01: the CER zone ratings in force are
+  // effective 2020-01-01 (unchanged since, see migration 006), and a
+  // 2026-01-01 prefill implied the ratings started in 2026.
   const [zoneForm, setZoneForm] = useState({
     postcode_prefix_or_state: '',
     zone: 3,
     rating: 1.382,
-    effective_from: '2026-01-01',
+    effective_from: new Date().toISOString().slice(0, 10),
   });
   const [deemingForm, setDeemingForm] = useState({
     install_year: 2031,
@@ -79,7 +84,7 @@ export const ReferenceAdminPage: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ ...zoneForm, zone: Number(zoneForm.zone), rating: Number(zoneForm.rating) }),
       });
-      setZoneForm({ postcode_prefix_or_state: '', zone: 3, rating: 1.382, effective_from: '2026-01-01' });
+      setZoneForm({ postcode_prefix_or_state: '', zone: 3, rating: 1.382, effective_from: new Date().toISOString().slice(0, 10) });
       await load();
       setNotice('Zone rating row added and audited.');
     } catch (err) {
