@@ -61,6 +61,15 @@ export const GuidePage: React.FC = () => {
      <h2 className="text-xl font-bold text-[#0B1F3A]">{s.heading}</h2>
      <ul className="mt-4 list-disc space-y-3 pl-6 text-sm leading-relaxed text-slate-700">{s.points.map(p => <li key={p}>{p}</li>)}</ul>
     </section>))}
+   {guide.sources.length > 0 ? (
+    <section aria-labelledby="official-sources" className="mt-12 border-t border-slate-200 pt-8">
+     <h2 id="official-sources" className="text-xl font-bold text-[#0B1F3A]">Official sources</h2>
+     <p className="mt-2 text-sm leading-relaxed text-slate-600">Verify the current rules at the official source before relying on this guide — these links open in a new tab.</p>
+     <ul className="mt-4 space-y-3 text-sm leading-relaxed">
+      {guide.sources.map(s => (
+       <li key={s.url}><a className="font-semibold text-[#0B1F3A] underline underline-offset-4" href={s.url} target="_blank" rel="noreferrer">{s.label}</a></li>))}
+     </ul>
+    </section>) : null}
    {guide.related.length > 0 ? (
     <section aria-labelledby="related-guides" className="mt-12 border-t border-slate-200 pt-8">
      <h2 id="related-guides" className="text-xl font-bold text-[#0B1F3A]">Related guides</h2>

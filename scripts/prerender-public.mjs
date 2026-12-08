@@ -32,7 +32,7 @@ const SKIP_LINK = `<a href="#main-content" class="skip-link">Skip to main conten
 // sections) lets the prerendered table of contents link to each section.
 const page = (h1, intro, sections, dateline) =>
   `${SKIP_LINK}${NAV}<main id="main-content"><h1>${esc(h1)}</h1><p>${esc(intro)}</p>${dateline ? `<p>Last updated ${esc(dateline)}.</p>` : ''}` +
-  sections.map(([h, pts, id]) => `<section${id ? ` id="${esc(id)}"` : ''}><h2>${esc(h)}</h2><ul>${pts.map((p) => Array.isArray(p) ? `<li><a href="${esc(p[1])}">${esc(p[0])}</a></li>` : `<li>${esc(p)}</li>`).join('')}</ul></section>`).join('') +
+  sections.map(([h, pts, id]) => `<section${id ? ` id="${esc(id)}"` : ''}><h2>${esc(h)}</h2><ul>${pts.map((p) => Array.isArray(p) ? `<li><a href="${esc(p[1])}"${p[1].startsWith('http') ? ' target="_blank" rel="noreferrer"' : ''}>${esc(p[0])}</a></li>` : `<li>${esc(p)}</li>`).join('')}</ul></section>`).join('') +
   `</main>${FOOT}`;
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -58,6 +58,10 @@ function tieredBatteryStcs(usableKwh, factor) {
 function guideEntry(g) {
   const meta = seoForPath(`/guides/${g.slug}`);
   const sections = g.sections.map((s) => [s.heading, s.points]);
+  // Official sources (Round 28) sit between the last content section
+  // and Related guides, so Related stays the final section (Round 24
+  // structural guard) and the prerender matches the React page order.
+  sections.push(['Official sources', g.sources.map((s) => [s.label, s.url])]);
   sections.push(['Related guides', g.related.map((slug) => {
     const rel = guideBySlug(slug);
     return [rel.title, `/guides/${rel.slug}`];
