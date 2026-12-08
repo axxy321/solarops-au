@@ -19,10 +19,14 @@ describe('top improvements',()=>{
    expect(read('src/pages/LandingPage.tsx')).toContain('to="/guides"');
    const all=JSON.stringify(GUIDES); expect(all).toContain('does not auto-submit'); expect(all).not.toMatch(/guarantee[sd]? (CER )?acceptance(?!.*cannot)/i);
  });
- it('prerender script covers public pages and build runs it',()=>{
-   const s=read('scripts/prerender-public.mjs');
+ it('prerender script covers public pages and build runs it',async ()=>{
+   // Round 27: guide/manual/stc-trust entries are generated, so route
+   // coverage is asserted on the generated pages, not script literals.
+   const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+   const routes=(PRERENDER_PAGES as Array<{route:string}>).map(p=>p.route);
    for(const r of ['/','/manual','/stc-trust','/privacy','/terms','/guides',...GUIDES.map(g=>`/guides/${g.slug}`)])
-     expect(s).toContain(`route: '${r}'`);
+     expect(routes).toContain(r);
+   const s=read('scripts/prerender-public.mjs');
    expect(s).toContain('data-prerendered'); expect(s).toContain('operated from India');
    expect(JSON.parse(read('package.json')).scripts.build).toContain('prerender-public.mjs');
    const rewrites=JSON.parse(read('vercel.json')).rewrites.map((r:any)=>r.source);

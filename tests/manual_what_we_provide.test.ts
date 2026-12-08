@@ -16,7 +16,11 @@ describe('what we provide + manual', () => {
     const titles = MANUAL_SECTIONS.map((s) => s.title).join(' ');
     for (const text of ['trial and ABN','Company setup','Team and roles','Customer, lead and job','Survey, design, quote','Contract and DNSP','Schedule, install, photos','STC pack','Handover, invoices','Service, warranty','Billing and plans','Reports, import and export']) expect(titles).toContain(text);
     const manual = await read('src/pages/ManualPage.tsx');
-    for (const text of ['does not auto-submit to CER','14-day trial','ABN Lookup','Xero','Paddle','built and operated from India']) expect(manual).toContain(text);
+    for (const text of ['does not auto-submit to CER','built and operated from India']) expect(manual).toContain(text);
+    // Round 27: section steps live in src/shared/manualSections.ts (the
+    // prerender script generates /manual from the same data).
+    const sections = await read('src/shared/manualSections.ts');
+    for (const text of ['14-day trial','ABN Lookup','Xero','Paddle']) expect(sections).toContain(text);
     expect(manual).not.toMatch(/Ankur|Vishwakarma/);
   });
   it('manual route registered in all auth trees and app nav', async () => {

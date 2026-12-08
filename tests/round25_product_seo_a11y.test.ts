@@ -28,16 +28,11 @@ function sitemapUrls(): Array<{ loc: string; lastmod: string }> {
   return out;
 }
 
-function prerenderRoutes(): Array<{ route: string; dateModified?: string }> {
-  const script = read('scripts/prerender-public.mjs');
-  const out: Array<{ route: string; dateModified?: string }> = [];
-  for (const m of script.matchAll(/\{ route: '([^']+)'/g)) {
-    const start = m.index!;
-    const next = script.indexOf('{ route: ', start + 10);
-    const block = next === -1 ? script.slice(start) : script.slice(start, next);
-    out.push({ route: m[1], dateModified: block.match(/dateModified: '([^']+)'/)?.[1] });
-  }
-  return out;
+// Round 27: guide/manual/stc-trust entries are generated, so read the
+// generated pages (what ships), not route literals in the script.
+async function prerenderRoutes(): Promise<Array<{ route: string; dateModified?: string }>> {
+  const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+  return PRERENDER_PAGES as Array<{ route: string; dateModified?: string }>;
 }
 
 // Round 25 — product/SEO/a11y: (1) the Reference admin new-zone form no
@@ -107,8 +102,8 @@ describe('Round 25 — sitemap / prerender / seo parity', () => {
     for (const p of paths) expect(isKnownSpaRoute(p), p).toBe(true);
   });
 
-  it('prerender covers exactly the public routes', () => {
-    const routes = prerenderRoutes().map((r) => r.route);
+  it('prerender covers exactly the public routes', async () => {
+    const routes = (await prerenderRoutes()).map((r) => r.route);
     expect(routes).toHaveLength(PUBLIC_ROUTES.length);
     expect([...routes].sort()).toEqual([...PUBLIC_ROUTES].sort());
     expect(new Set(routes).size).toBe(routes.length);
@@ -124,9 +119,9 @@ describe('Round 25 — sitemap / prerender / seo parity', () => {
     }
   });
 
-  it('guide lastmod dates match the prerender dateModified and seo dateModified', () => {
+  it('guide lastmod dates match the prerender dateModified and seo dateModified', async () => {
     const sitemap = new Map(sitemapUrls().map((u) => [u.loc.replace(SITE_URL, '') || '/', u.lastmod]));
-    const prerender = new Map(prerenderRoutes().map((r) => [r.route, r.dateModified]));
+    const prerender = new Map((await prerenderRoutes()).map((r) => [r.route, r.dateModified]));
     for (const g of GUIDES) {
       const route = `/guides/${g.slug}`;
       expect(sitemap.get(route), route).toBe('2026-12-08');

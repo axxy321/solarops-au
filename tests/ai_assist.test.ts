@@ -149,7 +149,10 @@ describe('routes and copy wiring', () => {
 
   it('landing and manual describe AI assist honestly', () => {
     const landing = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/LandingPage.tsx'), 'utf-8');
-    const manual = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/ManualPage.tsx'), 'utf-8');
+    // Round 27: manual section copy lives in src/shared/manualSections.ts
+    // (ManualPage.tsx renders it); check both files.
+    const manual = fs.readFileSync(path.resolve(process.cwd(), 'src/pages/ManualPage.tsx'), 'utf-8')
+      + fs.readFileSync(path.resolve(process.cwd(), 'src/shared/manualSections.ts'), 'utf-8');
     expect(landing).toContain('AI evidence-photo QC assist');
     expect(landing).toContain('never auto-approves STC claims');
     expect(manual).toContain('AI assist');

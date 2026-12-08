@@ -310,9 +310,11 @@ describe('Round 26 — SEO parity re-check (Round 25 lock still holds)', () => {
     expect(locs.sort()).toEqual(PUBLIC_ROUTES.map((r) => `${SITE_URL}${r}`).sort());
   });
 
-  it('prerender covers exactly the same 16 routes', () => {
-    const script = read('scripts/prerender-public.mjs');
-    const routes = [...script.matchAll(/\{ route: '([^']+)'/g)].map((m) => m[1]);
+  it('prerender covers exactly the same 16 routes', async () => {
+    // Round 27: guide/manual/stc-trust entries are generated, so read the
+    // generated pages, not route literals in the script.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const routes = (PRERENDER_PAGES as Array<{ route: string }>).map((p) => p.route);
     expect(routes.sort()).toEqual([...PUBLIC_ROUTES].sort());
   });
 
@@ -327,14 +329,18 @@ describe('Round 26 — SEO parity re-check (Round 25 lock still holds)', () => {
     }
   });
 
-  it('guide lastmods still match the prerender dateModified', () => {
+  it('guide lastmods still match the prerender dateModified', async () => {
     const sitemap = read('public/sitemap.xml');
     for (const guide of GUIDES) {
       const block = sitemap.split(`<loc>${SITE_URL}/guides/${guide.slug}</loc>`)[1];
       expect(block, `sitemap entry for ${guide.slug}`).toBeDefined();
       expect(block.split('</url>')[0]).toContain('<lastmod>2026-12-08</lastmod>');
     }
-    const script = read('scripts/prerender-public.mjs');
-    expect(script.match(/dateModified: '2026-12-08'/g)?.length).toBe(GUIDES.length);
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const guides = (PRERENDER_PAGES as Array<{ route: string; dateModified?: string }>).filter((p) =>
+      p.route.startsWith('/guides/'),
+    );
+    expect(guides).toHaveLength(GUIDES.length);
+    for (const g of guides) expect(g.dateModified).toBe('2026-12-08');
   });
 });

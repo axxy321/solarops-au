@@ -74,7 +74,7 @@ describe('STC calculator worked-examples guide', () => {
     expect(text).toContain('not a market price and not a guarantee');
   });
 
-  it('is indexed: SEO, sitemap and prerender', () => {
+  it('is indexed: SEO, sitemap and prerender', async () => {
     const meta = seoForPath('/guides/stc-calculator-worked-examples');
     expect(meta.robots).toContain('index, follow');
     expect(meta.canonical).toBe('https://www.ausolarops.website/guides/stc-calculator-worked-examples');
@@ -83,9 +83,13 @@ describe('STC calculator worked-examples guide', () => {
     const blocks = sitemap.split('<url>').slice(1);
     const block = blocks.find((x) => x.includes('/guides/stc-calculator-worked-examples</loc>'));
     expect(block?.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1]).toBe('2026-12-08');
-    const script = read('scripts/prerender-public.mjs');
-    expect(script).toContain("route: '/guides/stc-calculator-worked-examples'");
-    expect(script).toContain('Zone 1: floor(6.6 × 1.622 × 5) = 53 STCs; Zone 2: 50 STCs; Zone 3: 45 STCs; Zone 4: 39 STCs');
+    // Round 27: guide bodies are generated from guides.ts, so assert on the
+    // generated page (guides.ts wording), not the script source.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const pages = PRERENDER_PAGES as Array<{ route: string; body: string }>;
+    const body = pages.find((x) => x.route === '/guides/stc-calculator-worked-examples')!.body;
+    expect(body).toContain('Zone 1: floor(6.6 × 1.622 × 5) = floor(53.526) = 53 STCs');
+    expect(body).toContain('Zone 3: floor(6.6 × 1.382 × 5) = floor(45.606) = 45 STCs');
     // Nav: guides hub renders from GUIDES, calculator + STC-trust link to it.
     expect(read('src/pages/CalculatorPage.tsx')).toContain('to="/guides/stc-calculator-worked-examples"');
     expect(read('src/pages/StcTrustPage.tsx')).toContain('to="/guides/stc-calculator-worked-examples"');
@@ -198,7 +202,7 @@ describe('STC agent handoff deep-dive guide', () => {
     expect(text).toContain('not a market price and not a guarantee');
   });
 
-  it('is indexed: SEO, sitemap and prerender', () => {
+  it('is indexed: SEO, sitemap and prerender', async () => {
     const meta = seoForPath('/guides/stc-agent-handoff-deep-dive');
     expect(meta.robots).toContain('index, follow');
     expect(meta.canonical).toBe('https://www.ausolarops.website/guides/stc-agent-handoff-deep-dive');
@@ -207,9 +211,12 @@ describe('STC agent handoff deep-dive guide', () => {
     const blocks = sitemap.split('<url>').slice(1);
     const block = blocks.find((x) => x.includes('/guides/stc-agent-handoff-deep-dive</loc>'));
     expect(block?.match(/<lastmod>([^<]+)<\/lastmod>/)?.[1]).toBe('2026-12-08');
-    const script = read('scripts/prerender-public.mjs');
-    expect(script).toContain("route: '/guides/stc-agent-handoff-deep-dive'");
-    expect(script).toContain('within 12 months of the installation date');
-    expect(script).toContain('STC Agent Handoff Deep-Dive');
+    // Round 27: guide bodies are generated from guides.ts, so assert on the
+    // generated page (guides.ts wording), not the script source.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const pages = PRERENDER_PAGES as Array<{ route: string; body: string }>;
+    const body = pages.find((x) => x.route === '/guides/stc-agent-handoff-deep-dive')!.body;
+    expect(body).toContain('within 12 months of the installation date');
+    expect(body).toContain('STC Agent Handoff Deep-Dive');
   });
 });

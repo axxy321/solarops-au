@@ -89,17 +89,21 @@ describe('round 12: thinnest guides expanded (no thin ~170-word pages)', () => {
     }
   });
 
-  it('the two thinnest guides gained a real section each', () => {
+  it('the two thinnest guides gained a real section each', async () => {
     const photo = GUIDES.find((g) => g.slug === 'cer-photo-labelling-guide')!;
     expect(photo.sections).toHaveLength(5);
     expect(photo.sections.map((s) => s.heading)).toContain('Check the set on the job record before sign-off');
     const dnsp = GUIDES.find((g) => g.slug === 'dnsp-tracking-guide')!;
     expect(dnsp.sections).toHaveLength(5);
     expect(dnsp.sections.map((s) => s.heading)).toContain('When the DNSP asks for more information');
-    // Prerendered static copy carries the new sections too (crawlers read it).
-    const prerender = read('scripts/prerender-public.mjs');
-    expect(prerender).toContain('Check the set on the job record before sign-off');
-    expect(prerender).toContain('When the DNSP asks for more information');
+    // Prerendered static copy carries the new sections too (crawlers read
+    // it). Round 27: guide bodies are generated from guides.ts, so assert
+    // on the generated pages, not the script source.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const pages = PRERENDER_PAGES as Array<{ route: string; body: string }>;
+    const body = (slug: string) => pages.find((x) => x.route === `/guides/${slug}`)!.body;
+    expect(body('cer-photo-labelling-guide')).toContain('Check the set on the job record before sign-off');
+    expect(body('dnsp-tracking-guide')).toContain('When the DNSP asks for more information');
   });
 });
 

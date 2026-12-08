@@ -1,3 +1,5 @@
+import { GUIDE_DATE_MODIFIED } from '../shared/guides.ts';
+
 export const SITE_URL = 'https://www.ausolarops.website';
 
 export interface SeoMeta {
@@ -94,15 +96,16 @@ export function seoForPath(pathname: string): SeoMeta {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const page = PUBLIC_PAGES[path];
   if (page) {
-    // Guide dates live in scripts/prerender-public.mjs; every guide there
-    // carries dateModified 2026-12-08, matching the sitemap lastmod.
+    // Guide dates come from the single GUIDE_DATE_MODIFIED constant in
+    // guides.ts (Round 27) — the same date the prerender script and the
+    // sitemap lastmod use, so the three cannot drift apart.
     const isGuide = path.startsWith('/guides/');
     return {
       ...page,
       canonical: `${SITE_URL}${path === '/' ? '/' : path}`,
       robots: 'index, follow, max-image-preview:large, max-snippet:-1',
       ogType: isGuide ? 'article' : 'website',
-      ...(isGuide ? { dateModified: '2026-12-08' } : {}),
+      ...(isGuide ? { dateModified: GUIDE_DATE_MODIFIED } : {}),
     };
   }
   // Login, admin, workspace, acceptance and customer-portal routes are private.

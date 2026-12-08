@@ -1,4 +1,13 @@
 export interface Guide { slug: string; title: string; description: string; intro: string; related: string[]; sections: Array<{heading:string; points:string[]}>; }
+
+/**
+ * Single source for the guide last-modified date. seo.ts (dateModified),
+ * the prerender script (dateModified + visible dateline) and the sitemap
+ * lastmod must all agree; a future guide-content change bumps this one
+ * constant instead of three files. Round 27.
+ */
+export const GUIDE_DATE_MODIFIED = '2026-12-08';
+
 export const GUIDES: Guide[] = [
  { slug:'battery-stc-evidence-checklist', title:'Battery STC Evidence Checklist',
    description:'A practical checklist for assembling battery STC evidence: photos, serials, documents and sign-off, with manual submission notes.',

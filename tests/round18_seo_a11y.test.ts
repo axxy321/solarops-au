@@ -30,15 +30,17 @@ describe('Round 18 — guide og:type / modified dates', () => {
     expect(seoForPath('/login').robots).toBe('noindex, nofollow');
   });
 
-  it('prerender: all 9 guide entries carry an explicit dateModified 2026-12-08', () => {
-    const script = read('scripts/prerender-public.mjs');
-    const guideRoutes = [...script.matchAll(/route: '\/guides\/[^']+'/g)];
+  it('prerender: all 9 guide entries carry an explicit dateModified 2026-12-08', async () => {
+    // Round 27: guide entries are generated from GUIDES, so assert on the
+    // generated pages, not route literals in the script.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const pages = PRERENDER_PAGES as Array<{ route: string; dateModified?: string }>;
+    const guideRoutes = pages.filter((p) => p.route.startsWith('/guides/'));
     expect(guideRoutes).toHaveLength(9);
-    const dated = [...script.matchAll(/dateModified: '2026-12-08'/g)];
-    expect(dated).toHaveLength(9);
+    for (const p of guideRoutes) expect(p.dateModified).toBe('2026-12-08');
     // No guide may fall back to the stale 2026-12-06 default.
     for (const g of GUIDES) {
-      expect(script).toContain(`route: '/guides/${g.slug}'`);
+      expect(guideRoutes.some((p) => p.route === `/guides/${g.slug}`)).toBe(true);
     }
   });
 
@@ -177,9 +179,11 @@ describe('Round 18 — earlier open items verified closed (not re-fixed)', () =>
     expect(labelled).toBe(total);
   });
 
-  it('Round 12 long titles: every prerendered page title is 60 chars or under', () => {
-    const script = read('scripts/prerender-public.mjs');
-    const titles = [...script.matchAll(/title: '([^']+)'/g)].map((m) => m[1]);
+  it('Round 12 long titles: every prerendered page title is 60 chars or under', async () => {
+    // Round 27: guide titles are generated from seo.ts, so assert on the
+    // generated pages, not title literals in the script.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const titles = (PRERENDER_PAGES as Array<{ title: string }>).map((p) => p.title);
     expect(titles.length).toBe(16);
     for (const t of titles) expect(t.length).toBeLessThanOrEqual(60);
   });

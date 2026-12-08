@@ -88,7 +88,7 @@ describe('Round 19 — SEO: sitemap, prerender, seo.ts and guides.ts agree on th
 });
 
 describe('Round 19 — SEO: prerendered STC figures match the repo STC functions', () => {
-  it('battery worked examples in the prerender copy equal calculatePublicBatteryStcs', () => {
+  it('battery worked examples in the prerender copy equal calculatePublicBatteryStcs', async () => {
     // 13.5 kWh Dec 2026 (factor 6.8) = 91, Jan 2027 (5.7) = 76; 20 kWh 119/100;
     // 28 kWh 152, 40 kWh 164, 50 kWh 174 at Dec 2026; 13.5 kWh Jul 2027 (5.2) = 70.
     expect(calculatePublicBatteryStcs(13.5, '2026-12-15')?.stcCount).toBe(91);
@@ -99,21 +99,31 @@ describe('Round 19 — SEO: prerendered STC figures match the repo STC functions
     expect(calculatePublicBatteryStcs(40, '2026-12-15')?.stcCount).toBe(164);
     expect(calculatePublicBatteryStcs(50, '2026-12-15')?.stcCount).toBe(174);
     expect(calculatePublicBatteryStcs(13.5, '2027-07-15')?.stcCount).toBe(70);
-    const prerender = read('scripts/prerender-public.mjs');
+    // Round 27: guide bodies are generated from guides.ts, so assert the
+    // claims on the generated pages, in guides.ts wording (the old
+    // condensed prerender phrasing is gone by design).
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const pages = PRERENDER_PAGES as Array<{ route: string; body: string }>;
+    const body = (route: string) => pages.find((x) => x.route === route)!.body;
+    const evidence = body('/guides/battery-stc-evidence-checklist');
     for (const claim of [
-      '13.5 kWh usable: 91 STCs',
-      '13.5 kWh usable battery: 91 STCs in December 2026, 76 STCs in January 2027',
-      '20 kWh: 119 STCs',
-      '28 kWh: 152 STCs',
-      '40 kWh: 164 STCs',
-      '50 kWh and larger: 174 STCs',
-      '13.5 kWh is 70 STCs',
+      '13.5 kWh usable is 91 STCs',
+      '20 kWh is 119 STCs',
+      '40 kWh is 164 STCs',
+      '50 kWh — and any larger battery — is 174 STCs',
     ]) {
-      expect(prerender).toContain(claim);
+      expect(evidence).toContain(claim);
     }
+    const jan2027 = body('/guides/jan-2027-battery-rebate-step-down');
+    expect(jan2027).toContain('13.5 kWh usable battery: 91 STCs in December 2026, 76 STCs in January 2027, 15 STCs at risk');
+    const worked = body('/guides/stc-calculator-worked-examples');
+    expect(worked).toContain('28 kWh: 95.2 + (14 × 6.8 × 0.6) = 95.2 + 57.12 = 152.32, rounded down to 152 STCs');
+    expect(worked).toContain('13.5 kWh falls from 76 to 70 STCs');
+    const calculator = body('/calculator');
+    expect(calculator).toContain('13.5 kWh usable battery: 91 STCs in December 2026, 76 STCs in January 2027');
   });
 
-  it('solar worked examples in the prerender copy equal calculateSolarStcs', () => {
+  it('solar worked examples in the prerender copy equal calculateSolarStcs', async () => {
     // 6.6 kW, 2026 (5 deeming years): Zone 1 53, Zone 2 50, Zone 3 45, Zone 4 39.
     // 2027 (4 years): Zone 3 36, Zone 4 31.
     expect(calculateSolarStcs(6.6, 1.622, 5).stcCount).toBe(53);
@@ -122,8 +132,14 @@ describe('Round 19 — SEO: prerendered STC figures match the repo STC functions
     expect(calculateSolarStcs(6.6, 1.185, 5).stcCount).toBe(39);
     expect(calculateSolarStcs(6.6, 1.382, 4).stcCount).toBe(36);
     expect(calculateSolarStcs(6.6, 1.185, 4).stcCount).toBe(31);
-    const prerender = read('scripts/prerender-public.mjs');
-    expect(prerender).toContain('Zone 1: floor(6.6 × 1.622 × 5) = 53 STCs; Zone 2: 50 STCs; Zone 3: 45 STCs; Zone 4: 39 STCs');
-    expect(prerender).toContain('6.6 kW Zone 3 in 2027: floor(6.6 × 1.382 × 4) = 36 STCs, down from 45 in 2026; Zone 4 in 2027: 31 STCs, down from 39');
+    // Round 27: generated from guides.ts — full arithmetic lines, not the
+    // old condensed one-liner.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const pages = PRERENDER_PAGES as Array<{ route: string; body: string }>;
+    const worked = pages.find((x) => x.route === '/guides/stc-calculator-worked-examples')!.body;
+    expect(worked).toContain('Zone 1: floor(6.6 × 1.622 × 5) = floor(53.526) = 53 STCs');
+    expect(worked).toContain('Zone 3: floor(6.6 × 1.382 × 5) = floor(45.606) = 45 STCs');
+    expect(worked).toContain('6.6 kW in Zone 3 installed in 2027: floor(6.6 × 1.382 × 4) = floor(36.48) = 36 STCs, down from 45 in 2026');
+    expect(worked).toContain('In Zone 4 in 2027: floor(6.6 × 1.185 × 4) = floor(31.284) = 31 STCs, down from 39');
   });
 });

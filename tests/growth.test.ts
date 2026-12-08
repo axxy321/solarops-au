@@ -195,7 +195,9 @@ describe('growth storage safety', () => {
   it('UI routes and landing/manual mention growth features honestly', () => {
     const app = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
     const landing = fs.readFileSync(path.join(process.cwd(), 'src/pages/LandingPage.tsx'), 'utf8');
-    const manual = fs.readFileSync(path.join(process.cwd(), 'src/pages/ManualPage.tsx'), 'utf8');
+    // Round 27: manual section copy lives in src/shared/manualSections.ts.
+    const manual = fs.readFileSync(path.join(process.cwd(), 'src/pages/ManualPage.tsx'), 'utf8')
+      + fs.readFileSync(path.join(process.cwd(), 'src/shared/manualSections.ts'), 'utf8');
     expect(app).toContain('path="/growth"');
     expect(app).toContain('path="/portal/:token"');
     expect(landing).toContain('Rebate deadline and repricing alerts');

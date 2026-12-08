@@ -169,11 +169,17 @@ describe('calculator + new guides SEO and sitemap', () => {
     expect(lastmodFor('/guides')).toBe('2026-12-08');
   });
 
-  it('prerender covers the calculator and new guides, with FAQ JSON-LD for the calculator', () => {
-    const script = read('scripts/prerender-public.mjs');
-    for (const r of ["route: '/calculator'", "route: '/guides/jan-2027-battery-rebate-step-down'", "route: '/guides/nsw-cer-installer-portal-csip-aus'", "route: '/guides/stc-claim-pre-lodgement-checklist'", "route: '/guides/stc-agent-handoff-deep-dive'"]) {
-      expect(script).toContain(r);
+  it('prerender covers the calculator and new guides, with FAQ JSON-LD for the calculator', async () => {
+    // Round 27: guide entries are generated from GUIDES, so route coverage
+    // is asserted on the generated pages; the render() mechanics are still
+    // asserted on the script source.
+    const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
+    const routes = (PRERENDER_PAGES as Array<{ route: string }>).map((p) => p.route);
+    for (const r of ['/calculator', '/guides/jan-2027-battery-rebate-step-down', '/guides/nsw-cer-installer-portal-csip-aus', '/guides/stc-claim-pre-lodgement-checklist', '/guides/stc-agent-handoff-deep-dive']) {
+      expect(routes).toContain(r);
     }
+    const script = read('scripts/prerender-public.mjs');
+    expect(script).toContain("route: '/calculator'");
     expect(script).toContain("p.route === '/calculator'");
     expect(script).toContain("'@type': 'FAQPage'");
     expect(script).toContain('91 STCs in December 2026, 76 STCs in January 2027');

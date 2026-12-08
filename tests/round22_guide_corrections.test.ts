@@ -145,7 +145,7 @@ describe('Round 22 — prerender mirrors the corrected guide copy', () => {
     const { PRERENDER_PAGES } = await import('../scripts/prerender-public.mjs');
     const pages = PRERENDER_PAGES as Array<{ route: string; body: string; title: string; description: string }>;
     const body = (slug: string) => pages.find((x) => x.route === `/guides/${slug}`)!.body;
-    expect(body('dnsp-tracking-guide')).toContain('Ausgrid: 10 kW single phase, 30 kW three phase');
+    expect(body('dnsp-tracking-guide')).toContain('Ausgrid (NSW) is 10 kW single phase, 30 kW three phase');
     const nsw = pages.find((x) => x.route === '/guides/nsw-cer-installer-portal-csip-aus')!;
     expect(nsw.title).toBe('NSW CER (Consumer Energy Resources): CSIP-AUS — SolarOps AU');
     expect(nsw.title.length).toBeLessThanOrEqual(60);
