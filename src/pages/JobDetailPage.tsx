@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ApiError, apiFetch, getListCache, setListCache } from '../lib/api.ts';
 import { validateJobStageTransition } from '../shared/compliance.ts';
+import { handleTabListKeyDown } from '../shared/tabKeyboard.ts';
 import type { PreLodgementResult } from '../shared/preLodgement.ts';
 import {
   JOB_STAGE_ORDER,
@@ -36,6 +37,16 @@ import { JobSchemesHandoverInvoiceTab } from '../components/job/JobSchemesHandov
 import { JobAiPanel } from '../components/job/JobAiPanel.tsx';
 
 type TabKey = 'survey' | 'design_quote' | 'contract_dnsp' | 'install_stc' | 'handover_invoice';
+
+/** The 5 job workspace sections, in tab order — single source for the
+    tab bar and the arrow-key handler (index → key), round 26. */
+const JOB_TABS: Array<{ key: TabKey; label: string }> = [
+  { key: 'survey', label: '1. Site Survey' },
+  { key: 'design_quote', label: '2. Design & Quote' },
+  { key: 'contract_dnsp', label: '3. Contract & DNSP' },
+  { key: 'install_stc', label: '4. Install & STC Pack' },
+  { key: 'handover_invoice', label: '5. Schemes, Handover & Invoice' },
+];
 
 interface ReferenceBundle {
   zoneRatings: ReferenceZoneRating[];
@@ -401,21 +412,28 @@ export const JobDetailPage: React.FC = () => {
         </aside>
 
         <div className="xl:col-span-9 space-y-5">
-          {/* Workspace Section Tabs with Sliding Highlight */}
-          <div className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1">
-            {[
-              { key: 'survey', label: '1. Site Survey' },
-              { key: 'design_quote', label: '2. Design & Quote' },
-              { key: 'contract_dnsp', label: '3. Contract & DNSP' },
-              { key: 'install_stc', label: '4. Install & STC Pack' },
-              { key: 'handover_invoice', label: '5. Schemes, Handover & Invoice' },
-            ].map((t) => {
+          {/* Workspace Section Tabs with Sliding Highlight — proper
+              tab/tabpanel wiring (round 26; was bare toggle buttons
+              with no panel link). Arrow keys move focus and activate
+              (shared handleTabListKeyDown); roving tabindex keeps Tab
+              entering the tablist once. */}
+          <div
+            role="tablist"
+            aria-label="Job workspace sections"
+            onKeyDown={(e) => handleTabListKeyDown(e, (i) => setActiveTab(JOB_TABS[i].key))}
+            className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1"
+          >
+            {JOB_TABS.map((t) => {
               const isActive = activeTab === t.key;
               return (
                 <button
                   key={t.key}
                   type="button"
-                  aria-pressed={isActive}
+                  id={`job-tab-${t.key}`}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls={`job-tab-panel-${t.key}`}
+                  tabIndex={isActive ? 0 : -1}
                   onClick={() => setActiveTab(t.key as TabKey)}
                   className={`relative rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                     isActive ? 'text-[#0B1F3A]' : 'text-slate-600 hover:text-slate-900'
@@ -437,6 +455,9 @@ export const JobDetailPage: React.FC = () => {
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
+              role="tabpanel"
+              id={`job-tab-panel-${activeTab}`}
+              aria-labelledby={`job-tab-${activeTab}`}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}

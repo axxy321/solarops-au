@@ -9,6 +9,7 @@ import {
   INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE,
   INSTALLER_REFERRAL_REWARD_TEXT,
 } from '../shared/installerReferral.ts';
+import { handleTabListKeyDown } from '../shared/tabKeyboard.ts';
 
 const HERO_IMAGE = '/src/assets/images/hero_australian_solar_home_1796453033091.jpg';
 const BATTERY_IMAGE = '/src/assets/images/field_battery_install_1796453034024.jpg';
@@ -504,10 +505,13 @@ export const LandingPage: React.FC = () => {
               </p>
             </motion.div>
 
-            {/* Interactive Segmented Stage Selector */}
+            {/* Interactive Segmented Stage Selector — arrow keys move
+                focus and activate (round 26, shared handleTabListKeyDown);
+                roving tabindex keeps Tab entering the tablist once. */}
             <div
               role="tablist"
               aria-label="Job lifecycle stages"
+              onKeyDown={(e) => handleTabListKeyDown(e, setActiveStageIdx)}
               className="mt-9 inline-flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200"
             >
               {WORKFLOW_CHAPTERS.map((stage, idx) => {
@@ -520,6 +524,7 @@ export const LandingPage: React.FC = () => {
                     id={`workflow-tab-${stage.id}`}
                     aria-controls={`workflow-panel-${stage.id}`}
                     aria-selected={isActive}
+                    tabIndex={isActive ? 0 : -1}
                     onClick={() => setActiveStageIdx(idx)}
                     className={`relative rounded-md px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                       isActive ? 'text-[#0B1F3A]' : 'text-slate-600 hover:text-slate-900'

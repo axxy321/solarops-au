@@ -6,6 +6,7 @@ import { AlertTriangle, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { apiFetch, downloadProtectedPdf, formatAud, getListCache, setListCache } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { getAccreditationExpiryStatus } from '../shared/compliance.ts';
+import { handleTabListKeyDown } from '../shared/tabKeyboard.ts';
 import {
   clearStoredPlanIntent,
   parsePlanIntent,
@@ -103,6 +104,19 @@ interface SettingsPayload {
 
 type SettingsTab = 'profile' | 'security' | 'team' | 'accreditations' | 'equipment' | 'pricebook' | 'integrations' | 'billing';
 
+/** The 8 Settings sections, in tab order — single source for the tab bar
+    and the arrow-key handler (index → key), round 26. */
+const SETTINGS_TABS = [
+  ['profile', 'Company Profile'],
+  ['security', 'Security & Data'],
+  ['team', 'Team & Invites'],
+  ['accreditations', 'Installers & Designers'],
+  ['equipment', 'Equipment Library'],
+  ['pricebook', 'Price Book'],
+  ['integrations', 'Integrations'],
+  ['billing', 'Billing (Paddle)'],
+] as const;
+
 // The profile form mirrors the company record; factored out so the form
 // can be seeded from the cached settings payload on revisit (round 4,
 // bug 1) instead of rendering empty until the fetch returns. Exported for
@@ -171,7 +185,7 @@ export const SettingsPage: React.FC = () => {
   const { refreshProfile, supabase, session } = useAuth();
   const [tab, setTab] = useState<SettingsTab>(() => {
     const requested = new URLSearchParams(window.location.search).get('tab');
-    const valid: SettingsTab[] = ['profile','security','team','accreditations','equipment','pricebook','integrations','billing'];
+    const valid: SettingsTab[] = SETTINGS_TABS.map(([k]) => k);
     return valid.includes(requested as SettingsTab) ? (requested as SettingsTab) : 'profile';
   });
   // Plan selected on the pricing page (?plan= at signup). Precedence:
@@ -634,20 +648,16 @@ export const SettingsPage: React.FC = () => {
       {/* Tabs — proper tab/tabpanel wiring (same pattern as the landing
           workflow tabs, round 24): each tab names its panel and each
           panel names its tab, so assistive tech announces the
-          relationship instead of a bare toggle button. */}
-      <div role="tablist" aria-label="Settings sections" className="flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 mb-6">
-        {(
-          [
-            ['profile', 'Company Profile'],
-            ['security', 'Security & Data'],
-            ['team', 'Team & Invites'],
-            ['accreditations', 'Installers & Designers'],
-            ['equipment', 'Equipment Library'],
-            ['pricebook', 'Price Book'],
-            ['integrations', 'Integrations'],
-            ['billing', 'Billing (Paddle)'],
-          ] as const
-        ).map(([k, label]) => (
+          relationship instead of a bare toggle button. Arrow keys move
+          focus and activate (round 26, shared handleTabListKeyDown);
+          roving tabindex keeps Tab entering the tablist once. */}
+      <div
+        role="tablist"
+        aria-label="Settings sections"
+        onKeyDown={(e) => handleTabListKeyDown(e, (i) => setTab(SETTINGS_TABS[i][0]))}
+        className="flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 mb-6"
+      >
+        {SETTINGS_TABS.map(([k, label]) => (
           <button
             key={k}
             type="button"
@@ -655,6 +665,7 @@ export const SettingsPage: React.FC = () => {
             role="tab"
             aria-selected={tab === k}
             aria-controls={`settings-panel-${k}`}
+            tabIndex={tab === k ? 0 : -1}
             onClick={() => setTab(k)}
             className={`rounded-md px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
               tab === k ? 'bg-white text-[#0B1F3A] shadow-sm' : 'text-slate-600 hover:text-slate-900'
