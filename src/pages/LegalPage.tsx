@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { operatorPublicConfig, type OperatorPublicConfig } from '../shared/readiness.ts';
 import type { PublicAppConfig } from '../shared/types.ts';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 
 /**
  * Operator-configured legal pages.
@@ -68,7 +69,9 @@ function LegalShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-10 text-slate-800 sm:px-6">
+    <>
+      <SkipLink />
+      <main id="main-content" className="min-h-screen bg-slate-50 px-4 py-10 text-slate-800 sm:px-6">
       <article className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10">
         <Logo markClassName="h-9 w-9" textClassName="text-base" />
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#0B1F3A]">
@@ -105,6 +108,7 @@ function LegalShell({
         </nav>
       </article>
     </main>
+    </>
   );
 }
 

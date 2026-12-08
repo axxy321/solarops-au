@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 
 export const MANUAL_SECTIONS = [
   { id: 'signup', title: '1. Sign up, trial and ABN', steps: ['Create your account from Sign In → Create account, then confirm your email if asked.', 'Register your company with its real ABN. SolarOps checks ABN format/checksum and blocks duplicate ABNs; this is not an ABN Lookup registration check.', 'Eligible new workspaces get one 14-day trial per ABN and owner account/email. Deleting and recreating a workspace does not reset the trial.'] },
@@ -22,6 +23,7 @@ export const MANUAL_SECTIONS = [
 
 export const ManualPage: React.FC = () => (
   <div className="min-h-screen bg-white text-slate-900">
+    <SkipLink />
     <header className="border-b border-slate-200">
       <div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-6">
         <Link to="/" aria-label="SolarOps AU home"><Logo /></Link>
@@ -32,7 +34,7 @@ export const ManualPage: React.FC = () => (
         </nav>
       </div>
     </header>
-    <main className="mx-auto max-w-[1100px] px-6 py-14">
+    <main id="main-content" className="mx-auto max-w-[1100px] px-6 py-14">
       <p className="text-xs font-semibold text-amber-700">SolarOps AU manual</p>
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#0B1F3A]">How to use SolarOps AU</h1>
       <p className="mt-4 max-w-3xl text-slate-600 leading-relaxed">SolarOps AU is built and operated from India for Australian solar and battery installers. It manages the job record and evidence from customer to handover. DNSP, STC and state-scheme submissions stay manual through your DNSP portal, STC agent, REC Registry or scheme administrator — SolarOps does not auto-submit to CER or a DNSP and cannot guarantee approval.</p>

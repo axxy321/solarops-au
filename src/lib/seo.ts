@@ -5,6 +5,10 @@ export interface SeoMeta {
   description: string;
   canonical: string;
   robots: string;
+  /** Guides are articles; every other public page is the website front page. */
+  ogType: 'website' | 'article';
+  /** Article modified date (YYYY-MM-DD), guides only — matches the sitemap lastmod. */
+  dateModified?: string;
 }
 
 const PUBLIC_PAGES: Record<string, { title: string; description: string }> = {
@@ -85,10 +89,15 @@ export function seoForPath(pathname: string): SeoMeta {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   const page = PUBLIC_PAGES[path];
   if (page) {
+    // Guide dates live in scripts/prerender-public.mjs; every guide there
+    // carries dateModified 2026-12-08, matching the sitemap lastmod.
+    const isGuide = path.startsWith('/guides/');
     return {
       ...page,
       canonical: `${SITE_URL}${path === '/' ? '/' : path}`,
       robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+      ogType: isGuide ? 'article' : 'website',
+      ...(isGuide ? { dateModified: '2026-12-08' } : {}),
     };
   }
   // Login, admin, workspace, acceptance and customer-portal routes are private.
@@ -97,6 +106,7 @@ export function seoForPath(pathname: string): SeoMeta {
     description: PUBLIC_PAGES['/'].description,
     canonical: `${SITE_URL}/`,
     robots: 'noindex, nofollow',
+    ogType: 'website',
   };
 }
 
@@ -144,9 +154,18 @@ export function applySeo(pathname: string): void {
   document.title = meta.title;
   setMeta('meta[name="description"]', 'content', meta.description);
   setMeta('meta[name="robots"]', 'content', meta.robots);
+  setMeta('meta[property="og:type"]', 'content', meta.ogType);
   setMeta('meta[property="og:title"]', 'content', meta.title);
   setMeta('meta[property="og:description"]', 'content', meta.description);
   setMeta('meta[property="og:url"]', 'content', meta.canonical);
+  // article:modified_time only exists on guide routes; remove any stale
+  // copy left by a client-side navigation away from a guide.
+  const articleMeta = document.head.querySelector<HTMLMetaElement>('meta[property="article:modified_time"]');
+  if (meta.dateModified) {
+    setMeta('meta[property="article:modified_time"]', 'content', meta.dateModified);
+  } else if (articleMeta) {
+    articleMeta.remove();
+  }
   setMeta('meta[name="twitter:title"]', 'content', meta.title);
   setMeta('meta[name="twitter:description"]', 'content', meta.description);
   let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');

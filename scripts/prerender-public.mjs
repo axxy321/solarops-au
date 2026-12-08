@@ -15,10 +15,11 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, 
 
 const NAV = `<nav aria-label="SolarOps AU"><a href="/">Home</a> · <a href="/calculator">Battery STC calculator</a> · <a href="/guides">Installer guides</a> · <a href="/manual">Manual</a> · <a href="/stc-trust">STC Maths</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/login">Sign in</a></nav>`;
 const FOOT = `<footer><p>SolarOps AU · Built and operated from India for Australian solar and battery installers · Pricing in AUD · Support from India · DNSP and STC submissions remain manual.</p></footer>`;
+const SKIP_LINK = `<a href="#main-content" class="skip-link">Skip to main content</a>`;
 const page = (h1, intro, sections) =>
-  `<main>${NAV}<h1>${esc(h1)}</h1><p>${esc(intro)}</p>` +
+  `${SKIP_LINK}${NAV}<main id="main-content"><h1>${esc(h1)}</h1><p>${esc(intro)}</p>` +
   sections.map(([h, pts]) => `<section><h2>${esc(h)}</h2><ul>${pts.map((p) => Array.isArray(p) ? `<li><a href="${esc(p[1])}">${esc(p[0])}</a></li>` : `<li>${esc(p)}</li>`).join('')}</ul></section>`).join('') +
-  `${FOOT}</main>`;
+  `</main>${FOOT}`;
 
 export const PRERENDER_PAGES = [
   { route: '/', title: 'SolarOps AU — Battery-Job Evidence Packs for Installers',
@@ -63,7 +64,7 @@ export const PRERENDER_PAGES = [
     body: page('Solar and battery installer guides',
       'Practical checklists for Australian solar and battery installers. DNSP and STC submissions stay manual and no guide guarantees CER or DNSP approval.',
       [['Guides', [['Battery STC Evidence Checklist', '/guides/battery-stc-evidence-checklist'], ['CER Photo and Labelling Guide', '/guides/cer-photo-labelling-guide'], ['DNSP Tracking Guide', '/guides/dnsp-tracking-guide'], ['January 2027 Battery Rebate Step-Down', '/guides/jan-2027-battery-rebate-step-down'], ['NSW CER Installer Portal and CSIP-AUS Backstop', '/guides/nsw-cer-installer-portal-csip-aus'], ['STC Claim Pre-Lodgement Checklist: 26 Checks', '/guides/stc-claim-pre-lodgement-checklist'], ['STC Calculator Worked Examples', '/guides/stc-calculator-worked-examples'], ['STC Agent Handoff Deep-Dive', '/guides/stc-agent-handoff-deep-dive']]]]) },
-  { route: '/guides/battery-stc-evidence-checklist', title: 'Battery STC Evidence Checklist — SolarOps AU',
+  { route: '/guides/battery-stc-evidence-checklist', title: 'Battery STC Evidence Checklist — SolarOps AU', dateModified: '2026-12-08',
     description: 'A practical checklist for assembling battery STC evidence: photos, serials, documents and sign-off, with manual submission notes.',
     body: page('Battery STC Evidence Checklist',
       'Use this checklist before you hand a battery job to your STC agent or submit in the REC Registry. SolarOps AU does not auto-submit to CER and cannot guarantee acceptance.',
@@ -71,7 +72,7 @@ export const PRERENDER_PAGES = [
        ['Worked STC counts — December 2026, factor 6.8, tiered', ['13.5 kWh usable: 91 STCs; 20 kWh: 119 STCs; 40 kWh: 164 STCs; 50 kWh and larger: 174 STCs — only the first 50 usable kWh count', 'January 2027 factor 5.7: the same batteries are 76, 100, 137 and 146 STCs', 'The factor is set by the installation / certification date, not the quote date — verify the current schedule in the REC Registry']],
        ['What SolarOps AU checks — and what only CER decides', ['SolarOps AU checks the job record: design, accreditation, DNSP status, photos, serials, commissioning, documents and sign-off', 'A passed readiness check is not a CER guarantee — a named person must review the pack and sign off']],
        ['Documents and sign-off', ['Designer/installer and retailer statements, electrical safety certificate, assignment form or owner rights', 'Commissioning and installer sign-off', 'Download the STC Agent Pack, submit manually, record the real REC Registry reference, keep documents 5 years']]]) },
-  { route: '/guides/cer-photo-labelling-guide', title: 'CER Photo and Labelling Guide — SolarOps AU',
+  { route: '/guides/cer-photo-labelling-guide', title: 'CER Photo and Labelling Guide — SolarOps AU', dateModified: '2026-12-08',
     description: 'Which install photos to capture for solar and battery evidence packs, and how to avoid unreadable labels and missing metadata.',
     body: page('CER Photo and Labelling Guide: What to Capture On Site',
       'Photo evidence fails jobs when categories are missing, labels are unreadable, or original metadata is stripped. Verify current CER photo requirements before relying on this guide.',
@@ -79,7 +80,7 @@ export const PRERENDER_PAGES = [
        ['Capture the full set', ['Installer setup, mid-install and commissioning photos', 'Completion photo and serial-label photos matching entered serials', 'Battery labelling at meter box, switchboard cover and battery front and sides where required']],
        ['Keep photos usable', ['Upload original files, not screenshots that strip metadata', 'Retake any photo where serials or label text cannot be read', 'Retake before leaving site — a complete, readable set on install day still does not guarantee CER acceptance']],
        ['Check the set on the job record before sign-off', ['Check every required category shows a photo on the job — a category filled on the camera roll but empty on the job still blocks Evidence Review', 'Compare each serial-label photo against the serials entered on the job before you leave; fix a duplicate serial on site, not at lodgement', 'Confirm the original file is on the job with timestamp and geolocation present — a screenshot or messaging-app copy carries no metadata', 'Move a photo filed in the wrong category before sign-off; it reads as a missing category to the readiness check', 'Only sign off once the checklist is green and a named person has reviewed the set — AI QC flags problems, it does not replace human review']]]) },
-  { route: '/guides/dnsp-tracking-guide', title: 'DNSP Tracking Guide — SolarOps AU',
+  { route: '/guides/dnsp-tracking-guide', title: 'DNSP Tracking Guide — SolarOps AU', dateModified: '2026-12-08',
     description: 'How to track DNSP applications, export limits, portal references and approval status for Australian solar and battery jobs.',
     body: page('DNSP Tracking Guide: From Accepted Quote to Approval',
       'DNSP submission happens in the network portal. SolarOps AU tracks status, export limit and reference on the job.',
@@ -140,6 +141,11 @@ export const PRERENDER_PAGES = [
 
 function render(p) {
   const canonical = `${SITE}${p.route === '/' ? '/' : p.route}`;
+  const isGuide = p.route.startsWith('/guides/');
+  // Every guide now carries an explicit dateModified (2026-12-08, matching
+  // the sitemap lastmod); the fallback only guards a future guide entry
+  // added without one.
+  const modified = p.dateModified ?? '2026-12-06';
   // Structured data must match the page it ships on: the FAQ is only visible
   // on the home page, and WebPage must name this route, not the home page.
   const ldShell = shell.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (m, json) => {
@@ -156,7 +162,7 @@ function render(p) {
       }
       if (p.route.startsWith('/guides/')) {
         ld['@graph'].push({ '@type': 'Article', '@id': `${canonical}#article`, headline: p.title.split(' — ')[0],
-          description: p.description, inLanguage: 'en-AU', dateModified: p.dateModified ?? '2026-12-06',
+          description: p.description, inLanguage: 'en-AU', dateModified: modified,
           author: { '@id': `${SITE}/#organization` }, publisher: { '@id': `${SITE}/#organization` },
           mainEntityOfPage: { '@id': `${canonical}#webpage` } });
       }
@@ -188,6 +194,13 @@ function render(p) {
     .replace(/<meta property="og:title" content="[^"]*" \/>/, `<meta property="og:title" content="${esc(p.title)}" />`)
     .replace(/<meta property="og:description" content="[^"]*" \/>/, `<meta property="og:description" content="${esc(p.description)}" />`)
     .replace(/<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${canonical}" />`)
+    // Guides are articles, not the site front page: og:type=article plus
+    // article:modified_time so crawlers see the same date as the sitemap
+    // lastmod and the Article JSON-LD dateModified. Other public pages
+    // keep og:type=website from the shell.
+    .replace(/<meta property="og:type" content="[^"]*" \/>/, isGuide
+      ? `<meta property="og:type" content="article" />\n    <meta property="article:modified_time" content="${modified}" />`
+      : `<meta property="og:type" content="website" />`)
     .replace(/<meta name="twitter:title" content="[^"]*" \/>/, `<meta name="twitter:title" content="${esc(p.title)}" />`)
     .replace(/<meta name="twitter:description" content="[^"]*" \/>/, `<meta name="twitter:description" content="${esc(p.description)}" />`)
     // Regex (not exact string) so re-running prerender on an already

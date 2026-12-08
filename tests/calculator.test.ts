@@ -175,7 +175,11 @@ describe('calculator + new guides SEO and sitemap', () => {
     expect(script).toContain("p.route === '/calculator'");
     expect(script).toContain("'@type': 'FAQPage'");
     expect(script).toContain('91 STCs in December 2026, 76 STCs in January 2027');
-    expect(script).toContain("dateModified: p.dateModified ?? '2026-12-06'");
+    // Round 18: the Article dateModified is the shared `modified` variable
+    // (per-guide date, falling back to 2026-12-06 only for a future guide
+    // added without one); all 8 current guides carry 2026-12-08 explicitly.
+    expect(script).toContain("const modified = p.dateModified ?? '2026-12-06'");
+    expect(script).toContain('dateModified: modified,');
   });
 
   it('landing, STC-trust and guides hub link to the calculator and new guides', () => {

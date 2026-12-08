@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Check, Sun } from 'lucide-react';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 import {
   INSTALLER_REFERRAL_HOW_IT_WORKS,
   INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE,
@@ -215,6 +216,7 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-white text-slate-900">
+      <SkipLink />
       {/* Top Bar — Strict 3-Zone Contract */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between gap-8">
@@ -272,7 +274,7 @@ export const LandingPage: React.FC = () => {
         </div>
       </header>
 
-      <main>
+      <main id="main-content">
         {/* Hero Section — Balanced Asymmetric Split */}
         <section className="border-b border-slate-200 bg-slate-50/70">
           <div className="max-w-[1280px] mx-auto px-6 lg:px-10 py-14 lg:py-20">

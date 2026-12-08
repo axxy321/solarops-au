@@ -28,6 +28,7 @@ import { useAuth } from '../lib/authContext.tsx';
 import { prefetchListForRoute } from '../lib/api.ts';
 import { InstallerBottomNav } from './InstallerBottomNav.tsx';
 import { Logo } from './Logo.tsx';
+import { SkipLink } from './SkipLink.tsx';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAInstall.tsx';
 import { formatStatusLabel } from './UI.tsx';
 
@@ -162,6 +163,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
+      <SkipLink />
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 bg-[#0B1F3A] text-slate-200 shrink-0 border-r border-[#132C4E]">
         <div className="h-16 px-5 flex items-center gap-2.5 border-b border-white/10">
@@ -378,7 +380,7 @@ export const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children })
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main id="main-content" className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { calculateBatteryStcs, calculateSolarStcs } from '../shared/compliance.ts';
 import type { ReferenceBatteryFactor } from '../shared/types.ts';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 
 /**
  * Public STC worked-examples page.
@@ -109,6 +110,7 @@ function formatRaw(value: number): string {
 
 export const StcTrustPage: React.FC = () => (
   <div className="min-h-screen bg-white text-slate-900">
+    <SkipLink />
     <header className="border-b border-slate-200">
       <div className="mx-auto flex h-16 max-w-[1024px] items-center justify-between gap-6 px-6 lg:px-10">
         <Link to="/" aria-label="SolarOps AU home">
@@ -134,7 +136,7 @@ export const StcTrustPage: React.FC = () => (
       </div>
     </header>
 
-    <main className="mx-auto max-w-[1024px] px-6 py-14 lg:px-10 lg:py-20">
+    <main id="main-content" className="mx-auto max-w-[1024px] px-6 py-14 lg:px-10 lg:py-20">
       <p className="text-xs font-semibold text-amber-700">STC maths, in the open</p>
       <h1 className="mt-3 max-w-3xl text-3xl font-bold tracking-tight text-[#0B1F3A] sm:text-4xl">
         Check our STC worked examples before you trust a quote.

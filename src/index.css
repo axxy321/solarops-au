@@ -60,6 +60,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "Skip to main content" link (WCAG 2.4.1): visually hidden until it
+   receives keyboard focus, then shown as a navy pill at the top-left.
+   The anchor itself is rendered by src/components/SkipLink.tsx and by
+   the prerendered static HTML in scripts/prerender-public.mjs. */
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -100%;
+  z-index: 100;
+  border-radius: 0.375rem;
+  background: #0b1f3a;
+  color: #fff;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus-visible {
+  top: 1rem;
+  color: #fff;
+  outline: 2px solid #f59e0b;
+  outline-offset: 2px;
+}
+
 .pb-safe {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }

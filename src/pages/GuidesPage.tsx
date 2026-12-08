@@ -1,17 +1,19 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Logo } from '../components/Logo.tsx';
+import { SkipLink } from '../components/SkipLink.tsx';
 import { GUIDES, guideBySlug } from '../shared/guides.ts';
 
 const Shell: React.FC<{children: React.ReactNode}> = ({children}) => (
  <div className="min-h-screen bg-white text-slate-900">
+  <SkipLink />
   <header className="border-b border-slate-200"><div className="mx-auto flex h-16 max-w-[1100px] items-center justify-between px-6">
    <Link to="/" aria-label="SolarOps AU home"><Logo /></Link>
    <nav className="flex gap-5 text-sm font-medium text-slate-600" aria-label="Guides navigation">
     <Link className="hover:text-[#0B1F3A]" to="/">Home</Link><Link className="hover:text-[#0B1F3A]" to="/guides">Guides</Link>
     <Link className="hover:text-[#0B1F3A]" to="/manual">Manual</Link><Link className="font-semibold text-[#0B1F3A]" to="/login">Sign In</Link>
    </nav></div></header>
-  <main className="mx-auto max-w-[1100px] px-6 py-14">{children}</main>
+  <main id="main-content" className="mx-auto max-w-[1100px] px-6 py-14">{children}</main>
   <footer className="border-t border-slate-200 py-8"><div className="mx-auto flex max-w-[1100px] flex-wrap gap-6 px-6 text-xs font-medium text-slate-600">
    <Link to="/">Home</Link><Link to="/manual">Manual</Link><Link to="/stc-trust">STC Maths</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link>
    <span>SolarOps AU · Built and operated from India · Pricing in AUD</span></div></footer>
