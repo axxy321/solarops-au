@@ -561,13 +561,18 @@ export function evaluatePreLodgementChecks(input: PreLodgementInput): PreLodgeme
   }
 
   // 25–26. STC counts match the formula, recomputed from the reference
-  // tables as of 1 June of the install year (the same as-of date the quote
-  // calculation uses). The recorded counts come from the accepted quote
-  // (the claim total is copied from the quote when the claim is saved).
+  // tables as of the exact install/certification date when one is recorded
+  // (the battery factor steps down on fixed dates — 6.8 to 5.7 on
+  // 1 January 2027 — so a mid-year date can give the wrong factor for a
+  // December or January install). Without a recorded install date, fall
+  // back to 1 June of the install year, the same as-of date the quote
+  // calculation uses (a quote is priced before the install date exists).
+  // The recorded counts come from the accepted quote (the claim total is
+  // copied from the quote when the claim is saved).
   const acceptedQuote =
     bundle.quotes.find((q) => q.status === 'ACCEPTED') || bundle.quotes[0] || null;
   const installYear = installDate ? Number(installDate.slice(0, 4)) : Number(today.slice(0, 4));
-  const asOf = `${installYear}-06-01`;
+  const asOf = installDate ?? `${installYear}-06-01`;
   if (!design) {
     push(
       'solar_stc_count_matches_formula',

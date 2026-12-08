@@ -165,4 +165,30 @@ describe('SEO', () => {
     const rw = vercel.rewrites.find((r: any) => r.source === '/calculator');
     expect(rw.destination).toBe('/calculator/index.html');
   });
+
+  it('no catch-all rewrite to /index.html: unknown public URLs must keep returning a real 404', () => {
+    // Verified live 2026-12-08: /definitely-not-a-page-xyz and
+    // /guides/no-such-guide both return Vercel 404. A catch-all SPA
+    // rewrite would turn every typo URL into a 200 soft-404. Named app
+    // routes (/login, /jobs/:id, ...) may still serve the SPA shell —
+    // they are all noindex and render a client-side Not Found page for
+    // unknown ids — but no rewrite source may be a wildcard that
+    // catches unmatched public paths.
+    const vercel = JSON.parse(read('vercel.json'));
+    for (const r of vercel.rewrites as Array<{ source: string; destination: string }>) {
+      // A root catch-all ((.*), /*, /:path*) would swallow unmatched
+      // public paths into the SPA shell. The only (.*) source is the
+      // /api/ prefix, which cannot match a public page URL.
+      expect(r.source, r.source).not.toMatch(/^\/?(\(\.\*\)|\*|:path\*)/);
+      if (r.source.includes('(.*)')) {
+        expect(r.source.startsWith('/api/'), r.source).toBe(true);
+      }
+    }
+    // Unknown guide slugs must 404 rather than fall back to the shell:
+    // the slug rewrite targets a per-slug prerendered file that only
+    // exists for real guides.
+    const guideSlug = (vercel.rewrites as Array<{ source: string; destination: string }>)
+      .find((r) => r.source === '/guides/:slug');
+    expect(guideSlug?.destination).toBe('/guides/:slug/index.html');
+  });
 });

@@ -6,6 +6,7 @@
  */
 import crypto from 'crypto';
 import { evaluateEvidenceReadiness, photoEvidenceStatus } from '../src/shared/evidence.ts';
+import type { PreLodgementResult } from '../src/shared/preLodgement.ts';
 import type { EvidencePhoto, JobBundle, StcValidationItem } from '../src/shared/types.ts';
 
 // --- CRC32 (IEEE, table-driven) --------------------------------------------
@@ -125,6 +126,8 @@ export interface EvidencePackManifest {
   blockers: string[];
   warnings: string[];
   validation: StcValidationItem[];
+  /** Full 26-check pre-lodgement panel, or null when it was not evaluated for this export. */
+  preLodgement: PreLodgementResult | null;
   handover: { generatedAt: string | null; sentAt: string | null; status: string };
   photos: Array<{
     category: string;
@@ -161,8 +164,10 @@ export function buildEvidencePack(input: {
   validation: StcValidationItem[];
   photoFiles: PackPhotoFile[];
   generatedAt?: Date;
+  /** Full 26-check pre-lodgement panel; embedded as pre-lodgement-checks.json + manifest.preLodgement. */
+  preLodgement?: PreLodgementResult | null;
 }): { zip: Buffer; manifest: EvidencePackManifest } {
-  const { bundle, validation } = input;
+  const { bundle, validation, preLodgement = null } = input;
   const generatedAt = input.generatedAt ?? new Date();
   const readiness = evaluateEvidenceReadiness({
     photos: bundle.photos,
@@ -213,6 +218,13 @@ export function buildEvidencePack(input: {
   }
   if (readiness.blockers.length > 0) {
     notes.push('This pack was exported with missing-evidence blockers outstanding; see manifest blockers.');
+  }
+  if (preLodgement) {
+    notes.push(
+      `Pre-lodgement 26-check panel embedded (pre-lodgement-checks.json): ${preLodgement.passed} passed / ${preLodgement.failed} failed / ${preLodgement.notChecked} not checked / ${preLodgement.warnings} warnings. Passing all 26 does NOT guarantee CER acceptance.`,
+    );
+  } else {
+    notes.push('Pre-lodgement 26-check panel was not evaluated for this export — review the panel on the job before lodging.');
   }
 
   const handover = {
@@ -289,6 +301,7 @@ export function buildEvidencePack(input: {
     blockers: readiness.blockers,
     warnings: readiness.warnings,
     validation,
+    preLodgement,
     handover,
     photos: manifestPhotos,
     files: [],
@@ -341,6 +354,13 @@ export function buildEvidencePack(input: {
     },
     ...photoEntries,
   ];
+  if (preLodgement) {
+    entries.push({
+      name: 'pre-lodgement-checks.json',
+      data: JSON.stringify(preLodgement, null, 2),
+      modifiedAt: generatedAt,
+    });
+  }
   manifest.files = ['manifest.json', ...entries.map((e) => sanitizeZipName(e.name))];
   entries.unshift({
     name: 'manifest.json',

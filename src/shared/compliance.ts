@@ -28,8 +28,7 @@ function isEffectiveOnDate(effectiveFrom: string, effectiveTo: string | null, on
 /**
  * Looks up CER zone rating strictly from reference_zone_ratings rows (never hardcoded).
  * Prefers longest matching postcode prefix, then falls back to state code.
- */
-export function lookupZoneRating(
+ */export function lookupZoneRating(
   postcode: string,
   state: string,
   rows: ReferenceZoneRating[],
@@ -78,6 +77,45 @@ export function lookupBatteryFactor(
     .filter((r) => isEffectiveOnDate(r.effective_from, r.effective_to, onDate))
     .sort((a, b) => b.effective_from.localeCompare(a.effective_from));
   return active[0] ?? null;
+}
+
+export interface ReferenceHealthSummary {
+  zoneRows: number;
+  deemingRows: number;
+  batteryFactorRows: number;
+  /** Battery factor in force on the given date, or null when no row covers it (quotes cannot price batteries). */
+  batteryFactorToday: { stcPerKwh: number; effectiveFrom: string; effectiveTo: string | null } | null;
+  /** Next scheduled battery factor step-down after the given date, or null when the schedule ends. */
+  nextBatteryStepDown: { effectiveFrom: string; stcPerKwh: number } | null;
+}
+
+/**
+ * Reference-data freshness for /api/health: row counts plus the battery
+ * factor in force today and the next step-down. Pure function over the
+ * reference rows — no DB, no env. A missing factor row is reported as
+ * null, never invented: it means battery quotes cannot be priced.
+ */
+export function summarizeReferenceHealth(
+  zoneRows: ReferenceZoneRating[],
+  deemingRows: ReferenceDeeming[],
+  batteryFactorRows: ReferenceBatteryFactor[],
+  today: string = new Date().toISOString().slice(0, 10),
+): ReferenceHealthSummary {
+  const current = lookupBatteryFactor(batteryFactorRows, today);
+  const later = batteryFactorRows
+    .filter((r) => r.effective_from > today)
+    .sort((a, b) => a.effective_from.localeCompare(b.effective_from));
+  return {
+    zoneRows: zoneRows.length,
+    deemingRows: deemingRows.length,
+    batteryFactorRows: batteryFactorRows.length,
+    batteryFactorToday: current
+      ? { stcPerKwh: current.stc_per_kwh, effectiveFrom: current.effective_from, effectiveTo: current.effective_to }
+      : null,
+    nextBatteryStepDown: later[0]
+      ? { effectiveFrom: later[0].effective_from, stcPerKwh: later[0].stc_per_kwh }
+      : null,
+  };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
   getAccreditationExpiryStatus,
   isDuplicateSerial,
   round2,
+  summarizeReferenceHealth,
   validateJobStageTransition,
 } from '../src/shared/compliance.ts';
 import type {
@@ -708,12 +709,37 @@ export function createApiRouter(): Router {
     }
     const ok = db === 'connected';
     const cfg = getPublicAppConfig();
+    // Reference-data freshness: row counts plus the battery factor in
+    // force today and the next step-down. A failed load reports null
+    // (never a fake summary) and never changes the ok/degraded verdict —
+    // the DB probe above is the readiness signal.
+    let reference: ReturnType<typeof summarizeReferenceHealth> | null = null;
+    if (ok) {
+      try {
+        const admin = getAdminClient();
+        const [zoneRes, deemRes, batRes] = await Promise.all([
+          admin.from('reference_zone_ratings').select('id'),
+          admin.from('reference_deeming').select('id'),
+          admin.from('reference_battery_factors').select('*'),
+        ]);
+        if (!zoneRes.error && !deemRes.error && !batRes.error) {
+          reference = summarizeReferenceHealth(
+            (zoneRes.data || []) as ReferenceZoneRating[],
+            (deemRes.data || []) as ReferenceDeeming[],
+            (batRes.data || []) as ReferenceBatteryFactor[],
+          );
+        }
+      } catch {
+        reference = null;
+      }
+    }
     res.status(ok ? 200 : 503).json({
       ok,
       status: ok ? 'ok' : 'degraded',
       db,
       service: 'SolarOps AU',
       time: new Date().toISOString(),
+      reference,
       // Explicit integration readiness (booleans only, no keys): operators
       // and monitors should not have to dig through the config blob to
       // tell which optional integrations are configured.
@@ -3461,7 +3487,13 @@ export function createApiRouter(): Router {
       updated_at: new Date().toISOString(),
     };
 
-    const pdfBytes = await generateStcPackPdf(req.company!, bundle, claim, validation);
+    const pdfBytes = await generateStcPackPdf(
+      req.company!,
+      bundle,
+      claim,
+      validation,
+      await computePreLodgementForJob(getAdminClient(), req.companyId!, bundle),
+    );
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="STC-Evidence-Pack-${bundle.job.job_number}.pdf"`);
     return res.send(Buffer.from(pdfBytes));
@@ -3500,6 +3532,7 @@ export function createApiRouter(): Router {
       companyName: req.company?.name ?? null,
       validation,
       photoFiles,
+      preLodgement: await computePreLodgementForJob(admin, req.companyId!, bundle),
     });
 
     await writeAuditLog({

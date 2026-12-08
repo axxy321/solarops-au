@@ -9,6 +9,7 @@ import type {
   StcClaim,
   StcValidationItem,
 } from '../src/shared/types.ts';
+import type { PreLodgementResult } from '../src/shared/preLodgement.ts';
 
 const NAVY = rgb(0.043, 0.122, 0.227);
 const AMBER = rgb(0.851, 0.467, 0.024);
@@ -377,7 +378,8 @@ export async function generateStcPackPdf(
   company: Company,
   bundle: JobBundle,
   stcClaim: StcClaim,
-  validationItems: StcValidationItem[]
+  validationItems: StcValidationItem[],
+  preLodgement: PreLodgementResult | null = null,
 ): Promise<Uint8Array> {
   const b = new PdfBuilder();
   await b.init();
@@ -415,6 +417,37 @@ export async function generateStcPackPdf(
       false,
       item.status === 'PASS' ? PASS_GREEN : FAIL_RED
     );
+  }
+
+  // Full 26-check pre-lodgement panel, not just the 9-item validation
+  // above: the STC agent receiving this pack needs the same checks the
+  // installer sees on the job, including the human sign-off. Rendered as
+  // wrapped paragraphs (not the truncating table above) so the full detail
+  // of every check survives. Passing all 26 does NOT guarantee CER
+  // acceptance — the 12-month creation window, current CER rules and REC
+  // Registry state must still be verified before lodging.
+  b.sectionTitle(`Pre-Lodgement Checks (${preLodgement ? preLodgement.total : 26})`);
+  if (!preLodgement) {
+    b.paragraph(
+      'Pre-lodgement panel was not evaluated for this export. Review the 26-check panel on the job before lodging — this pack alone does not confirm lodgement readiness.',
+    );
+  } else {
+    b.kvRow(
+      'Pre-Lodgement Result',
+      `${preLodgement.passed} passed / ${preLodgement.failed} failed / ${preLodgement.notChecked} not checked / ${preLodgement.warnings} warnings (${preLodgement.total} checks)`,
+      preLodgement.failed > 0 ? FAIL_RED : PASS_GREEN,
+    );
+    b.kvRow('Ready To Lodge', preLodgement.readyToLodge ? 'YES — no check failed' : 'NO — failed checks must be resolved first');
+    b.kvRow(
+      'Human Sign-Off',
+      preLodgement.signoff
+        ? `${preLodgement.signoff.signedBy} at ${preLodgement.signoff.signedAt} (${preLodgement.signoff.passed} passed, ${preLodgement.signoff.failed} failed at sign-off)`
+        : 'Not signed off',
+    );
+    for (const check of preLodgement.checks) {
+      const color = check.status === 'PASS' ? PASS_GREEN : check.status === 'FAIL' ? FAIL_RED : AMBER;
+      b.paragraph(`${check.status} — ${check.label}: ${check.detail}`, 9, color);
+    }
   }
 
   b.sectionTitle(`Equipment Serial Number Register (${bundle.equipment.length} Items)`);
