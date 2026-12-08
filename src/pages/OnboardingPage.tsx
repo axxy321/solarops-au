@@ -3,6 +3,11 @@ import { Building2, Check, Copy, Database, ExternalLink, LogOut, UserPlus } from
 import { apiFetch } from '../lib/api.ts';
 import { useAuth } from '../lib/authContext.tsx';
 import { createCompanySchema } from '../shared/validators.ts';
+import {
+  parsePlanIntent,
+  planIntentSummary,
+  readStoredPlanIntent,
+} from '../shared/planIntent.ts';
 import { LogoMark } from '../components/Logo.tsx';
 import { formatStatusLabel } from '../components/UI.tsx';
 
@@ -37,6 +42,17 @@ export const OnboardingPage: React.FC = () => {
   const [sqlLoading, setSqlLoading] = useState(false);
   const [sqlError, setSqlError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+
+  // Plan selected on the pricing page (?plan= at signup). The account
+  // record (user metadata) wins over the browser copy, so the choice
+  // survives a device change; localStorage is the fallback. Display
+  // only — onboarding never activates or pays for a plan; the workspace
+  // starts on the 14-day free trial and the plan is subscribed in
+  // Settings > Billing once the workspace exists.
+  const planIntent =
+    parsePlanIntent(
+      (session?.user?.user_metadata as Record<string, unknown> | undefined)?.intended_plan
+    ) ?? readStoredPlanIntent();
 
   useEffect(() => {
     if (!schemaNotInitialized || sqlData) return;
@@ -220,6 +236,17 @@ export const OnboardingPage: React.FC = () => {
               {error && (
                 <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                   {error}
+                </div>
+              )}
+
+              {planIntent && (
+                <div
+                  role="status"
+                  className="mt-4 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900"
+                >
+                  You selected the <strong>{planIntentSummary(planIntent)}</strong> plan. Your
+                  workspace still starts on the 14-day free trial — once it is created, choose this
+                  plan (or any plan) in Settings → Billing.
                 </div>
               )}
 

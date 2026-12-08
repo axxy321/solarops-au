@@ -143,6 +143,10 @@ import {
   parseInstallerReferralCode,
 } from '../src/shared/installerReferral.ts';
 import {
+  PLAN_INTENT_USER_METADATA_KEY,
+  parsePlanIntent,
+} from '../src/shared/planIntent.ts';
+import {
   AI_DISCLAIMER,
   AiNotConfiguredError,
   AiUpstreamError,
@@ -857,6 +861,20 @@ export function createApiRouter(): Router {
       .refine((value) => value === undefined || parseInstallerReferralCode(value) !== null, {
         message: 'Referral code must look like SO-XXXXXX.',
       }),
+    // Optional selected plan (?plan= on a pricing card, captured by the
+    // signup page). Validated against the allowlist; an invalid value is
+    // a 400. Stored in the new user's Supabase user_metadata — there is
+    // no companies.plan_intent column in any migration. This records an
+    // intent only: it grants no plan, starts no subscription and touches
+    // no billing; the plan is subscribed later via Paddle checkout.
+    planIntent: z
+      .string()
+      .trim()
+      .max(20)
+      .optional()
+      .refine((value) => value === undefined || parsePlanIntent(value) !== null, {
+        message: 'Plan must be SOLO, TEAM, BUSINESS or PAY_PER_JOB.',
+      }),
   });
 
   const otpRequestSchema = z.object({
@@ -883,16 +901,20 @@ export function createApiRouter(): Router {
       const admin = getAdminClient();
       const email = parsed.data.email.toLowerCase();
       const referralCode = parseInstallerReferralCode(parsed.data.referralCode ?? null);
+      const intent = parsePlanIntent(parsed.data.planIntent ?? null);
+      // Record the referral and/or the selected plan on the new account
+      // when valid. Records only — neither grants credit nor touches
+      // billing; the free-job reward is honoured manually and the plan
+      // is subscribed later via Paddle checkout in Settings > Billing.
+      const userMetadata: Record<string, string> = {
+        ...(referralCode ? { [INSTALLER_REFERRAL_USER_METADATA_KEY]: referralCode } : {}),
+        ...(intent ? { [PLAN_INTENT_USER_METADATA_KEY]: intent } : {}),
+      };
       const { data, error } = await admin.auth.admin.createUser({
         email,
         password: parsed.data.password,
         email_confirm: true,
-        // Record the referral on the new account when a valid code was
-        // supplied. This is a record only — it grants no credit and
-        // touches no billing; the free-job reward is honoured manually.
-        ...(referralCode
-          ? { user_metadata: { [INSTALLER_REFERRAL_USER_METADATA_KEY]: referralCode } }
-          : {}),
+        ...(Object.keys(userMetadata).length > 0 ? { user_metadata: userMetadata } : {}),
       });
       if (error) {
         const msg = error.message || 'Unable to create account.';

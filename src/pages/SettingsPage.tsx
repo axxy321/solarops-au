@@ -7,6 +7,13 @@ import { apiFetch, downloadProtectedPdf, formatAud, getListCache, setListCache }
 import { useAuth } from '../lib/authContext.tsx';
 import { getAccreditationExpiryStatus } from '../shared/compliance.ts';
 import {
+  clearStoredPlanIntent,
+  parsePlanIntent,
+  planIntentSummary,
+  readStoredPlanIntent,
+  type PlanIntentId,
+} from '../shared/planIntent.ts';
+import {
   INSTALLER_REFERRAL_MANUAL_CREDIT_NOTE,
   INSTALLER_REFERRAL_REWARD_TEXT,
 } from '../shared/installerReferral.ts';
@@ -166,6 +173,20 @@ export const SettingsPage: React.FC = () => {
     const requested = new URLSearchParams(window.location.search).get('tab');
     const valid: SettingsTab[] = ['profile','security','team','accreditations','equipment','pricebook','integrations','billing'];
     return valid.includes(requested as SettingsTab) ? (requested as SettingsTab) : 'profile';
+  });
+  // Plan selected on the pricing page (?plan= at signup). Precedence:
+  // the ?plan= deep link first, then the account record (user metadata,
+  // survives a device change), then the browser copy. Highlight only —
+  // the plan is subscribed by the existing Paddle checkout below, which
+  // this state never triggers. Cleared once a checkout is started.
+  const [intendedPlan, setIntendedPlan] = useState<PlanIntentId | null>(() => {
+    const fromUrl = parsePlanIntent(new URLSearchParams(window.location.search).get('plan'));
+    if (fromUrl) return fromUrl;
+    const fromAccount = parsePlanIntent(
+      (session?.user?.user_metadata as Record<string, unknown> | undefined)?.intended_plan
+    );
+    if (fromAccount) return fromAccount;
+    return readStoredPlanIntent();
   });
   // Seed from the list cache so revisits render the last-known settings
   // instantly instead of a skeleton (round 4, bug 1) — same pattern as
@@ -578,9 +599,13 @@ export const SettingsPage: React.FC = () => {
       );
       if (res.checkoutUrl) {
         setNotice(`Paddle transaction ${res.transactionId} created. Open checkout link below.`);
+        clearStoredPlanIntent();
+        setIntendedPlan(null);
         window.location.assign(res.checkoutUrl);
       } else {
         setNotice(`Paddle transaction ${res.transactionId} initialized.`);
+        clearStoredPlanIntent();
+        setIntendedPlan(null);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Paddle checkout unavailable.');
@@ -1510,11 +1535,36 @@ export const SettingsPage: React.FC = () => {
             </div>
           </div>
 
+          {intendedPlan && (
+            <div
+              role="status"
+              className="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900"
+            >
+              You selected the <strong>{planIntentSummary(intendedPlan)}</strong> plan when you
+              signed up — it is highlighted below. Your 14-day free trial runs first; subscribe
+              here when you are ready, to this plan or any other.
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             {data.billingUsage.plans.map((plan) => (
-              <div key={plan.id} className="rounded-lg border border-slate-200 bg-white p-5 flex flex-col justify-between">
+              <div
+                key={plan.id}
+                className={`rounded-lg border p-5 flex flex-col justify-between ${
+                  intendedPlan === plan.id
+                    ? 'border-[#0B1F3A] ring-1 ring-[#0B1F3A] bg-white'
+                    : 'border-slate-200 bg-white'
+                }`}
+              >
                 <div>
-                  <p className="text-xs text-slate-500">{plan.audience}</p>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="text-xs text-slate-500">{plan.audience}</p>
+                    {intendedPlan === plan.id && (
+                      <span className="shrink-0 rounded-full bg-[#0B1F3A] px-2 py-0.5 text-[11px] font-semibold text-white">
+                        Your selected plan
+                      </span>
+                    )}
+                  </div>
                   <h3 className="mt-1 text-lg font-bold text-[#0B1F3A]">{plan.name}</h3>
                   <p className="mt-3 text-2xl font-bold font-mono text-[#0B1F3A] tabular-nums">{plan.priceLabel}</p>
                   <p className="text-xs text-slate-500">{plan.cadence}</p>

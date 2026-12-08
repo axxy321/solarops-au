@@ -8,6 +8,13 @@ import {
   INSTALLER_REFERRAL_STORAGE_KEY,
   parseInstallerReferralCode,
 } from '../shared/installerReferral.ts';
+import {
+  parsePlanIntent,
+  planIntentSummary,
+  readStoredPlanIntent,
+  storePlanIntent,
+  type PlanIntentId,
+} from '../shared/planIntent.ts';
 import { Logo } from '../components/Logo.tsx';
 
 type AuthMode = 'login' | 'signup' | 'otp' | 'reset';
@@ -40,6 +47,26 @@ export const AuthPage: React.FC = () => {
   // localStorage copy as a fallback. No free job is promised to the
   // person signing up — the reward goes to the referrer, manually.
   const [referralCode, setReferralCode] = useState<string | null>(null);
+  // Selected plan (?plan=SOLO|TEAM|BUSINESS|PAY_PER_JOB) from a pricing
+  // card. Validated against the allowlist — anything else is dropped,
+  // never trusted. Stored in localStorage (and recorded with the new
+  // account at signup) so the choice survives to Settings > Billing.
+  // It selects nothing and pays for nothing: new workspaces always start
+  // on the 14-day free trial and the plan is subscribed in Billing.
+  const [planIntent, setPlanIntent] = useState<PlanIntentId | null>(null);
+
+  useEffect(() => {
+    const fromUrl = parsePlanIntent(searchParams.get('plan'));
+    if (fromUrl) {
+      setPlanIntent(fromUrl);
+      storePlanIntent(fromUrl);
+      return;
+    }
+    const stored = readStoredPlanIntent();
+    if (stored) setPlanIntent(stored);
+    // Once on mount: the link's ?plan= is the capture point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const fromUrl = parseInstallerReferralCode(searchParams.get('ref'));
@@ -144,6 +171,7 @@ export const AuthPage: React.FC = () => {
             email: normalizedEmail,
             password: formPassword,
             ...(referralCode ? { referralCode } : {}),
+            ...(planIntent ? { planIntent } : {}),
           }),
         });
         const regJson = (await regRes.json().catch(() => ({}))) as { error?: string };
@@ -443,6 +471,17 @@ export const AuthPage: React.FC = () => {
                       </button>
                     );
                   })}
+                </div>
+              )}
+
+              {mode === 'signup' && planIntent && (
+                <div
+                  role="status"
+                  className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900"
+                >
+                  You selected the {planIntentSummary(planIntent)} plan — it will be waiting for you
+                  in Settings → Billing. You still start on the 14-day free trial, and you can pick
+                  any plan there after setup.
                 </div>
               )}
 

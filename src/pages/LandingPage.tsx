@@ -128,6 +128,7 @@ const COMPLIANCE_SPECS = [
 
 const PRICING_PLANS = [
   {
+    id: 'PAY_PER_JOB',
     name: 'Pay Per Job',
     audience: 'Founding pilot — start with one battery job at a time',
     price: '$5',
@@ -138,6 +139,7 @@ const PRICING_PLANS = [
     badge: 'Founding pilot — start here',
   },
   {
+    id: 'SOLO',
     name: 'Solo',
     audience: 'For owner-operator accredited installers',
     price: '$99',
@@ -148,6 +150,7 @@ const PRICING_PLANS = [
     badge: '',
   },
   {
+    id: 'TEAM',
     name: 'Team',
     audience: 'For growing 2–8 person solar crews',
     price: '$249',
@@ -158,6 +161,7 @@ const PRICING_PLANS = [
     badge: '',
   },
   {
+    id: 'BUSINESS',
     name: 'Business',
     audience: 'For multi-crew residential & battery teams',
     price: '$499',
@@ -845,8 +849,12 @@ export const LandingPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {/* Round 16: the pricing card carries the plan through
+                      signup (?plan=) so the choice survives to Billing.
+                      Generic CTAs elsewhere stay plain /login?mode=signup —
+                      no plan was chosen there. */}
                   <Link
-                    to="/login?mode=signup"
+                    to={`/login?mode=signup&plan=${plan.id}`}
                     className={`mt-7 inline-flex items-center justify-center rounded-md px-4 py-2.5 text-xs font-semibold active:scale-[0.98] transition-all duration-150 whitespace-nowrap ${
                       plan.featured
                         ? 'bg-[#0B1F3A] text-white hover:bg-[#132C4E]'

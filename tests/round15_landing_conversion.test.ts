@@ -11,6 +11,11 @@ import { describe, expect, it } from 'vitest';
  * claims, testimonials or numbers. `?plan=` is NOT supported: new
  * workspaces start on FREE_TRIAL and pick a plan in Settings/billing,
  * so no signup link may pretend to carry a plan.
+ *
+ * NOTE (round 16): that last sentence is superseded — ?plan= IS now
+ * supported end to end (pricing card -> signup -> onboarding -> billing
+ * highlight). See tests/round16_plan_intent.test.ts. The ?plan= test
+ * below was updated in round 16 to assert the new behaviour instead.
  */
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -32,15 +37,18 @@ describe('round 15: above-fold $5/job + 14-day trial CTA', () => {
     expect(landing).toContain('the installer or retailer remains responsible for them');
   });
 
-  it('no signup link pretends ?plan= is supported', async () => {
+  it('pricing cards carry ?plan= and AuthPage honours it (round 16 supersedes the old "not supported" state)', async () => {
     const landing = await read('src/pages/LandingPage.tsx');
-    expect(landing).not.toContain('?plan=');
-    expect(landing).not.toContain('plan=pay_per_job');
-    // Every signup CTA uses the real signup route.
-    expect(landing).toMatch(/to="\/login\?mode=signup"/);
-    // And the codebase has no plan-param handling to honour one.
+    // Every pricing card links to signup with its plan id; generic CTAs
+    // (hero, refer section, conversion band) stay plain signup.
+    expect(landing).toContain('to={`/login?mode=signup&plan=${plan.id}`}');
+    expect(landing).toContain("id: 'PAY_PER_JOB'");
+    expect(landing).toContain("id: 'SOLO'");
+    expect(landing).toContain("id: 'TEAM'");
+    expect(landing).toContain("id: 'BUSINESS'");
+    // And the codebase now has plan-param handling to honour one.
     const auth = await read('src/pages/AuthPage.tsx');
-    expect(auth).not.toContain("searchParams.get('plan')");
+    expect(auth).toContain("searchParams.get('plan')");
   });
 });
 
