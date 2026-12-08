@@ -517,6 +517,8 @@ export const LandingPage: React.FC = () => {
                     key={stage.id}
                     type="button"
                     role="tab"
+                    id={`workflow-tab-${stage.id}`}
+                    aria-controls={`workflow-panel-${stage.id}`}
                     aria-selected={isActive}
                     onClick={() => setActiveStageIdx(idx)}
                     className={`relative rounded-md px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
@@ -541,6 +543,9 @@ export const LandingPage: React.FC = () => {
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeStage.id}
+                  role="tabpanel"
+                  id={`workflow-panel-${activeStage.id}`}
+                  aria-labelledby={`workflow-tab-${activeStage.id}`}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}

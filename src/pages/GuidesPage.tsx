@@ -61,6 +61,14 @@ export const GuidePage: React.FC = () => {
      <h2 className="text-xl font-bold text-[#0B1F3A]">{s.heading}</h2>
      <ul className="mt-4 list-disc space-y-3 pl-6 text-sm leading-relaxed text-slate-700">{s.points.map(p => <li key={p}>{p}</li>)}</ul>
     </section>))}
+   {guide.related.length > 0 ? (
+    <section aria-labelledby="related-guides" className="mt-12 border-t border-slate-200 pt-8">
+     <h2 id="related-guides" className="text-xl font-bold text-[#0B1F3A]">Related guides</h2>
+     <ul className="mt-4 space-y-3 text-sm leading-relaxed">
+      {guide.related.map(slug => { const rel = guideBySlug(slug); if (!rel) return null;
+       return <li key={slug}><Link className="font-semibold text-[#0B1F3A] underline underline-offset-4" to={`/guides/${rel.slug}`}>{rel.title}</Link><p className="mt-1 text-slate-600">{rel.description}</p></li>; })}
+     </ul>
+    </section>) : null}
    <div className="mt-12 rounded-xl border border-slate-200 bg-slate-50 p-6">
     <h2 className="font-bold text-[#0B1F3A]">Keep the evidence on the job record</h2>
     <p className="mt-2 text-sm leading-relaxed text-slate-600">SolarOps AU captures photos, serials, documents and sign-off in one job record and assembles the STC Agent Pack. Submission remains manual through your STC agent, REC Registry or DNSP portal.</p>
